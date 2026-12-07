@@ -472,7 +472,7 @@ var PCBoss = (function () {
       }
       var gy = rowY(1) + ROW + 2;
       c.ctext(g, 'DAMAGE ' + G.dmg + '   HEARTS ' + G.hearts + (G.shield ? '   SHIELD ' + G.shield : ''), W / 2, gy, 1, '#c9ccd4');
-      c.ctext(g, Math.floor(c.time * 2) % 2 ? 'TAP A FLOOR TO FIGHT!' : 'BETTER GEAR = STRONGER HERO', W / 2, gy + 11, 1, '#ffe680');
+      c.ctext(g, Math.floor(c.time * 2) % 2 ? 'TAP A FLOOR TO FIGHT!' : 'CRAFT GEAR TO HIT HARDER!', W / 2, gy + 11, 1, '#ffe680');
     }
     function trophy(g, x, y, s) {
       g.fillStyle = '#9c7410'; g.fillRect(x + 2 * s, y + 13 * s, 12 * s, 3 * s);
