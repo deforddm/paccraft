@@ -3355,8 +3355,9 @@ var PCQuest = (function () {
     if (r.final) bonus = null;
     if (r.newBest) add('New best score', 20);
     // Boss Tower (v5.0): a beaten boss is worth XP, a brand-new floor even more
-    if (r.boss && r.boss.win) add('Beat the floor ' + r.boss.floor + ' boss', 20 + 5 * r.boss.floor, 'gold');
-    if (r.boss && r.boss.first) add(r.boss.champion ? 'TOWER CHAMPION!' : 'New tower floor', 40 + 10 * r.boss.floor + (r.boss.champion ? 200 : 0), 'gold');
+    if (r.boss && r.boss.rush) { if (r.boss.win) add('BOSS RUSH CLEARED!', 400, 'gold'); if (r.boss.first) add('Ember Sword won!', 200, 'gold'); }   // v5.1
+    else if (r.boss && r.boss.win) add('Beat the floor ' + r.boss.floor + ' boss', 20 + 5 * r.boss.floor, 'gold');
+    if (r.boss && r.boss.first && !r.boss.rush) add(r.boss.champion ? 'TOWER CHAMPION!' : 'New tower floor', 40 + 10 * r.boss.floor + (r.boss.champion ? 200 : 0), 'gold');
     // Arcade Marathon: each game is worth up to 100 points (score measured against its Gold medal)
     if (mar && r.final && mar.list[mar.i] && mar.list[mar.i].id === r.game) {
       var gold = (MEDALS[r.game] || [0, 0, 1000])[2], mp = Math.min(100, Math.round((r.score || 0) / gold * 100));
@@ -3472,10 +3473,19 @@ var PCQuest = (function () {
   // first visit after the update: hand out medals already earned, then say hello
   function welcome() {
     var P = prog();
-    if (P.intro && P.intro !== 5) {   // already met Level Up: just announce what's new
+    if (P.intro === 5) {   // v5.1: met the Boss Tower already, so tell them about the new weapons and the Boss Rush
+      P.intro = 6; api.persist(true);
+      var tw = api.save().tower || {}, top = tw.top || 0;
+      api.modal('NEW WEAPONS!', 'The bosses in the Boss Tower now give out weapons! Beat floor 2 for a quick Sword, floor 4 for a Bow that shoots from far away, and floor 7 for a Hammer that smashes everything around you. Pick your weapon under the floor list.' +
+        ' Beat floor 10 to open the Boss Rush: all ten bosses in a row, with an Ember Sword for the first hero who clears it.' +
+        (top >= 2 ? ' You already beat floor ' + top + ', so ' + (top >= 7 ? 'three new weapons are' : top >= 4 ? 'two new weapons are' : 'a new weapon is') + ' waiting for you!' : ''),
+        [{ label: 'Later', cls: 'btn-sm' }, { label: 'Fight!', cls: 'btn-gold btn-sm', fn: function () { if (window.PCBoss) window.PCBoss.open(); } }]);
+      return;
+    }
+    if (P.intro && P.intro < 5) {   // already met Level Up: just announce what's new
       var had48 = P.intro === 4;
-      P.intro = 5; api.persist(true);
-      api.modal('BOSS TOWER!', 'New at the top of the arcade: the Boss Tower. Ten floors, ten bosses! Every boss shows its attack first (a red circle, a glowing stripe or an arrow), so move out of the way, then swing your pickaxe. Your Crafting Table gear makes you stronger, your pet jumps in to help, and every new floor opens a boss chest. Beat floor 10 to win the Boss Horns helmet!' +
+      P.intro = 6; api.persist(true);
+      api.modal('BOSS TOWER!', 'New at the top of the arcade: the Boss Tower. Ten floors, ten bosses! Every boss shows its attack first (a red circle, a glowing stripe or an arrow), so move out of the way, then swing your pickaxe. Your Crafting Table gear makes you stronger, your pet jumps in to help, and every new floor opens a boss chest. Some bosses even hand out new weapons, and floor 10 wins the Boss Horns helmet!' +
         (had48 ? '' : ' Also new: 32 more arcade cabinets on the tabs, and the Arcade Marathon.'),
         [{ label: 'Later', cls: 'btn-sm' }, { label: 'Fight!', cls: 'btn-gold btn-sm', fn: function () { if (window.PCBoss) window.PCBoss.open(); } }]);
       return;
@@ -3483,7 +3493,7 @@ var PCQuest = (function () {
     if (P.intro) return;
     var bests = allBests(), n = 0;
     Object.keys(MEDALS).forEach(function (id) { var t = tierFor(id, bests[id] || 0); if (t > (P.medals[id] || 0)) { n += t - (P.medals[id] || 0); P.medals[id] = t; } });
-    P.intro = 5; api.persist(true);
+    P.intro = 6; api.persist(true);
     api.modal('LEVEL UP!', 'New in the arcade: every game now earns XP for your Arcade Level. Level up to open reward chests and unlock new pets, win Bronze, Silver and Gold medals on every cabinet, and finish 3 new quests every day.' +
       (n ? ' Your old high scores already earned you ' + n + ' medal' + (n === 1 ? '' : 's') + '!' : ''),
       [{ label: 'Show me!', cls: 'btn-gold btn-sm', fn: function () { api.show('quests'); } }, { label: 'Play', cls: 'btn-green btn-sm' }]);
@@ -3517,7 +3527,8 @@ var PCQuest = (function () {
     if (nb.length) {
       h += '<div class="panel"><h3>Boss Tower <small>' + top + ' / ' + nb.length + '</small></h3><div class="boss-wall">';
       nb.forEach(function (b, i) { h += '<span class="boss-tro' + (i < top ? ' won' : '') + '" title="' + b.name + '">' + (i + 1) + '</span>'; });
-      h += '</div><div class="hint">' + (top >= nb.length ? 'Tower Champion! You beat all ten bosses.' : 'Next up: floor ' + (top + 1) + ', ' + nb[top].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '.') + '</div>' +
+      h += '</div><div class="hint">' + (top >= nb.length ? (tw.rushWins ? 'Tower Champion and Boss Rush winner (' + tw.rushWins + 'x)!' : 'Tower Champion! Next: the Boss Rush, all ten bosses in a row.') : 'Next up: floor ' + (top + 1) + ', ' + nb[top].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '.') +
+        (window.PCBoss.WEAPONS ? ' Weapons won: ' + window.PCBoss.WEAPONS.filter(function (w) { return tw && window.PCBoss.hasWeapon(tw, w); }).length + ' / ' + window.PCBoss.WEAPONS.length + '.' : '') + '</div>' +
         '<button class="btn btn-sm btn-gold q-boss">Go to the Boss Tower</button></div>';
     }
     var got = 0; Object.keys(MEDALS).forEach(function (id) { got += P.medals[id] || 0; });
@@ -8897,7 +8908,10 @@ var PCMini = (function () {
  * gear matters here: pickaxe tier = damage, Extra Hearts = hearts, Emberite Armor = shield,
  * Speedy Boots = speed, Crystal Power = critical hits, Gem Magnet = pull dropped hearts. An
  * adopted pet joins the fight and nips the boss. Beating a floor for the first time opens a
- * boss chest; beating floor 10 wins the Boss Horns helmet. Progress lives in save.tower. */
+ * boss chest; beating floor 10 wins the Boss Horns helmet. Progress lives in save.tower.
+ * v5.1: bosses hand out new weapons (Sword after floor 2, Bow after floor 4, Hammer after floor 7),
+ * picked under the floor list, and the Boss Rush (all ten bosses in a row, opens after floor 10)
+ * wins the Ember Sword. */
 var PCBoss = (function () {
   'use strict';
   var queued = null;                         // floor to jump straight into (Next Boss / Try Again); null = floor picker
@@ -8945,7 +8959,55 @@ var PCBoss = (function () {
     if (typeof t.top !== 'number') t.top = 0;                  // highest floor cleared
     if (!Array.isArray(t.wins)) t.wins = [];                   // wins per floor
     if (!Array.isArray(t.fast)) t.fast = [];                   // fastest win per floor (seconds)
+    if (typeof t.weapon !== 'string') t.weapon = 'pick';       // v5.1: weapon picked in the tower
+    if (typeof t.rush !== 'number') t.rush = 0;                // best Boss Rush time (seconds, 0 = never cleared)
+    if (typeof t.rushWins !== 'number') t.rushWins = 0;        // Boss Rush clears
+    if (typeof t.rushFar !== 'number') t.rushFar = 0;          // most bosses beaten in one rush
+    if (!Array.isArray(t.seen)) t.seen = ['pick'];             // weapons already looked at (the rest blink NEW)
     return t;
+  }
+
+  // ---------------- v5.1 weapons ----------------
+  var WEAPONS = [
+    { id: 'pick', name: 'PICKAXE', short: 'PICK', desc: 'STRONG AND STEADY', floor: 0 },
+    { id: 'sword', name: 'SWORD', short: 'SWORD', desc: 'QUICK SWINGS', floor: 2, prize: 'Sword!' },
+    { id: 'bow', name: 'BOW', short: 'BOW', desc: 'SHOOTS FROM FAR AWAY', floor: 4, prize: 'Bow and arrows!' },
+    { id: 'hammer', name: 'HAMMER', short: 'HAMMER', desc: 'SMASHES ALL AROUND YOU', floor: 7, prize: 'Hammer!' },
+    { id: 'ember', name: 'EMBER SWORD', short: 'EMBER', desc: 'FAST AND FIERY', rush: true, prize: 'Ember Sword!' }
+  ];
+  function wdef(id) { for (var i = 0; i < WEAPONS.length; i++) if (WEAPONS[i].id === id) return WEAPONS[i]; return WEAPONS[0]; }
+  function hasWeapon(t, w) { return w.rush ? (t.rushWins || 0) > 0 : (t.top || 0) >= w.floor; }
+  function weaponOf(save) { var t = tower(save), w = wdef(t.weapon); return hasWeapon(t, w) ? w : WEAPONS[0]; }
+  // how each weapon hits: damage, time between swings, swing length; bow shoots arrows, hammer hits all around
+  function wstats(G, id) {
+    if (id === 'sword') return { dmg: Math.max(3, Math.round(G.dmg * 0.7)), cd: 0.2, sw: 0.12 };
+    if (id === 'bow') return { dmg: Math.max(3, Math.round(G.dmg * 0.75)), cd: 0.34, sw: 0.14, bow: true };
+    if (id === 'hammer') return { dmg: G.dmg * 2, cd: 0.6, sw: 0.24, area: 42 };
+    if (id === 'ember') return { dmg: G.dmg, cd: 0.2, sw: 0.12, fire: true };
+    return { dmg: G.dmg, cd: 0.3, sw: 0.16 };
+  }
+  // 12x12 pixel sprites, drawn like the pickaxe: handle bottom-left, business end top-right
+  var wspr = {};
+  function wsprite(id) {
+    if (wspr[id]) return wspr[id];
+    var cv = PCTex.mk(12, 12), g = cv.getContext('2d');
+    function p(x, y, col) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x > 11 || y > 11) return; g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+    var i, t;
+    if (id === 'sword' || id === 'ember') {
+      var e = id === 'ember', lt = e ? '#ff8a1f' : '#eef1f6', dk = e ? '#4a3238' : '#a8adb6', gd = e ? '#c4361f' : '#f7c936';
+      for (i = 0; i <= 6; i++) { p(4 + i, 7 - i, lt); if (i < 6) p(5 + i, 7 - i, dk); }
+      p(11, 0, e ? '#ffd23b' : '#fff');
+      [[1, 6], [2, 7], [3, 8], [4, 9], [5, 10]].forEach(function (q, k) { p(q[0], q[1], k === 0 || k === 4 ? (e ? '#7a1f14' : '#c99a10') : gd); });
+      p(2, 9, '#7a5530'); p(1, 10, '#5a3c20'); p(0, 11, gd);
+      if (e) { p(7, 5, '#ffd23b'); p(9, 3, '#ffd23b'); }
+    } else if (id === 'bow') {
+      for (t = -5; t <= 5; t += 0.25) p(5 + t * 0.7, 6 + t * 0.7, '#e9e2cf');                                   // string
+      for (t = -5; t <= 5; t += 0.25) { var b = 2.6 * (1 - (t / 5) * (t / 5)); p(5 + (t + b) * 0.7, 6 + (t - b) * 0.7, Math.abs(t) < 1.2 ? '#5a3c20' : '#9c6a35'); }
+    } else if (id === 'hammer') {
+      for (i = 0; i <= 5; i++) p(1 + i, 10 - i, i % 2 ? '#5a3c20' : '#7a5530');
+      for (var s = -3; s <= 3; s += 0.5) for (var r = 0; r <= 3; r += 0.5) p(7.5 + (s + r) * 0.707, 3.5 + (s - r) * 0.707, r < 0.6 ? '#c9ccd4' : r > 2.4 ? '#5b5f6a' : '#8b92a1');
+    }
+    return (wspr[id] = PCTex.outline ? PCTex.outline(cv) : cv);
   }
   // first clear of a floor opens a chest
   function chest(f) {
@@ -8978,8 +9040,8 @@ var PCBoss = (function () {
   // a golem built out of block textures: legs, body, arms, head; (x,y) = feet centre
   function golem(g, tex, T, b, x, y, sz, t, swing) {
     var img = b.block === 'tnt' ? tex.tnt[Math.floor(t * 4) % 2] : tex.blocks[T[b.block]].top;
-    var u = sz / 4, step = Math.sin(t * 6) * u * 0.25;
-    function blk(cx, cy, w, h) { g.drawImage(img, 0, 0, 16, 16, Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h)); g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(Math.round(cx - w / 2), Math.round(cy + h / 2 - 2), Math.round(w), 2); }
+    var u = sz / 4, step = Math.sin(t * 6) * u * 0.25, iw = img.width || 16, ih = img.height || 16;   // TNT sprites are 12x12, blocks 16x16
+    function blk(cx, cy, w, h) { g.drawImage(img, 0, 0, iw, ih, Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h)); g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(Math.round(cx - w / 2), Math.round(cy + h / 2 - 2), Math.round(w), 2); }
     blk(x - u * 0.7, y - u * 0.6 + step, u * 1.1, u * 1.2);       // legs
     blk(x + u * 0.7, y - u * 0.6 - step, u * 1.1, u * 1.2);
     blk(x, y - u * 2, u * 2.6, u * 1.8);                            // body
@@ -9006,15 +9068,16 @@ var PCBoss = (function () {
 
   // ---------------- the cabinet ----------------
   function make(c) {
-    var W = c.W, H = c.H, T = c.T, tex = c.tex, K = c.K, ctx = c.ctx, save = ctx.save, TW = tower(save), G = gear(save);
-    var mode = 'pick', sel = Math.min(BOSSES.length, TW.top + 1), floor = 0, B = null, bg = null, fightT = 0, hitsTaken = 0, dealt = 0, tipT = 0;
+    var W = c.W, H = c.H, T = c.T, tex = c.tex, K = c.K, ctx = c.ctx, save = ctx.save, TW = tower(save), G = gear(save), WPN = weaponOf(save), WS = wstats(G, WPN.id);
+    var mode = 'pick', sel = TW.top >= BOSSES.length ? BOSSES.length + 1 : TW.top + 1, floor = 0, B = null, bg = null, fightT = 0, hitsTaken = 0, dealt = 0, tipT = 0;
     var P = { x: W / 2, y: 360, face: 0, inv: 0, dash: 0, dashCd: 0, dvx: 0, dvy: 0, swing: 0, swingCd: 0, moving: false, anim: 0, shield: G.shield, vx: 0, vy: 0 };
-    var shots = [], rings = [], zones = [], mins = [], drops = [], puddles = [], orbs = [], tnts = [];
-    var pet = ctx.pet, petBite = 2;
+    var shots = [], rings = [], zones = [], mins = [], drops = [], puddles = [], orbs = [], tnts = [], arrows = [], booms = [];
+    var pet = ctx.pet, petBite = 2, rush = null;   // rush = { t: seconds } while a Boss Rush is on
     c.lives = G.hearts;
     c.level = 1;
 
-    if (queued) { floor = queued; queued = null; begin(floor); }
+    if (queued === 'rush') { queued = null; startRush(true); }
+    else if (queued) { floor = queued; queued = null; begin(floor); }
 
     function unlocked(f) { return f <= TW.top + 1; }
     function begin(f) {
@@ -9022,14 +9085,21 @@ var PCBoss = (function () {
       var d = BOSSES[floor - 1];
       B = { d: d, x: W / 2, y: 140, hp: d.hp, max: d.hp, r: d.r, state: 'intro', t: 0, next: null, i: 0, flash: 0, angry: false, face: 2, vx: 0, vy: 0, alpha: 1,
         tgx: 0, tgy: 0, cdx: 0, cdy: 0, wp: null, last: null, z: 0, spin: 0, swing: 0 };
-      bg = null; mode = 'intro'; fightT = 0; hitsTaken = 0; dealt = 0; tipT = TW.wins[floor - 1] ? 0 : 6;
+      bg = null; mode = 'intro'; fightT = 0; hitsTaken = 0; dealt = 0; tipT = rush || TW.wins[floor - 1] ? 0 : 6;
       P.x = W / 2; P.y = AY1 - 46; P.face = 0; P.inv = 0; P.dash = 0; P.shield = G.shield;
-      shots = []; rings = []; zones = []; mins = []; drops = []; puddles = []; orbs = []; tnts = [];
+      shots = []; rings = []; zones = []; mins = []; drops = []; puddles = []; orbs = []; tnts = []; arrows = []; booms = [];
       if (pet.on) pet.reset(P.x - 24, P.y + 6, 0);
-      c.say(d.name, 'FLOOR ' + floor, 2.2);
+      c.say(d.name, rush ? 'BOSS ' + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
       ctx.fx('ready');
       if (d.music && ctx.A && ctx.A.startMusic) ctx.A.startMusic(d.music);
     }
+
+    function startRush(quiet) {
+      if (TW.top < BOSSES.length) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + BOSSES.length + ' FIRST', 1.4); return; }
+      if (!quiet) ctx.fx('click');
+      rush = { t: 0 }; c.lives = G.hearts; begin(1);
+    }
+    function mmss(n) { n = Math.max(0, Math.round(n)); var m = Math.floor(n / 60), x = n % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
 
     // ---------- arena background, drawn once per fight ----------
     function arena() {
@@ -9192,24 +9262,83 @@ var PCBoss = (function () {
       }
       return true;
     }
+    function faceTo(dx, dy) { P.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 1) : (dy > 0 ? 2 : 0); }
+    function breakOrb(o, p) { o.hp = 0; K.burst(p.x, p.y, '#e8d6ff', 12, 160); ctx.fx('crystal'); c.add(50, p.x, p.y); }
+    function hitMin(m, n) {
+      m.hp -= n; m.flash = 0.12;
+      if (m.hp <= 0 && !m.dead) { m.dead = true; K.burst(m.x, m.y, '#c9ccd4', 10, 140); c.add(30, m.x, m.y - 10); ctx.fx('bonk'); if (Math.random() < 0.18) drops.push({ x: m.x, y: m.y, k: Math.random() < 0.5 ? 'heart' : c.oreRoll(), t: 0 }); }
+    }
+    function hitFx(x, y) { ctx.fx('hit'); c.buzz(12); if (WS.fire) K.burst(x, y, c.pick(['#ff8a1f', '#ffd23b', '#c4361f']), 7, 130); }
     function swing() {
       if (P.swingCd > 0 || mode !== 'fight') return;
-      P.swingCd = 0.3; P.swing = 0.16; ctx.fx('mined', { tile: T.STONE });
+      P.swingCd = WS.cd; P.swing = WS.sw;
+      if (WS.bow) { shootArrow(); return; }
+      if (WS.area) { smash(); return; }
+      ctx.fx('mined', { tile: WPN.id === 'pick' ? T.STONE : WS.fire ? T.MAGMA : T.ICE });
       // turn toward whatever is close enough to hit
       var reach = 30, tgt = null, best = 1e9;
       if (B.state !== 'dead' && dist(P.x, P.y - 8, B.x, B.y - B.r) < B.r + reach + 8) { tgt = B; best = 0; }
       mins.forEach(function (m) { var dm = dist(P.x, P.y, m.x, m.y); if (dm < m.r + reach && dm < best + 40) { best = dm; if (!tgt || tgt !== B) tgt = m; } });
       var ox = 0, oy = 0, tx = null, ty = null;
-      if (tgt) { tx = tgt === B ? B.x : tgt.x; ty = tgt === B ? B.y - B.r : tgt.y; var adx = tx - P.x, ady = ty - (P.y - 8); P.face = Math.abs(adx) > Math.abs(ady) ? (adx > 0 ? 3 : 1) : (ady > 0 ? 2 : 0); }
+      if (tgt) { tx = tgt === B ? B.x : tgt.x; ty = tgt === B ? B.y - B.r : tgt.y; faceTo(tx - P.x, ty - (P.y - 8)); }
       ox = [0, -1, 0, 1][P.face]; oy = [-1, 0, 1, 0][P.face];
       var hx = P.x + ox * 16, hy = P.y - 8 + oy * 16, crit = Math.random() < G.crit, hit = false;
       // orbs first: they are the shield
-      orbs.forEach(function (o) { var p = orbPos(o); if (o.hp > 0 && dist(hx, hy, p.x, p.y) < 26) { o.hp = 0; hit = true; K.burst(p.x, p.y, '#e8d6ff', 12, 160); ctx.fx('crystal'); c.add(50, p.x, p.y); } });
+      orbs.forEach(function (o) { var p = orbPos(o); if (o.hp > 0 && dist(hx, hy, p.x, p.y) < 26) { breakOrb(o, p); hit = true; } });
       orbs = orbs.filter(function (o) { return o.hp > 0; });
-      if (dist(hx, hy, B.x, B.y - B.r) < B.r + 22 && B.alpha > 0.05) hit = damage(G.dmg, B.x + c.rnd(-6, 6), B.y - B.r, crit) || hit;
-      mins.forEach(function (m) { if (m.spawn <= 0 && dist(hx, hy, m.x, m.y) < m.r + 18) { m.hp -= G.dmg; m.flash = 0.12; hit = true; if (m.hp <= 0) { m.dead = true; K.burst(m.x, m.y, '#c9ccd4', 10, 140); c.add(30, m.x, m.y - 10); ctx.fx('bonk'); if (Math.random() < 0.18) drops.push({ x: m.x, y: m.y, k: Math.random() < 0.5 ? 'heart' : c.oreRoll(), t: 0 }); } } });
+      if (dist(hx, hy, B.x, B.y - B.r) < B.r + 22 && B.alpha > 0.05) hit = damage(WS.dmg, B.x + c.rnd(-6, 6), B.y - B.r, crit) || hit;
+      mins.forEach(function (m) { if (m.spawn <= 0 && dist(hx, hy, m.x, m.y) < m.r + 18) { hitMin(m, WS.dmg); hit = true; } });
       mins = mins.filter(function (m) { return !m.dead; });
-      if (hit) { ctx.fx('hit'); c.buzz(12); }
+      if (hit) hitFx(hx, hy);
+    }
+    // Hammer: one big smash that hits everything around the hero
+    function smash() {
+      var cx = P.x, cy = P.y - 8, R = WS.area, crit = Math.random() < G.crit, hit = false;
+      ctx.fx('place'); c.shake = Math.max(c.shake || 0, 0.12); c.buzz(18);
+      booms.push({ x: P.x, y: P.y - 4, r: 10, max: R + 10, t: 0 });
+      K.burst(P.x, P.y - 2, '#c9ccd4', 10, 170);
+      orbs.forEach(function (o) { var p = orbPos(o); if (o.hp > 0 && dist(cx, cy, p.x, p.y) < R + 10) { breakOrb(o, p); hit = true; } });
+      orbs = orbs.filter(function (o) { return o.hp > 0; });
+      if (B.state !== 'dead' && B.alpha > 0.05 && dist(cx, cy, B.x, B.y - B.r) < B.r + R) {
+        faceTo(B.x - P.x, B.y - B.r - cy);
+        hit = damage(WS.dmg, B.x + c.rnd(-6, 6), B.y - B.r, crit) || hit;
+      }
+      mins.forEach(function (m) {
+        var dm = dist(cx, cy, m.x, m.y);
+        if (m.spawn <= 0 && dm < m.r + R) { hitMin(m, WS.dmg); hit = true; if (!m.dead && dm > 1) { m.x += (m.x - cx) / dm * 18; m.y += (m.y - cy) / dm * 18; inArena(m, 10); } }
+      });
+      mins = mins.filter(function (m) { return !m.dead; });
+      if (hit) hitFx(cx, cy);
+    }
+    // Bow: shoot an arrow at the nearest crystal, a close minion, or the boss
+    function shootArrow() {
+      var sx = P.x, sy = P.y - 10, tgt = null, best = 1e9, SPD = 330;
+      orbs.forEach(function (o) { var p = orbPos(o), d = dist(sx, sy, p.x, p.y); if (d < best) { best = d; tgt = orbPos({ a: o.a + d / SPD }); } });   // aim where it will be
+      if (!tgt) mins.forEach(function (m) { if (m.spawn > 0) return; var d = dist(sx, sy, m.x, m.y); if (d < 90 && d < best) { best = d; tgt = { x: m.x, y: m.y }; } });
+      if (!tgt && B.state !== 'dead' && B.alpha > 0.05) tgt = { x: B.x, y: B.y - B.r };
+      var a = tgt ? Math.atan2(tgt.y - sy, tgt.x - sx) : [-Math.PI / 2, Math.PI, Math.PI / 2, 0][P.face];
+      if (tgt) faceTo(Math.cos(a), Math.sin(a));
+      arrows.push({ x: sx, y: sy, vx: Math.cos(a) * SPD, vy: Math.sin(a) * SPD, a: a, t: 0, crit: Math.random() < G.crit });
+      ctx.fx('hop');
+    }
+    function arrowUpdate(dt) {
+      arrows.forEach(function (ar) {
+        ar.t += dt; ar.x += ar.vx * dt; ar.y += ar.vy * dt;
+        if (ar.x < AX0 || ar.x > AX1 || ar.y < AY0 - 6 || ar.y > AY1 || ar.t > 1.5) { ar.dead = true; return; }
+        orbs.forEach(function (o) { if (ar.dead || o.hp <= 0) return; var p = orbPos(o); if (dist(ar.x, ar.y, p.x, p.y) < 13) { breakOrb(o, p); ar.dead = true; } });
+        orbs = orbs.filter(function (o) { return o.hp > 0; });
+        if (ar.dead) return;
+        mins.forEach(function (m) { if (!ar.dead && m.spawn <= 0 && dist(ar.x, ar.y, m.x, m.y) < m.r + 4) { hitMin(m, WS.dmg); ar.dead = true; hitFx(ar.x, ar.y); } });
+        mins = mins.filter(function (m) { return !m.dead; });
+        if (ar.dead || B.state === 'dead' || B.alpha <= 0.05) return;
+        if (dist(ar.x, ar.y, B.x, B.y - B.r) < B.r + 3) {
+          if (damage(WS.dmg, ar.x, ar.y, ar.crit)) { ar.dead = true; hitFx(ar.x, ar.y); }
+          else if (orbs.length) ar.dead = true;              // bounced off the crystal shield
+        }
+      });
+      arrows = arrows.filter(function (ar) { return !ar.dead; });
+      booms.forEach(function (b) { b.t += dt; b.r += (b.max - b.r) * Math.min(1, dt * 14); if (b.t > 0.28) b.dead = true; });
+      booms = booms.filter(function (b) { return !b.dead; });
     }
     function dash() {
       if (mode !== 'fight' || P.dashCd > 0) return;
@@ -9222,7 +9351,27 @@ var PCBoss = (function () {
 
     function win() {
       if (c.done) return;
-      var first = floor > TW.top, secs = Math.round(fightT), lines = [['Boss', B.d.name], ['Time', secs + 's'], ['Hits taken', hitsTaken]];
+      var first = !rush && floor > TW.top, secs = Math.round(fightT), lines;
+      if (rush) {
+        TW.rushFar = Math.max(TW.rushFar || 0, floor);
+        c.add(500 * floor + (hitsTaken === 0 ? 1000 : 0));
+        if (floor < BOSSES.length) {            // on to the next boss, with up to 2 hearts back
+          var heal = Math.min(2, G.hearts - c.lives);
+          if (heal > 0) { c.lives += heal; K.pop(P.x, P.y - 30, '+' + heal + ' HEART' + (heal > 1 ? 'S' : ''), '#ff7a6a'); ctx.fx('extralife'); }
+          begin(floor + 1);
+          return;
+        }
+        var rs = Math.round(rush.t), firstR = !TW.rushWins, best = !TW.rush || rs < TW.rush, ch2 = chest(BOSSES.length), got2 = [];
+        TW.rushWins = (TW.rushWins || 0) + 1; if (best) TW.rush = rs;
+        c.add(5000 + Math.max(0, 900 - rs) * 10);
+        Object.keys(ch2).forEach(function (k) { ctx.addOre(k, ch2[k]); got2.push(ch2[k] + ' ' + k); });
+        lines = [['Time', mmss(rs) + (best ? ' (best!)' : '')], ['Hearts left', c.lives], ['Rush chest', got2.join(', ')]];
+        if (firstR) lines.push(['NEW WEAPON', wdef('ember').prize]);
+        queued = null;
+        c.end(true, 'BOSS RUSH CLEARED!', lines, { boss: { rush: true, win: true, first: firstR, floor: BOSSES.length }, again: 'Back to the Tower' });
+        return;
+      }
+      lines = [['Boss', B.d.name], ['Time', secs + 's'], ['Hits taken', hitsTaken]];
       TW.wins[floor - 1] = (TW.wins[floor - 1] || 0) + 1;
       if (!TW.fast[floor - 1] || secs < TW.fast[floor - 1]) TW.fast[floor - 1] = secs;
       c.add(500 * floor + Math.max(0, 120 - secs) * 5 * floor + (hitsTaken === 0 ? 1000 : 0));
@@ -9232,7 +9381,9 @@ var PCBoss = (function () {
         var ch = chest(floor), got = [];
         Object.keys(ch).forEach(function (k) { ctx.addOre(k, ch[k]); got.push(ch[k] + ' ' + k); });
         lines.push(['Boss chest', got.join(', ')]);
+        WEAPONS.forEach(function (w) { if (!w.rush && w.floor === floor) lines.push(['NEW WEAPON', w.prize]); });
         if (floor === BOSSES.length && save.hats && save.hats.indexOf('horns') < 0) { save.hats.push('horns'); lines.push(['NEW HAT', 'Boss Horns!']); }
+        if (floor === BOSSES.length) lines.push(['NEW', 'Boss Rush!']);
       } else c.ore(null, B.x, B.y - 20);
       queued = floor < BOSSES.length ? floor + 1 : null;
       c.end(true, first ? 'FLOOR ' + floor + ' CLEARED!' : 'BOSS BEATEN!', lines, {
@@ -9241,6 +9392,7 @@ var PCBoss = (function () {
       });
     }
     function lose() {
+      if (rush) { TW.rushFar = Math.max(TW.rushFar || 0, floor - 1); queued = 'rush'; return { boss: { floor: floor, win: false, rush: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       queued = floor;
       return { boss: { floor: floor, win: false }, again: 'Try Again', title: B.d.name + ' WINS!' };
     }
@@ -9248,10 +9400,11 @@ var PCBoss = (function () {
     // ---------- update ----------
     function update(dt) {
       if (mode === 'pick') return;
-      fightT += dt; if (tipT > 0) tipT -= dt;
-      if (mode === 'intro') { bossUpdate(dt); if (B.state !== 'intro') mode = 'fight'; heroMove(dt); petMove(dt); return; }
+      fightT += dt; if (tipT > 0) tipT -= dt; if (rush && !c.done) rush.t += dt;
+      if (mode === 'intro') { bossUpdate(dt); if (B.state !== 'intro') mode = 'fight'; heroMove(dt); petMove(dt); arrowUpdate(dt); return; }
       heroMove(dt);
       if (c.a && P.swingCd <= 0) swing();
+      arrowUpdate(dt);
       bossUpdate(dt);
       petMove(dt);
       // boss body pushes the hero out (no damage unless it is charging)
@@ -9339,32 +9492,78 @@ var PCBoss = (function () {
       }
     }
 
-    // ---------- floor picker ----------
-    var ROW = 31, LIST_Y = 54;
-    function rowY(f) { return LIST_Y + (BOSSES.length - f) * ROW; }   // floor 10 at the top, floor 1 at the bottom
-    function startFloor(f) { if (!unlocked(f)) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + (f - 1) + ' FIRST', 1.4); return; } ctx.fx('click'); begin(f); }
+    // ---------- floor picker (v5.1: Boss Rush row on top, weapons underneath) ----------
+    var ROW = 27, LIST_Y = 48, RUSH = BOSSES.length + 1, SLOT_Y = 357, SLOT_W = 54, SLOT_H = 34, SLOT_X = 15;
+    function rowY(f) { return LIST_Y + (RUSH - f) * ROW; }   // the Boss Rush at the top, floor 10 under it, floor 1 at the bottom
+    function rushOpen() { return TW.top >= BOSSES.length; }
+    function startFloor(f) {
+      if (f === RUSH) { startRush(); return; }
+      if (!unlocked(f)) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + (f - 1) + ' FIRST', 1.4); return; }
+      ctx.fx('click'); begin(f);
+    }
+    function slotX(i) { return SLOT_X + i * (SLOT_W + 5); }
+    function pickWeapon(w) {
+      if (!hasWeapon(TW, w)) { ctx.fx('nope'); c.say('LOCKED', w.rush ? 'CLEAR THE BOSS RUSH' : 'BEAT FLOOR ' + w.floor, 1.4); return; }
+      WPN = w; WS = wstats(G, w.id); TW.weapon = w.id;
+      if (TW.seen.indexOf(w.id) < 0) TW.seen.push(w.id);
+      ctx.fx('click');
+    }
+    function cycleWeapon(step) {
+      var own = WEAPONS.filter(function (w) { return hasWeapon(TW, w); }), i = own.indexOf(WPN);
+      if (own.length > 1) pickWeapon(own[(i + step + own.length) % own.length]);
+    }
+    function wIcon(g, w, x, y, s) {   // a weapon picture, s = size in pixels
+      var img = w.id === 'pick' ? tex.picks[G.pick] : wsprite(w.id);
+      g.drawImage(img, Math.round(x), Math.round(y), s, s);
+    }
     function drawPicker(g) {
       g.fillStyle = '#16122a'; g.fillRect(0, 0, W, H);
       var st = tex.blocks[T.STONE].top;
       for (var y = 22; y < H; y += 20) for (var x = 0; x < W; x += 20) g.drawImage(st, 0, 0, 16, 16, x, y, 20, 20);
       g.fillStyle = 'rgba(12,8,22,0.72)'; g.fillRect(0, 22, W, H - 22);
       c.ctext(g, 'BOSS TOWER', W / 2, 30, 2, '#ffe680');
-      for (var f = BOSSES.length; f >= 1; f--) {
-        var b = BOSSES[f - 1], y0 = rowY(f), open = unlocked(f), done = f <= TW.top, isSel = f === sel;
-        g.fillStyle = isSel ? 'rgba(255,230,128,0.22)' : 'rgba(0,0,0,0.35)'; g.fillRect(12, y0, W - 24, ROW - 3);
+      var blink = Math.floor(c.time * 3) % 2;
+      for (var f = RUSH; f >= 1; f--) {
+        var y0 = rowY(f), isSel = f === sel, isRush = f === RUSH, open = isRush ? rushOpen() : unlocked(f), done = isRush ? TW.rushWins > 0 : f <= TW.top;
+        g.fillStyle = isSel ? 'rgba(255,230,128,0.22)' : isRush && open ? 'rgba(196,54,31,0.32)' : 'rgba(0,0,0,0.35)'; g.fillRect(12, y0, W - 24, ROW - 3);
         if (isSel) { g.fillStyle = '#ffe680'; g.fillRect(12, y0, W - 24, 2); g.fillRect(12, y0 + ROW - 5, W - 24, 2); g.fillRect(12, y0, 2, ROW - 3); g.fillRect(W - 14, y0, 2, ROW - 3); }
-        c.text(g, String(f), 20, y0 + 9, 2, open ? '#fff' : '#6a6274');
-        if (open) drawBossArt(g, tex, T, b, 58, y0 + 26, b.art === 'golem' ? 16 : 22, c.time + f, 2);
-        else { g.fillStyle = '#000'; g.fillRect(48, y0 + 4, 20, 20); c.ctext(g, '?', 58, y0 + 8, 2, '#6a6274'); }
-        c.text(g, open ? b.name : '? ? ?', 80, y0 + 6, 1, open ? '#fff' : '#6a6274');
-        var sub = done ? 'BEATEN x' + (TW.wins[f - 1] || 1) + ' - BEST ' + (TW.fast[f - 1] || 0) + 'S' : open ? 'NOT BEATEN YET' : 'LOCKED';
-        c.text(g, sub, 80, y0 + 17, 1, done ? '#7dff8a' : open ? '#ffe680' : '#6a6274');
-        if (done) trophy(g, W - 36, y0 + 5, 1);
-        else if (open && Math.floor(c.time * 3) % 2) c.text(g, 'GO!', W - 44, y0 + 9, 2, '#ffe680');
+        var sub, name;
+        if (isRush) {
+          name = 'BOSS RUSH';
+          sub = done ? 'CLEARED x' + TW.rushWins + ' - BEST ' + mmss(TW.rush) : open ? (TW.rushFar ? 'ALL 10 IN A ROW - BEST ' + TW.rushFar + '/10' : 'ALL 10 BOSSES IN A ROW') : 'BEAT FLOOR 10 TO OPEN';
+          if (open) { drawBossArt(g, tex, T, BOSSES[0], 28, y0 + 22, 16, c.time, 2); drawBossArt(g, tex, T, BOSSES[BOSSES.length - 1], 58, y0 + 22, 14, c.time + 3, 2); }
+          else { g.fillStyle = '#000'; g.fillRect(48, y0 + 3, 20, 19); c.ctext(g, '?', 58, y0 + 6, 2, '#6a6274'); }
+        } else {
+          var b = BOSSES[f - 1]; name = open ? b.name : '? ? ?';
+          sub = done ? 'BEATEN x' + (TW.wins[f - 1] || 1) + ' - BEST ' + (TW.fast[f - 1] || 0) + 'S' : open ? 'NOT BEATEN YET' : 'LOCKED';
+          c.text(g, String(f), 20, y0 + 5, 2, open ? '#fff' : '#6a6274');
+          if (open) drawBossArt(g, tex, T, b, 58, y0 + 22, b.art === 'golem' ? 16 : 18, c.time + f, 2);
+          else { g.fillStyle = '#000'; g.fillRect(48, y0 + 3, 20, 19); c.ctext(g, '?', 58, y0 + 6, 2, '#6a6274'); }
+        }
+        c.text(g, name, 80, y0 + 4, 1, open ? (isRush ? '#ffb13b' : '#fff') : '#6a6274');
+        c.text(g, sub, 80, y0 + 14, 1, done ? '#7dff8a' : open ? '#ffe680' : '#6a6274');
+        if (done) trophy(g, W - 36, y0 + 4, 1);
+        else if (open && blink) c.text(g, 'GO!', W - 44, y0 + 6, 2, '#ffe680');
       }
-      var gy = rowY(1) + ROW + 2;
-      c.ctext(g, 'DAMAGE ' + G.dmg + '   HEARTS ' + G.hearts + (G.shield ? '   SHIELD ' + G.shield : ''), W / 2, gy, 1, '#c9ccd4');
-      c.ctext(g, Math.floor(c.time * 2) % 2 ? 'TAP A FLOOR TO FIGHT!' : 'CRAFT GEAR TO HIT HARDER!', W / 2, gy + 11, 1, '#ffe680');
+      // weapons
+      c.ctext(g, 'WEAPON: ' + WPN.name + ' - ' + WPN.desc, W / 2, SLOT_Y - 10, 1, '#fff');
+      WEAPONS.forEach(function (w, i) {
+        var x0 = slotX(i), own = hasWeapon(TW, w), on = w === WPN;
+        g.fillStyle = on ? 'rgba(255,230,128,0.25)' : 'rgba(0,0,0,0.4)'; g.fillRect(x0, SLOT_Y, SLOT_W, SLOT_H);
+        if (on) { g.fillStyle = '#ffe680'; g.fillRect(x0, SLOT_Y, SLOT_W, 2); g.fillRect(x0, SLOT_Y + SLOT_H - 2, SLOT_W, 2); g.fillRect(x0, SLOT_Y, 2, SLOT_H); g.fillRect(x0 + SLOT_W - 2, SLOT_Y, 2, SLOT_H); }
+        if (own) {
+          wIcon(g, w, x0 + SLOT_W / 2 - 12, SLOT_Y + 2, 24);
+          c.ctext(g, w.short, x0 + SLOT_W / 2, SLOT_Y + 26, 1, on ? '#ffe680' : '#fff');
+          if (TW.seen.indexOf(w.id) < 0 && blink) { g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(x0 + SLOT_W / 2 - 12, SLOT_Y + 2, 24, 10); c.ctext(g, 'NEW', x0 + SLOT_W / 2, SLOT_Y + 3, 1, '#7dff8a'); }
+        } else {
+          g.globalAlpha = 0.25; wIcon(g, w, x0 + SLOT_W / 2 - 12, SLOT_Y + 2, 24); g.globalAlpha = 1;
+          c.ctext(g, w.rush ? 'RUSH' : 'FLOOR ' + w.floor, x0 + SLOT_W / 2, SLOT_Y + 26, 1, '#6a6274');
+        }
+      });
+      var gy = SLOT_Y + SLOT_H + 5;
+      c.ctext(g, 'DAMAGE ' + WS.dmg + '   HEARTS ' + G.hearts + (G.shield ? '   SHIELD ' + G.shield : ''), W / 2, gy, 1, '#c9ccd4');
+      var tips = ['TAP A FLOOR TO FIGHT!', 'TAP A WEAPON TO PICK IT!', 'CRAFT GEAR TO HIT HARDER!'];
+      c.ctext(g, tips[Math.floor(c.time / 1.5) % 3], W / 2, gy + 11, 1, '#ffe680');
     }
     function trophy(g, x, y, s) {
       g.fillStyle = '#9c7410'; g.fillRect(x + 2 * s, y + 13 * s, 12 * s, 3 * s);
@@ -9419,16 +9618,21 @@ var PCBoss = (function () {
       if (P.inv > 0 && P.dash <= 0 && Math.floor(c.time * 14) % 2) return;
       var view = ['up', 'left', 'down', 'right'][P.face], frame = P.moving ? 1 + Math.floor(P.anim * 8) % 2 : 0;
       g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(Math.round(P.x - 8), Math.round(P.y - 1), 16, 3);
-      if (P.face === 0) pickaxe(g);
+      if (P.face === 0) weapon(g);
       c.hero(g, P.x - 11, P.y - 22, 22, view, frame);
-      if (P.face !== 0) pickaxe(g);
+      if (P.face !== 0) weapon(g);
       if (P.shield > 0) { g.globalAlpha = 0.35 + 0.15 * Math.sin(c.time * 6); g.strokeStyle = '#7df9ff'; g.lineWidth = 2; g.beginPath(); g.arc(P.x, P.y - 11, 15, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     }
-    function pickaxe(g) {
-      var pk = tex.picks[G.pick], ang = [-Math.PI / 2, Math.PI, Math.PI / 2, 0][P.face];
-      var sw = P.swing > 0 ? (1 - P.swing / 0.16) : -0.15, a = ang - 1.1 + sw * 2.2;
-      g.save(); g.translate(P.x, P.y - 10); g.rotate(a + Math.PI / 4); g.drawImage(pk, 3, -14, 14, 14); g.restore();
-      if (P.swing > 0) { g.globalAlpha = 0.5 * (P.swing / 0.16); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(P.x, P.y - 10, 19, ang - 1.1, ang + 1.1); g.stroke(); g.globalAlpha = 1; }
+    function weapon(g) {
+      var img = WPN.id === 'pick' ? tex.picks[G.pick] : wsprite(WPN.id), ang = [-Math.PI / 2, Math.PI, Math.PI / 2, 0][P.face];
+      g.save(); g.translate(P.x, P.y - 10);
+      if (WS.bow) {   // the bow points where the hero faces and kicks back a little when it shoots
+        var kick = P.swing > 0 ? P.swing / WS.sw * 3 : 0;
+        g.rotate(ang + Math.PI / 4); g.drawImage(img, 2 - kick, -14 + kick, 14, 14); g.restore(); return;
+      }
+      var sw = P.swing > 0 ? (1 - P.swing / WS.sw) : -0.15, a = ang - 1.1 + sw * 2.2, sz = WS.area ? 18 : 14;
+      g.rotate(a + Math.PI / 4); g.drawImage(img, 3, -sz, sz, sz); g.restore();
+      if (P.swing > 0 && !WS.area) { g.globalAlpha = 0.5 * (P.swing / WS.sw); g.strokeStyle = WS.fire ? '#ff8a1f' : '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(P.x, P.y - 10, 19, ang - 1.1, ang + 1.1); g.stroke(); g.globalAlpha = 1; }
     }
     function drawBoss(g) {
       var d = B.d, sz = d.art === 'golem' ? B.r * 1.7 : B.r * 2.4, wob = B.state === 'wind' ? Math.sin(c.time * 40) * 2 : 0;
@@ -9462,6 +9666,14 @@ var PCBoss = (function () {
       });
       orbs.forEach(function (o) { var p = orbPos(o); g.drawImage(tex.crystal, Math.round(p.x - 7), Math.round(p.y - 9), 14, 17); });
       shots.forEach(function (s) { drawShot(g, s); });
+      booms.forEach(function (b) { g.globalAlpha = Math.max(0, 1 - b.t / 0.28); g.strokeStyle = '#e6e0d0'; g.lineWidth = 4; g.beginPath(); g.ellipse(b.x, b.y, b.r, b.r * 0.75, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; });
+      arrows.forEach(function (ar) {
+        g.save(); g.translate(Math.round(ar.x), Math.round(ar.y)); g.rotate(ar.a);
+        g.fillStyle = '#9c6a35'; g.fillRect(-9, -1, 11, 2);
+        g.fillStyle = ar.crit ? '#7df9ff' : '#c9ccd4'; g.fillRect(2, -2, 3, 4); g.fillRect(5, -1, 1, 2);
+        g.fillStyle = '#fff'; g.fillRect(-11, -3, 3, 2); g.fillRect(-11, 1, 3, 2);
+        g.restore();
+      });
       // boss health bar
       var bw = W - 20, f2 = B.hp / B.max;
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(8, 24, bw + 4, 18);
@@ -9474,9 +9686,14 @@ var PCBoss = (function () {
       if (tipT > 0 && B.d.tip) { g.globalAlpha = Math.min(1, tipT); g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(14, AY1 - 34, W - 28, 26); B.d.tip.forEach(function (l, i) { c.ctext(g, l, W / 2, AY1 - 30 + i * 11, 1, '#ffe680'); }); g.globalAlpha = 1; }
     }
 
+    function beaten() { return floor - (B && B.hp > 0 ? 1 : 0); }
     return {
-      lines: function () { return mode === 'pick' ? [] : [['Floor', floor], ['Damage dealt', dealt]]; },
-      label: function () { return mode === 'pick' ? 'TOWER' : 'FLOOR ' + floor; },
+      lines: function () {
+        if (mode === 'pick') return [];
+        if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : []);
+        return [['Floor', floor], ['Damage dealt', dealt]];
+      },
+      label: function () { return mode === 'pick' ? 'TOWER' : rush ? 'RUSH ' + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
       over: function (won) { return won || mode === 'pick' ? null : lose(); },
       update: update,
       draw: function (g) { if (mode === 'pick') drawPicker(g); else drawFight(g); },
@@ -9484,15 +9701,20 @@ var PCBoss = (function () {
       b: function () { if (mode === 'pick') return; dash(); },
       dir: function (d) {
         if (mode !== 'pick') return;
-        if (d === 0 && sel < BOSSES.length && unlocked(sel + 1)) { sel++; ctx.fx('click'); }
+        if (d === 0 && sel < RUSH && (sel + 1 === RUSH ? rushOpen() : unlocked(sel + 1))) { sel++; ctx.fx('click'); }
         else if (d === 2 && sel > 1) { sel--; ctx.fx('click'); }
+        else if (d === 1) cycleWeapon(-1);
+        else if (d === 3) cycleWeapon(1);
       },
       tap: function (x, y) {
         if (mode !== 'pick') return;
-        for (var f = 1; f <= BOSSES.length; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (unlocked(f)) sel = f; startFloor(f); return; } }
+        if (y >= SLOT_Y && y < SLOT_Y + SLOT_H) { for (var i = 0; i < WEAPONS.length; i++) if (x >= slotX(i) && x < slotX(i) + SLOT_W) { pickWeapon(WEAPONS[i]); return; } return; }
+        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; startFloor(f); return; } }
       },
-      _s: function () { return { mode: mode, P: P, B: B, shots: shots, rings: rings, zones: zones, mins: mins, tnts: tnts, puddles: puddles, orbs: orbs, drops: drops, G: G, floor: floor, fightT: fightT, AX0: AX0, AY0: AY0, AX1: AX1, AY1: AY1, orbPos: orbPos }; },
-      _begin: begin
+      _s: function () { return { mode: mode, P: P, B: B, shots: shots, rings: rings, zones: zones, mins: mins, tnts: tnts, puddles: puddles, orbs: orbs, drops: drops, arrows: arrows, G: G, WS: WS, WPN: WPN, rush: rush, floor: floor, fightT: fightT, AX0: AX0, AY0: AY0, AX1: AX1, AY1: AY1, orbPos: orbPos }; },
+      _begin: begin,
+      _rush: function () { startRush(true); },
+      _pick: function (id) { pickWeapon(wdef(id)); }
     };
   }
 
@@ -9515,11 +9737,12 @@ var PCBoss = (function () {
     g.fillStyle = 'rgba(255,59,47,0.35)'; g.beginPath(); g.ellipse(w / 2, h - 7, 20, 5, 0, 0, Math.PI * 2); g.fill();
     drawBossArt(g, tex, T, b, w / 2, h - 6, b.art === 'golem' ? 18 : 28, 0, 2);
     g.drawImage(PCTex.hero(save ? save.look : PCTex.LOOK_DEFAULT).up[0], 34, h - 18, 16, 16);
-    g.drawImage(tex.picks[save ? Math.min(4, (save.up && save.up.pick) || 0) : 0], 44, h - 22, 10, 10);
+    var wp = save ? weaponOf(save) : WEAPONS[0];
+    g.drawImage(wp.id === 'pick' ? tex.picks[save ? Math.min(4, (save.up && save.up.pick) || 0) : 0] : wsprite(wp.id), 44, h - 22, 10, 10);
   }
 
   return {
-    DEF: DEF, BOSSES: BOSSES, chest: chest, gear: gear, tower: tower, thumb: thumb,
+    DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
     open: function () { queued = null; PCCab.start('bosstower'); },
     floor: function (save) { return tower(save).top; },
     _queue: function (f) { queued = f; }
@@ -9532,7 +9755,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.0.1';
+  var VERSION = '5.1.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -9804,12 +10027,12 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     }
     // the specials sit above the tabs: the Boss Tower (full width), Arcade Marathon and the Mystery Box
     var sp = $('hub-specials'); sp.innerHTML = '';
-    var btop = PCBoss.floor(save), bn = PCBoss.BOSSES.length;
+    var btop = PCBoss.floor(save), bn = PCBoss.BOSSES.length, bnew = PCBoss.WEAPONS.some(function (w) { return PCBoss.hasWeapon(save.tower, w) && save.tower.seen.indexOf(w.id) < 0; });
     var bcard = makeCard({ id: 'bosstower', cls: 'boss', name: 'Boss Tower', tw: 128, th: 40,
-      blurb: btop >= bn ? 'Tower Champion! Rematch any boss you like.' : 'Ten floors, ten bosses. Next up: ' + PCBoss.BOSSES[btop].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '!',
+      blurb: btop >= bn ? (save.tower.rushWins ? 'Boss Rush cleared! Best time ' + Math.floor(save.tower.rush / 60) + ':' + ('0' + save.tower.rush % 60).slice(-2) + '. Beat it again!' : 'Tower Champion! Now try the Boss Rush: all ten bosses in a row.') : 'Ten floors, ten bosses. Next up: ' + PCBoss.BOSSES[btop].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '!',
       tag: btop >= bn ? '★ ALL ' + bn + ' FLOORS BEATEN ★' : 'FLOOR ' + (btop + 1) + ' / ' + bn, start: function () { PCBoss.open(); },
       thumb: function (g, w, h) { PCBoss.thumb(g, w, h, tex, TILE, save); } });
-    if (!(save.stats.plays && save.stats.plays.bosstower)) { var rb = document.createElement('div'); rb.className = 'cab-ribbon new'; rb.textContent = 'NEW'; bcard.appendChild(rb); }
+    if (!(save.stats.plays && save.stats.plays.bosstower) || bnew) { var rb = document.createElement('div'); rb.className = 'cab-ribbon new'; rb.textContent = 'NEW'; bcard.appendChild(rb); }
     sp.appendChild(bcard);
     sp.appendChild(makeCard({ id: 'marathon', cls: 'marathon', name: 'Arcade Marathon', blurb: '5 random games in a row, 60 seconds each. Rack up points!', tag: 'BEST ' + PCQuest.marBest() + ' / 500', start: function () { PCQuest.marathonStart(); },
       thumb: function (g, w, h) {

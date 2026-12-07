@@ -130,8 +130,9 @@ var PCQuest = (function () {
     if (r.final) bonus = null;
     if (r.newBest) add('New best score', 20);
     // Boss Tower (v5.0): a beaten boss is worth XP, a brand-new floor even more
-    if (r.boss && r.boss.win) add('Beat the floor ' + r.boss.floor + ' boss', 20 + 5 * r.boss.floor, 'gold');
-    if (r.boss && r.boss.first) add(r.boss.champion ? 'TOWER CHAMPION!' : 'New tower floor', 40 + 10 * r.boss.floor + (r.boss.champion ? 200 : 0), 'gold');
+    if (r.boss && r.boss.rush) { if (r.boss.win) add('BOSS RUSH CLEARED!', 400, 'gold'); if (r.boss.first) add('Ember Sword won!', 200, 'gold'); }   // v5.1
+    else if (r.boss && r.boss.win) add('Beat the floor ' + r.boss.floor + ' boss', 20 + 5 * r.boss.floor, 'gold');
+    if (r.boss && r.boss.first && !r.boss.rush) add(r.boss.champion ? 'TOWER CHAMPION!' : 'New tower floor', 40 + 10 * r.boss.floor + (r.boss.champion ? 200 : 0), 'gold');
     // Arcade Marathon: each game is worth up to 100 points (score measured against its Gold medal)
     if (mar && r.final && mar.list[mar.i] && mar.list[mar.i].id === r.game) {
       var gold = (MEDALS[r.game] || [0, 0, 1000])[2], mp = Math.min(100, Math.round((r.score || 0) / gold * 100));
@@ -247,10 +248,19 @@ var PCQuest = (function () {
   // first visit after the update: hand out medals already earned, then say hello
   function welcome() {
     var P = prog();
-    if (P.intro && P.intro !== 5) {   // already met Level Up: just announce what's new
+    if (P.intro === 5) {   // v5.1: met the Boss Tower already, so tell them about the new weapons and the Boss Rush
+      P.intro = 6; api.persist(true);
+      var tw = api.save().tower || {}, top = tw.top || 0;
+      api.modal('NEW WEAPONS!', 'The bosses in the Boss Tower now give out weapons! Beat floor 2 for a quick Sword, floor 4 for a Bow that shoots from far away, and floor 7 for a Hammer that smashes everything around you. Pick your weapon under the floor list.' +
+        ' Beat floor 10 to open the Boss Rush: all ten bosses in a row, with an Ember Sword for the first hero who clears it.' +
+        (top >= 2 ? ' You already beat floor ' + top + ', so ' + (top >= 7 ? 'three new weapons are' : top >= 4 ? 'two new weapons are' : 'a new weapon is') + ' waiting for you!' : ''),
+        [{ label: 'Later', cls: 'btn-sm' }, { label: 'Fight!', cls: 'btn-gold btn-sm', fn: function () { if (window.PCBoss) window.PCBoss.open(); } }]);
+      return;
+    }
+    if (P.intro && P.intro < 5) {   // already met Level Up: just announce what's new
       var had48 = P.intro === 4;
-      P.intro = 5; api.persist(true);
-      api.modal('BOSS TOWER!', 'New at the top of the arcade: the Boss Tower. Ten floors, ten bosses! Every boss shows its attack first (a red circle, a glowing stripe or an arrow), so move out of the way, then swing your pickaxe. Your Crafting Table gear makes you stronger, your pet jumps in to help, and every new floor opens a boss chest. Beat floor 10 to win the Boss Horns helmet!' +
+      P.intro = 6; api.persist(true);
+      api.modal('BOSS TOWER!', 'New at the top of the arcade: the Boss Tower. Ten floors, ten bosses! Every boss shows its attack first (a red circle, a glowing stripe or an arrow), so move out of the way, then swing your pickaxe. Your Crafting Table gear makes you stronger, your pet jumps in to help, and every new floor opens a boss chest. Some bosses even hand out new weapons, and floor 10 wins the Boss Horns helmet!' +
         (had48 ? '' : ' Also new: 32 more arcade cabinets on the tabs, and the Arcade Marathon.'),
         [{ label: 'Later', cls: 'btn-sm' }, { label: 'Fight!', cls: 'btn-gold btn-sm', fn: function () { if (window.PCBoss) window.PCBoss.open(); } }]);
       return;
@@ -258,7 +268,7 @@ var PCQuest = (function () {
     if (P.intro) return;
     var bests = allBests(), n = 0;
     Object.keys(MEDALS).forEach(function (id) { var t = tierFor(id, bests[id] || 0); if (t > (P.medals[id] || 0)) { n += t - (P.medals[id] || 0); P.medals[id] = t; } });
-    P.intro = 5; api.persist(true);
+    P.intro = 6; api.persist(true);
     api.modal('LEVEL UP!', 'New in the arcade: every game now earns XP for your Arcade Level. Level up to open reward chests and unlock new pets, win Bronze, Silver and Gold medals on every cabinet, and finish 3 new quests every day.' +
       (n ? ' Your old high scores already earned you ' + n + ' medal' + (n === 1 ? '' : 's') + '!' : ''),
       [{ label: 'Show me!', cls: 'btn-gold btn-sm', fn: function () { api.show('quests'); } }, { label: 'Play', cls: 'btn-green btn-sm' }]);
@@ -292,7 +302,8 @@ var PCQuest = (function () {
     if (nb.length) {
       h += '<div class="panel"><h3>Boss Tower <small>' + top + ' / ' + nb.length + '</small></h3><div class="boss-wall">';
       nb.forEach(function (b, i) { h += '<span class="boss-tro' + (i < top ? ' won' : '') + '" title="' + b.name + '">' + (i + 1) + '</span>'; });
-      h += '</div><div class="hint">' + (top >= nb.length ? 'Tower Champion! You beat all ten bosses.' : 'Next up: floor ' + (top + 1) + ', ' + nb[top].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '.') + '</div>' +
+      h += '</div><div class="hint">' + (top >= nb.length ? (tw.rushWins ? 'Tower Champion and Boss Rush winner (' + tw.rushWins + 'x)!' : 'Tower Champion! Next: the Boss Rush, all ten bosses in a row.') : 'Next up: floor ' + (top + 1) + ', ' + nb[top].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '.') +
+        (window.PCBoss.WEAPONS ? ' Weapons won: ' + window.PCBoss.WEAPONS.filter(function (w) { return tw && window.PCBoss.hasWeapon(tw, w); }).length + ' / ' + window.PCBoss.WEAPONS.length + '.' : '') + '</div>' +
         '<button class="btn btn-sm btn-gold q-boss">Go to the Boss Tower</button></div>';
     }
     var got = 0; Object.keys(MEDALS).forEach(function (id) { got += P.medals[id] || 0; });

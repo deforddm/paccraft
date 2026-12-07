@@ -42,4 +42,13 @@ for (let i = 0; i < 4 && !all; i++) all = Q.report({ game: games[i].id, score: 1
 ok(all && save.prog.quests.every(qq => qq.done), 'all quests done');
 ok(save.ores.diamond > before && save.prog.streak === 1, 'bonus diamond + streak');
 ok(Q.hubHTML().indexOf('3/3') > 0, 'hub shows 3/3');
+// Boss Tower XP (v5.0) and the Boss Rush (v5.1)
+{
+  let o = Q.report({ game: 'bosstower', score: 100, ores: {}, seconds: 60, final: true, boss: { floor: 3, win: true, first: true } });
+  ok(o.parts.some(p => p[0] === 'Beat the floor 3 boss') && o.parts.some(p => p[0] === 'New tower floor'), 'floor win xp');
+  o = Q.report({ game: 'bosstower', score: 100, ores: {}, seconds: 600, final: true, boss: { floor: 10, win: true, first: true, rush: true } });
+  ok(o.parts.some(p => p[0] === 'BOSS RUSH CLEARED!') && o.parts.some(p => p[0] === 'Ember Sword won!') && !o.parts.some(p => /floor/.test(p[0])), 'rush win xp, no floor lines');
+  o = Q.report({ game: 'bosstower', score: 100, ores: {}, seconds: 200, final: true, boss: { floor: 6, win: false, rush: true } });
+  ok(!o.parts.some(p => /RUSH|floor/i.test(p[0])), 'rush loss has no boss xp');
+}
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);

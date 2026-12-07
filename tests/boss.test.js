@@ -30,8 +30,10 @@ function newSave(up, pet) {
   return { up: Object.assign({ pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, up || {}), ores: { coal: 0, iron: 0, gold: 0, diamond: 0, ember: 0 }, hats: ['miner', 'cap', 'none'], look: { pet: pet || 'none' }, hi: {}, stats: {}, tower: null };
 }
 
-// one fight on `floor`; returns { win, secs, info }
-function fight(save, floor, skill, maxSecs) {
+// one fight on `floor` (or a whole Boss Rush with opts.rush); returns { win, secs, info }
+function fight(save, floor, skill, maxSecs, opts) {
+  opts = opts || {};
+  if (opts.weapon) { PCBoss.tower(save); save.tower.weapon = opts.weapon; }
   let info = null;
   const held = { dir: -1, dx: 0, dy: 0 };
   const ctx = { tex, save, held, look: save.look, A: { startMusic: noop }, fx: noop, buzz: noop, score: noop, toast: noop,
@@ -39,7 +41,7 @@ function fight(save, floor, skill, maxSecs) {
   const inst = defs.bosstower.create(ctx);
   const game = inst.game, c = inst.S;
   inst.start();
-  game._begin(floor);
+  if (opts.rush) game._rush(); else game._begin(floor);
   const dt = 1 / 60;
   let t = 0, react = skill.react, dashCd = 0, aim = { x: 0, y: 0 }, think = 0, mv = [0, 0];
   while (!info && t < maxSecs) {
@@ -52,8 +54,9 @@ function fight(save, floor, skill, maxSecs) {
     if (s.mode === 'fight') {
       held.dir = mv[0] || mv[1] ? 0 : -1; held.dx = mv[0]; held.dy = mv[1];
       // swing when something is in reach
-      const B = s.B, P = s.P;
-      const near = (Math.hypot(P.x - B.x, P.y - 8 - (B.y - B.r)) < B.r + 34 && B.state !== 'dead') || s.mins.some(m => Math.hypot(P.x - m.x, P.y - m.y) < 30) || s.orbs.some(o => { const q = s.orbPos(o); return Math.hypot(P.x - q.x, P.y - 8 - q.y) < 34; });
+      const B = s.B, P = s.P, WS = s.WS, R = WS.area ? WS.area - 2 : 34;
+      const near = WS.bow ? (B.state !== 'dead' && (s.orbs.length || Math.hypot(P.x - B.x, P.y - B.y) < 220 || s.mins.some(m => Math.hypot(P.x - m.x, P.y - m.y) < 85)))
+        : (Math.hypot(P.x - B.x, P.y - 8 - (B.y - B.r)) < B.r + R && B.state !== 'dead') || s.mins.some(m => Math.hypot(P.x - m.x, P.y - m.y) < (WS.area ? WS.area : 30)) || s.orbs.some(o => { const q = s.orbPos(o); return Math.hypot(P.x - q.x, P.y - 8 - q.y) < (WS.area ? WS.area + 6 : 34); });
       const want = near && Math.random() < skill.swing;
       if (want && !c.a) inst.input({ type: 'a', down: true }); else if (!want && c.a) inst.input({ type: 'a', down: false });
       dashCd -= dt;
@@ -64,7 +67,7 @@ function fight(save, floor, skill, maxSecs) {
     t += dt;
   }
   const end = game._s();
-  return { win: !!(info && info.win), secs: t, info, lives: c.lives, bhp: end.B ? end.B.hp / (end.B.max || end.B.d.hp) : 0, orbs: end.orbs ? end.orbs.length : 0 };
+  return { win: !!(info && info.win), secs: t, info, lives: c.lives, bhp: end.B ? end.B.hp / (end.B.max || end.B.d.hp) : 0, orbs: end.orbs ? end.orbs.length : 0, floor: end.floor, wpn: end.WPN.id };
 }
 
 // how dangerous is standing at (x, y) soon?
@@ -94,7 +97,8 @@ function choose(s, skill) {
   const P = s.P, B = s.B, step = 20;
   // target: stand at swing reach from the boss (or the nearest crystal / minion)
   let tx = B.x, ty = B.y + B.r + 8, want = 0;
-  if (s.orbs.length) { const q = s.orbPos(s.orbs[0]); tx = q.x; ty = q.y + 20; }
+  if (s.WS.bow) ty = B.y < (s.AY0 + s.AY1) / 2 ? Math.min(s.AY1 - 20, B.y + 100) : Math.max(s.AY0 + 24, B.y - B.r * 2 - 90);   // archers keep their distance
+  else if (s.orbs.length) { const q = s.orbPos(s.orbs[0]); tx = q.x; ty = q.y + 20; }
   else if (s.mins.length && s.mins.some(m => Math.hypot(P.x - m.x, P.y - m.y) < 70)) { const m = s.mins.reduce((a, b) => Math.hypot(P.x - a.x, P.y - a.y) < Math.hypot(P.x - b.x, P.y - b.y) ? a : b); tx = m.x; ty = m.y + 14; }
   let best = null;
   for (let k = -1; k < 16; k++) {
@@ -145,6 +149,73 @@ for (let f = 1; f <= 10; f++) {
   const sv = newSave(GEARS.max); sv.tower = { top: 9, wins: [], fast: [] }; let won = null;
   for (let i = 0; i < 12 && !won; i++) { const r = fight(sv, 10, GOOD, 500); if (r.win) won = r; }
   ok(won && sv.hats.indexOf('horns') >= 0 && won.info.boss.champion, 'floor 10 win gives the Boss Horns');
+}
+// --- 3. v5.1 weapons: unlocks, stats, every weapon can win, the Boss Rush ---
+{
+  const t = { top: 0, rushWins: 0 }, has = id => PCBoss.hasWeapon(t, PCBoss.WEAPONS.find(w => w.id === id));
+  ok(has('pick') && !has('sword') && !has('bow') && !has('hammer') && !has('ember'), 'only the pickaxe at the start');
+  t.top = 2; ok(has('sword') && !has('bow'), 'floor 2 gives the sword');
+  t.top = 4; ok(has('bow') && !has('hammer'), 'floor 4 gives the bow');
+  t.top = 7; ok(has('hammer') && !has('ember'), 'floor 7 gives the hammer');
+  t.top = 10; t.rushWins = 1; ok(has('ember'), 'a Boss Rush win gives the Ember Sword');
+  const sv = newSave(); sv.tower = { top: 1, weapon: 'hammer' }; ok(PCBoss.weapon(sv).id === 'pick', 'a weapon you have not won falls back to the pickaxe');
+  const old = newSave(); old.tower = { top: 3, wins: [1, 1, 1], fast: [9, 9, 9] }; PCBoss.tower(old); ok(old.tower.weapon === 'pick' && old.tower.rush === 0 && old.tower.seen.length === 1, 'v5.0 saves get the new fields');
+  const G = PCBoss.gear(newSave());
+  PCBoss.WEAPONS.forEach(w => { const st = PCBoss.wstats(G, w.id); ok(st.dmg >= 2 && st.cd > 0, w.id + ' has stats'); });
+}
+// a fight ending on a first clear of floor 2 / 4 / 7 names the new weapon
+for (const f of [2, 4, 7]) {
+  const sv = newSave(GEARS.max); sv.tower = { top: f - 1, wins: [], fast: [] }; let won = null;
+  for (let i = 0; i < 6 && !won; i++) { const r = fight(sv, f, GOOD, 400); if (r.win) won = r; }
+  ok(won && won.info.lines.some(l => l[0] === 'NEW WEAPON'), 'floor ' + f + ' first clear says NEW WEAPON');
+}
+const wrows = [];
+for (const wid of ['sword', 'bow', 'hammer', 'ember']) {
+  const res = {};
+  for (const f of report ? [1, 3, 5, 7, 9, 10] : [3, 9]) {
+    for (const [gname, up] of Object.entries(report ? { none: GEARS.none, some: GEARS.some, max: GEARS.max } : { max: GEARS.max })) for (const [sname, sk] of Object.entries(report ? { kid: KID, good: GOOD } : { good: GOOD })) {
+      let wins = 0, wsecs = 0; const n = report ? Math.max(10, N / 2) : 4;
+      for (let i = 0; i < n; i++) {
+        const sv = newSave(up, i % 2 ? 'wolf' : 'none'); sv.tower = { top: Math.max(f - 1, 10), wins: [], fast: [], rushWins: 1 };
+        const r = fight(sv, f, sk, 400, { weapon: wid });
+        ok(r.info && r.wpn === wid, wid + ' fight on floor ' + f + ' ended with the ' + wid);
+        if (r.win) { wins++; wsecs += r.secs; }
+      }
+      res[f + ':' + gname + '/' + sname] = Math.round(wins / n * 100) + '% ' + Math.round(wsecs / Math.max(1, wins)) + 's';
+      if (gname === 'max' && sname === 'good') ok(wins / n >= 0.5, wid + ' wins floor ' + f + ' with max gear (' + wins + '/' + n + ')');
+    }
+  }
+  wrows.push([wid, res]);
+}
+// the Boss Rush: ten fights in a row, hearts carry over, a win gives the Ember Sword
+{
+  let cleared = null, tries = 0, far = 0;
+  for (; tries < (report ? 10 : 6) && !cleared; tries++) {
+    const sv = newSave(GEARS.max); sv.tower = { top: 10, wins: [], fast: [] };
+    const r = fight(sv, 1, GOOD, 4000, { rush: true, weapon: 'sword' });
+    ok(r.info && r.info.boss && r.info.boss.rush, 'rush ends with a rush card');
+    far = Math.max(far, sv.tower.rushFar);
+    if (r.win) { cleared = { r, sv }; } else ok(r.info.again === 'Try Again' && r.info.boss.win === false, 'rush loss card');
+  }
+  if (report) console.log('boss rush (max gear, good bot, sword): cleared after ' + tries + ' tries, furthest ' + far + '/10');
+  ok(cleared, 'a good player with max gear can clear the Boss Rush');
+  if (cleared) {
+    const { r, sv } = cleared;
+    ok(sv.tower.rushWins === 1 && sv.tower.rush > 0 && r.info.boss.first && r.info.lines.some(l => l[0] === 'NEW WEAPON'), 'rush win is recorded and gives the Ember Sword');
+    ok(PCBoss.hasWeapon(sv.tower, PCBoss.WEAPONS.find(w => w.id === 'ember')), 'Ember Sword owned after the rush');
+    ok(sv.tower.top === 10 && (sv.tower.wins || []).every(x => !x), 'a rush does not change floor records');
+  }
+  const locked = newSave(GEARS.max); locked.tower = { top: 9, wins: [], fast: [] };
+  const lr = fight(locked, 1, GOOD, 5, { rush: true });
+  ok(!lr.info, 'the Boss Rush stays locked until floor 10 is beaten');
+}
+if (report) wrows.forEach(r => console.log(r[0].padEnd(8) + Object.entries(r[1]).map(([k, v]) => k + ' ' + v).join('  ')));
+if (process.argv.includes('--rush')) {   // how far players get in the Boss Rush
+  for (const [gname, up] of Object.entries({ some: GEARS.some, max: GEARS.max })) for (const [sname, sk] of Object.entries({ kid: KID, good: GOOD })) for (const wid of ['pick', 'bow', 'hammer']) {
+    const out = []; let wins = 0;
+    for (let i = 0; i < 8; i++) { const sv = newSave(up, i % 2 ? 'wolf' : 'none'); sv.tower = { top: 10, wins: [], fast: [] }; const r = fight(sv, 1, sk, 4000, { rush: true, weapon: wid }); if (r.win) wins++; out.push(r.win ? 'WIN' : sv.tower.rushFar); }
+    console.log(('rush ' + gname + '/' + sname + ' ' + wid).padEnd(24) + wins + '/8   ' + out.join(' '));
+  }
 }
 if (process.argv.includes('--diag')) {
   for (const f of [8, 9]) { const out = []; for (let i = 0; i < 20; i++) { const sv = newSave(GEARS.some, i % 2 ? 'wolf' : 'none'); sv.tower = { top: f - 1, wins: [], fast: [] }; const r = fight(sv, f, KID, 400); out.push((r.win ? 'W' : 'L') + Math.round(r.bhp * 100) + '/' + Math.round(r.secs) + 's/o' + r.orbs); } console.log('floor', f, out.join(' ')); }

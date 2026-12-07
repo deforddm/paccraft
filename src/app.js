@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.0.1';
+  var VERSION = '5.1.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -273,12 +273,12 @@
     }
     // the specials sit above the tabs: the Boss Tower (full width), Arcade Marathon and the Mystery Box
     var sp = $('hub-specials'); sp.innerHTML = '';
-    var btop = PCBoss.floor(save), bn = PCBoss.BOSSES.length;
+    var btop = PCBoss.floor(save), bn = PCBoss.BOSSES.length, bnew = PCBoss.WEAPONS.some(function (w) { return PCBoss.hasWeapon(save.tower, w) && save.tower.seen.indexOf(w.id) < 0; });
     var bcard = makeCard({ id: 'bosstower', cls: 'boss', name: 'Boss Tower', tw: 128, th: 40,
-      blurb: btop >= bn ? 'Tower Champion! Rematch any boss you like.' : 'Ten floors, ten bosses. Next up: ' + PCBoss.BOSSES[btop].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '!',
+      blurb: btop >= bn ? (save.tower.rushWins ? 'Boss Rush cleared! Best time ' + Math.floor(save.tower.rush / 60) + ':' + ('0' + save.tower.rush % 60).slice(-2) + '. Beat it again!' : 'Tower Champion! Now try the Boss Rush: all ten bosses in a row.') : 'Ten floors, ten bosses. Next up: ' + PCBoss.BOSSES[btop].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '!',
       tag: btop >= bn ? '★ ALL ' + bn + ' FLOORS BEATEN ★' : 'FLOOR ' + (btop + 1) + ' / ' + bn, start: function () { PCBoss.open(); },
       thumb: function (g, w, h) { PCBoss.thumb(g, w, h, tex, TILE, save); } });
-    if (!(save.stats.plays && save.stats.plays.bosstower)) { var rb = document.createElement('div'); rb.className = 'cab-ribbon new'; rb.textContent = 'NEW'; bcard.appendChild(rb); }
+    if (!(save.stats.plays && save.stats.plays.bosstower) || bnew) { var rb = document.createElement('div'); rb.className = 'cab-ribbon new'; rb.textContent = 'NEW'; bcard.appendChild(rb); }
     sp.appendChild(bcard);
     sp.appendChild(makeCard({ id: 'marathon', cls: 'marathon', name: 'Arcade Marathon', blurb: '5 random games in a row, 60 seconds each. Rack up points!', tag: 'BEST ' + PCQuest.marBest() + ' / 500', start: function () { PCQuest.marathonStart(); },
       thumb: function (g, w, h) {

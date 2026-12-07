@@ -36,7 +36,13 @@ A full-width card at the top of the hub opens the **Boss Tower**: ten floors, te
 - The first win on each floor opens a boss chest of ores and Quest Book XP; beating floor 10 wins the **Boss Horns** helmet. The Quest Book shows a trophy for every floor beaten.
 - Saves from v4.0 carry over untouched.
 
-`tests/boss.test.js` plays every floor with a test bot (`node tests/boss.test.js --report` prints win rates by gear and skill).
+`tests/boss.test.js` plays every floor with a test bot (`node tests/boss.test.js --report` prints win rates by gear, skill and weapon; `--rush` plays whole Boss Rushes).
+
+### Weapons and the Boss Rush (v5.1)
+
+- Bosses hand out weapons: the **Sword** after floor 2 (quick swings), the **Bow** after floor 4 (auto-aimed arrows from far away, a bit less damage), the **Hammer** after floor 7 (slow double-damage smash that hits everything around you and can break several of the Crystal Guardian's crystals at once). Pick one in the row of slots under the floor list (tap it, or joystick left/right). New ones blink NEW.
+- Beating floor 10 opens the **Boss Rush** at the top of the list: all ten bosses back to back on one set of hearts (up to 2 hearts back between bosses). Clearing it pays a big chest, Quest Book XP and, the first time, the **Ember Sword** (sword speed, full damage). The tower keeps the best rush time.
+- Weapon damage still grows with the Crafting Table pickaxe tiers. Saves from v5.0 carry over: weapons for floors already beaten are unlocked straight away.
 
 ## 48 cabinets (v4.0)
 
@@ -140,7 +146,7 @@ src/games/minecart.js Minecart Rush
 src/games/bonk.js     Bonk-a-Mob
 src/mini.js           PCMini: framework for the v4.0 cabinets (score, hearts, level, clock, HUD, pet, input hooks)
 src/games/pack-*.js   the 32 v4.0 cabinets, six files by category
-src/games/bosstower.js  the v5.0 Boss Tower: ten bosses, floor picker, chests and the Boss Horns
+src/games/bosstower.js  the Boss Tower: ten bosses, floor picker, chests, Boss Horns, v5.1 weapons and Boss Rush
 src/pet.js            the pet companion helper used by every cabinet
 src/quest.js          Level Up: Arcade Level + XP, reward chests, medals, daily quests, Quest Book, Mystery Box
 src/world.js          blocks, biomes, seeded RNG, symmetric maze generator, custom levels
