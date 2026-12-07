@@ -23,7 +23,20 @@ A blocky mash-up arcade made for Max — 48 arcade games in one installable web 
 
 Each cabinet keeps its own best score. Ores earned anywhere spend anywhere — at the Crafting Table (PacCraft upgrades), on hats and the wolf, and in the Lucky Mine.
 
-**The wolf** — once adopted on the Hero screen (5 gold + 3 iron), Max's wolf tags along in every cabinet: trotting behind the hero, running under the paddle, waiting on the creek bank, chasing the snake's tail, cheering beside the stack. Tap it on the arcade sign to make it bark. It never touches gameplay.
+**The wolf** — once adopted on the Hero screen (5 gold + 3 iron), Max's wolf tags along in every cabinet: trotting behind the hero, running under the paddle, waiting on the creek bank, chasing the snake's tail, cheering beside the stack. Tap it on the arcade sign to make it bark. It never touches gameplay, except in the Boss Tower, where it jumps in and nips the boss.
+
+## Boss Tower (v5.0)
+
+A full-width card at the top of the hub opens the **Boss Tower**: ten floors, ten big boss fights, one at a time. Move with the joystick, **A** swings the pickaxe (hold to keep swinging), **B** dashes (a short burst you can't be hit during).
+
+- Every attack is shown first: a red circle, a glowing stripe, an arrow line or a blinking TNT. Move out of it, then hit back.
+- Bosses get angry at half health and drop a heart. Charging bosses get dizzy when they hit a wall (extra damage).
+- Floors: King Mudge, Rumble Rock, Sly the Sneak, Fright Knight, the Frost Queen, Thunder Flash, TNT Titan, Magma Beast, the Crystal Guardian (smash its crystals first) and the Emberite King.
+- Crafting Table gear counts: the pickaxe hits harder, extra hearts and armor last longer, boots run faster, power adds lucky hits. The pet jumps in and nips the boss.
+- The first win on each floor opens a boss chest of ores and Quest Book XP; beating floor 10 wins the **Boss Horns** helmet. The Quest Book shows a trophy for every floor beaten.
+- Saves from v4.0 carry over untouched.
+
+`tests/boss.test.js` plays every floor with a test bot (`node tests/boss.test.js --report` prints win rates by gear and skill).
 
 ## 48 cabinets (v4.0)
 
@@ -127,6 +140,7 @@ src/games/minecart.js Minecart Rush
 src/games/bonk.js     Bonk-a-Mob
 src/mini.js           PCMini: framework for the v4.0 cabinets (score, hearts, level, clock, HUD, pet, input hooks)
 src/games/pack-*.js   the 32 v4.0 cabinets, six files by category
+src/games/bosstower.js  the v5.0 Boss Tower: ten bosses, floor picker, chests and the Boss Horns
 src/pet.js            the pet companion helper used by every cabinet
 src/quest.js          Level Up: Arcade Level + XP, reward chests, medals, daily quests, Quest Book, Mystery Box
 src/world.js          blocks, biomes, seeded RNG, symmetric maze generator, custom levels

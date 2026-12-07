@@ -216,11 +216,12 @@ var PCCab = (function () {
     h += '<div class="line"><span>Ores found</span></div><div class="ores">' + (ok.length ? ok.map(function (k) { return '<span>' + api.img(api.ICON.ore[k]) + ' ×' + cur.ores[k] + '</span>'; }).join('') : '<span style="color:var(--muted)">None this time</span>') + '</div>';
     if (cur.score > 0 && cur.score >= (save.hi[id] || 0)) h += '<div class="best">★ New best score! ★</div>';
     // Arcade Level: XP, medals and quests for this run
-    var earned = api.quest ? api.quest({ game: id, score: cur.score, ores: cur.ores, seconds: cur.time, final: true, newBest: cur.score > 0 && cur.score > cur.hi0 }) : null;
+    var earned = api.quest ? api.quest({ game: id, score: cur.score, ores: cur.ores, seconds: cur.time, final: true, newBest: cur.score > 0 && cur.score > cur.hi0, boss: info.boss || null }) : null;
     if (earned) h += earned.html;
     $('cab-over-stats').innerHTML = h;
     $('cab-over-title').textContent = info.title || (info.win ? 'You Win!' : 'Game Over');
     cur.marNext = !!(earned && earned.mar && !earned.mar.done);
+    if (info.again) $('cab-again').textContent = info.again;
     if (earned && earned.mar) { $('cab-again').textContent = earned.mar.done ? 'Play Again' : 'Next Game ▶'; if (!earned.mar.done) $('cab-menu').textContent = 'Quit Marathon'; }
     $('cab-over-title').className = info.win ? 'win' : 'lose';
     $('cab-over').hidden = false;

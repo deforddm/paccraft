@@ -228,7 +228,7 @@ var PCTex = (function () {
   }
 
   // ---------------- hero ----------------
-  var HATS = ['miner', 'cap', 'none', 'crown', 'diamond', 'knight', 'ember'];
+  var HATS = ['miner', 'cap', 'none', 'crown', 'diamond', 'knight', 'ember', 'horns'];
   function heroSprite(view, frame, look) {
     // view: 'down' | 'up' | 'side' (faces right). frame: 0 stand, 1 step A, 2 step B
     var c = mk(16, 16), P = painter(c);
@@ -302,6 +302,12 @@ var PCTex = (function () {
         P.p(x0 + 2, 3, '#ff8a1f'); P.p(x0 + Math.floor(w / 2), 3, '#ffb13b'); P.p(x0 + w - 3, 3, '#ff8a1f');
         if (view === 'down') { P.r(x0, 4, 1, 3, '#3a2d36'); P.r(x0 + w - 1, 4, 1, 3, '#3a2d36'); P.p(7, 0, '#ff8a1f'); P.p(8, 0, '#ff8a1f'); }
         if (side) P.p(12, 2, '#ff8a1f');
+        break;
+      case 'horns':   // Boss Horns (v5.0): won by beating floor 10 of the Boss Tower
+        P.r(x0 + 1, 0, w - 2, 1, '#5a5262'); P.r(x0, 1, w, 3, '#3a3440'); P.r(x0, 4, w, 1, '#26212b');
+        P.r(x0 + 1, 1, 2, 1, '#6a6274'); P.p(x0 + Math.floor(w / 2), 2, '#e0392f');
+        if (side) { P.p(x0 + w, 1, '#f4ecd8'); P.p(x0 + w + 1, 0, '#ffe680'); P.p(x0 - 1, 2, '#f4ecd8'); }
+        else { P.p(x0 - 1, 2, '#f4ecd8'); P.p(x0 - 2, 1, '#f4ecd8'); P.p(x0 - 2, 0, '#ffe680'); P.p(x0 + w, 2, '#f4ecd8'); P.p(x0 + w + 1, 1, '#f4ecd8'); P.p(x0 + w + 1, 0, '#ffe680'); }
         break;
       case 'knight':
         P.r(x0 + 1, 0, w - 2, 1, '#c7ccd6'); P.r(x0, 1, w, 4, '#b4bac6'); P.r(x0, 4, w, 1, '#8b92a1');

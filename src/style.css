@@ -420,3 +420,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .xpbox.marbox { border-color: #ff8a1f; }
 .marbox .ores { display: flex; gap: 10px; justify-content: center; font-weight: 900; }
 .marbox .ores span { display: inline-flex; align-items: center; gap: 3px; } .marbox .ores img { width: 18px; height: 18px; image-rendering: pixelated; }
+/* v5.0 Boss Tower: a full-width card above Marathon / Mystery Box, and trophies in the Quest Book */
+.cab-card.boss { grid-column: 1 / -1; position: relative; border-color: #ff3b2f; background: linear-gradient(180deg, #3a1a22, #2a2230); }
+.cab-card.boss canvas { aspect-ratio: 16 / 5; }
+.cab-card.boss .cab-marquee { font-size: clamp(16px, 4.6vw, 22px); color: #ffe680; }
+.cab-card.boss .cab-blurb { min-height: 0; }
+.cab-card.boss .cab-best { color: #ff7a6a; }
+.boss-wall { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.boss-tro { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 13px; color: var(--muted); background: #1b1822; border: 3px solid var(--line); border-radius: 4px; }
+.boss-tro.won { color: #3a2a04; background: var(--gold); border-color: #9c7410; }
+.panel .q-boss { margin-top: 6px; }

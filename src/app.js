@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '4.0.0';
+  var VERSION = '5.0.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -15,7 +15,7 @@
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true },
-      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null
+      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null
     };
   }
   function load() {
@@ -255,14 +255,14 @@
     ['coal', 'iron', 'gold', 'diamond', 'ember'].forEach(function (k) { bank += '<span>' + img(ICON.ore[k]) + save.ores[k] + '</span>'; });
     $('hub-bank').innerHTML = bank;
     var box = $('cabinets'); box.innerHTML = '';
-    var all = CABINETS.map(function (c) { c.cat = 'classic'; return c; }).concat(PCCab.list().map(function (d) {
+    var all = CABINETS.map(function (c) { c.cat = 'classic'; return c; }).concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) {
       return { id: d.id, cls: d.id, cat: d.cat || 'classic', isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
     }));
     function makeCard(c) {
       var card = document.createElement('button'); card.className = 'cab-card ' + c.cls + (c.cat ? ' cat-' + c.cat : '');
-      var cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
-      var g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#1a1420'; g.fillRect(0, 0, 64, 48);
-      try { c.thumb(g, 64, 48, tex, save.look); } catch (e) { if (window.console) console.error('thumb ' + c.id, e); }
+      var tw = c.tw || 64, th = c.th || 48, cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+      var g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#1a1420'; g.fillRect(0, 0, tw, th);
+      try { c.thumb(g, tw, th, tex, save.look); } catch (e) { if (window.console) console.error('thumb ' + c.id, e); }
       card.appendChild(cv);
       var m = document.createElement('div'); m.className = 'cab-marquee'; m.textContent = c.name; card.appendChild(m);
       var b = document.createElement('div'); b.className = 'cab-blurb'; b.textContent = c.blurb; card.appendChild(b);
@@ -271,8 +271,15 @@
       card.addEventListener('click', function () { A.unlock(); A.play('click'); c.start(); });
       return card;
     }
-    // the two specials sit above the tabs: Arcade Marathon and the Mystery Box
+    // the specials sit above the tabs: the Boss Tower (full width), Arcade Marathon and the Mystery Box
     var sp = $('hub-specials'); sp.innerHTML = '';
+    var btop = PCBoss.floor(save), bn = PCBoss.BOSSES.length;
+    var bcard = makeCard({ id: 'bosstower', cls: 'boss', name: 'Boss Tower', tw: 128, th: 40,
+      blurb: btop >= bn ? 'Tower Champion! Rematch any boss you like.' : 'Ten floors, ten bosses. Next up: ' + PCBoss.BOSSES[btop].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '!',
+      tag: btop >= bn ? '★ ALL ' + bn + ' FLOORS BEATEN ★' : 'FLOOR ' + (btop + 1) + ' / ' + bn, start: function () { PCBoss.open(); },
+      thumb: function (g, w, h) { PCBoss.thumb(g, w, h, tex, TILE, save); } });
+    if (!(save.stats.plays && save.stats.plays.bosstower)) { var rb = document.createElement('div'); rb.className = 'cab-ribbon new'; rb.textContent = 'NEW'; bcard.appendChild(rb); }
+    sp.appendChild(bcard);
     sp.appendChild(makeCard({ id: 'marathon', cls: 'marathon', name: 'Arcade Marathon', blurb: '5 random games in a row, 60 seconds each. Rack up points!', tag: 'BEST ' + PCQuest.marBest() + ' / 500', start: function () { PCQuest.marathonStart(); },
       thumb: function (g, w, h) {
         g.fillStyle = '#16122a'; g.fillRect(0, 0, w, h);
@@ -1022,7 +1029,7 @@
   var HAT_COST = { knight: { iron: 6 }, crown: { gold: 6 }, diamond: { diamond: 5 }, ember: { ember: 3 } };
   var PETS = [
     { id: 'none', name: 'No pet' },
-    { id: 'wolf', name: 'Wolf', cost: { gold: 5, iron: 3 }, desc: 'A blocky wolf that trots along behind you. Just for fun — monsters ignore it.' },
+    { id: 'wolf', name: 'Wolf', cost: { gold: 5, iron: 3 }, desc: 'A blocky wolf that trots along behind you, and jumps in to nip bosses in the Boss Tower.' },
     { id: 'fox', name: 'Fox', lvl: 3 }, { id: 'panda', name: 'Panda Pup', lvl: 7 }, { id: 'ember', name: 'Ember Hound', lvl: 12 }, { id: 'crystal', name: 'Crystal Wolf', lvl: 18 }, { id: 'golden', name: 'Golden Pup', lvl: 25 }, { id: 'shadow', name: 'Shadow Wolf', lvl: 35 }
   ];
   var heroT = 0;
@@ -1034,11 +1041,13 @@
       var lk = Object.assign({}, save.look, { hat: hat, hatColor: save.look.shirt });
       b.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(lk).down[0], 3) + ')';
       var owned = save.hats.indexOf(hat) >= 0;
-      if (!owned) {
+      if (!owned && !HAT_COST[hat]) b.innerHTML = '<span class="lock">BOSS</span>';
+      else if (!owned) {
         var c = HAT_COST[hat], k = Object.keys(c)[0];
         b.innerHTML = '<span class="lock">' + img(ICON.ore[k]) + c[k] + '</span>';
       }
       b.addEventListener('click', function () {
+        if (!owned && !HAT_COST[hat]) { A.play('nope'); toast('Beat floor 10 of the Boss Tower to win the Boss Horns!', 2600); return; }
         if (!owned) {
           var c = HAT_COST[hat], k = Object.keys(c)[0];
           if (save.ores[k] >= c[k]) {
@@ -1246,7 +1255,7 @@
   drawLogo();
   // marathon-friendly = quick to get going: the action and skill cabinets plus the reflex classics
   var MAR_CLASSIC = { dash: 1, breaker: 1, invaders: 1, crossing: 1, snake: 1, caveworm: 1, skyguard: 1, meteor: 1, minecart: 1, bonk: 1, digger: 1, tower: 1 };
-  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().map(function (d) { return { id: d.id, name: d.name, mar: d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id] }; })); }
+  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) { return { id: d.id, name: d.name, mar: d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id] }; })); }
   PCQuest.init({
     save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img, modal: modal,
     show: function (id) { show(id); }, games: allGames,

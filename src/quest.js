@@ -129,6 +129,9 @@ var PCQuest = (function () {
     if (r.final && bonus && bonus === r.game) add('Mystery Box ×2', base + time, 'gold');
     if (r.final) bonus = null;
     if (r.newBest) add('New best score', 20);
+    // Boss Tower (v5.0): a beaten boss is worth XP, a brand-new floor even more
+    if (r.boss && r.boss.win) add('Beat the floor ' + r.boss.floor + ' boss', 20 + 5 * r.boss.floor, 'gold');
+    if (r.boss && r.boss.first) add(r.boss.champion ? 'TOWER CHAMPION!' : 'New tower floor', 40 + 10 * r.boss.floor + (r.boss.champion ? 200 : 0), 'gold');
     // Arcade Marathon: each game is worth up to 100 points (score measured against its Gold medal)
     if (mar && r.final && mar.list[mar.i] && mar.list[mar.i].id === r.game) {
       var gold = (MEDALS[r.game] || [0, 0, 1000])[2], mp = Math.min(100, Math.round((r.score || 0) / gold * 100));
@@ -244,15 +247,18 @@ var PCQuest = (function () {
   // first visit after the update: hand out medals already earned, then say hello
   function welcome() {
     var P = prog();
-    if (P.intro && P.intro !== 4) {   // already met Level Up: just announce the v4.0 arcade
-      P.intro = 4; api.persist(true);
-      api.modal('48 GAMES!', 'The arcade just tripled: 32 brand-new cabinets — action, skill, puzzle and brain games. Use the tabs to find them (look for the NEW ribbons), try the Arcade Marathon for 5 random games in a row, and level up to meet the Golden Pup and the Shadow Wolf.', [{ label: 'Let\'s go!', cls: 'btn-gold btn-sm' }]);
+    if (P.intro && P.intro !== 5) {   // already met Level Up: just announce what's new
+      var had48 = P.intro === 4;
+      P.intro = 5; api.persist(true);
+      api.modal('BOSS TOWER!', 'New at the top of the arcade: the Boss Tower. Ten floors, ten bosses! Every boss shows its attack first (a red circle, a glowing stripe or an arrow), so move out of the way, then swing your pickaxe. Your Crafting Table gear makes you stronger, your pet jumps in to help, and every new floor opens a boss chest. Beat floor 10 to win the Boss Horns helmet!' +
+        (had48 ? '' : ' Also new: 32 more arcade cabinets on the tabs, and the Arcade Marathon.'),
+        [{ label: 'Later', cls: 'btn-sm' }, { label: 'Fight!', cls: 'btn-gold btn-sm', fn: function () { if (window.PCBoss) window.PCBoss.open(); } }]);
       return;
     }
     if (P.intro) return;
     var bests = allBests(), n = 0;
     Object.keys(MEDALS).forEach(function (id) { var t = tierFor(id, bests[id] || 0); if (t > (P.medals[id] || 0)) { n += t - (P.medals[id] || 0); P.medals[id] = t; } });
-    P.intro = 4; api.persist(true);
+    P.intro = 5; api.persist(true);
     api.modal('LEVEL UP!', 'New in the arcade: every game now earns XP for your Arcade Level. Level up to open reward chests and unlock new pets, win Bronze, Silver and Gold medals on every cabinet, and finish 3 new quests every day.' +
       (n ? ' Your old high scores already earned you ' + n + ' medal' + (n === 1 ? '' : 's') + '!' : ''),
       [{ label: 'Show me!', cls: 'btn-gold btn-sm', fn: function () { api.show('quests'); } }, { label: 'Play', cls: 'btn-green btn-sm' }]);
@@ -281,6 +287,14 @@ var PCQuest = (function () {
       nextU.forEach(function (u) { h += '<div class="unlock-row"><span class="lvbadge">LV ' + u.lvl + '</span>' + (u.pet ? petImg(u.pet) : '') + '<span>' + u.text + '</span></div>'; });
       h += '<div class="hint">Every level also opens a chest of ores.</div></div>';
     }
+    // Boss Tower trophies (v5.0)
+    var tw = api.save().tower, top = (tw && tw.top) || 0, nb = window.PCBoss ? window.PCBoss.BOSSES : [];
+    if (nb.length) {
+      h += '<div class="panel"><h3>Boss Tower <small>' + top + ' / ' + nb.length + '</small></h3><div class="boss-wall">';
+      nb.forEach(function (b, i) { h += '<span class="boss-tro' + (i < top ? ' won' : '') + '" title="' + b.name + '">' + (i + 1) + '</span>'; });
+      h += '</div><div class="hint">' + (top >= nb.length ? 'Tower Champion! You beat all ten bosses.' : 'Next up: floor ' + (top + 1) + ', ' + nb[top].name.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) + '.') + '</div>' +
+        '<button class="btn btn-sm btn-gold q-boss">Go to the Boss Tower</button></div>';
+    }
     var got = 0; Object.keys(MEDALS).forEach(function (id) { got += P.medals[id] || 0; });
     h += '<div class="panel"><h3>Medals <small>' + got + ' / ' + Object.keys(MEDALS).length * 3 + '</small></h3><div class="medal-wall">';
     var bests = allBests();
@@ -292,6 +306,7 @@ var PCQuest = (function () {
     });
     h += '</div></div>';
     var box = document.getElementById('quest-body'); box.innerHTML = h;
+    var qb = box.querySelector('.q-boss'); if (qb) qb.addEventListener('click', function () { api.A.unlock(); api.A.play('click'); window.PCBoss.open(); });
     box.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { api.A.unlock(); api.A.play('click'); api.startGame(b.getAttribute('data-go')); }); });
   }
 

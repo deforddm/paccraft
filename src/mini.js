@@ -5,7 +5,10 @@
  *
  * def: { id, name, blurb, cat: 'action'|'skill'|'puzzle'|'brain', medals: [bronze, silver, gold],
  *        w, h, music, controls, lives (0 = no hearts), clock (seconds, optional), pet: [x, y],
- *        thumb(g, w, h, tex, T), make(c) → { update(dt), draw(g), tap, drag, up, dir, a, aUp, b, lines } } */
+ *        thumb(g, w, h, tex, T), make(c) → { update(dt), draw(g), tap, drag, up, dir, a, aUp, b, lines, label, over } }
+ * v5.0 extras: special (kept off the tabs, Marathon and Mystery Box — the Boss Tower), noLevel (no
+ * "Level reached" line), game.label() (HUD text in place of "LV n"), game.over(win) (extra fields for
+ * the game-over card), and c.end(win, title, lines, extra). */
 var PCMini = (function () {
   'use strict';
   var ORE_ODDS = ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'];
@@ -27,10 +30,13 @@ var PCMini = (function () {
     c.oreRoll = function () { return ORE_ODDS[Math.min(6, Math.floor(Math.random() * (2.5 + c.level * 0.8)))]; };
     c.ore = function (kind, x, y) { kind = kind || c.oreRoll(); ctx.addOre(kind, 1); K.pop(x == null ? W / 2 : x, y == null ? H / 2 : y, '+1 ' + kind.toUpperCase(), '#ffe680'); ctx.fx('mined', { tile: T.STONE, drop: kind }); ctx.buzz(15); ctx.pet.bark(); };
     c.say = function (text, sub, t) { c.msg = { text: text, sub: sub, t: t || 1.6 }; };
-    c.end = function (win, title, lines) {
+    c.end = function (win, title, lines, extra) {
       if (c.done) return; c.done = true;
       if (win) ctx.pet.bark('WOOF!');
-      ctx.over({ win: !!win, title: title, lines: (lines || []).concat(game && game.lines ? game.lines() : []).concat([['Level reached', c.level]]) });
+      var info = { win: !!win, title: title, lines: (lines || []).concat(game && game.lines ? game.lines() : []).concat(d.noLevel ? [] : [['Level reached', c.level]]) };
+      if (!extra && game && game.over) extra = game.over(!!win);
+      if (extra) Object.keys(extra).forEach(function (k) { if (info[k] == null) info[k] = extra[k]; });
+      ctx.over(info);
     };
     // lose a heart; returns true when that ended the game
     c.hit = function (x, y) {
@@ -76,7 +82,8 @@ var PCMini = (function () {
           g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(bx, 7, bw, 8); g.fillStyle = c.clock < 10 ? '#ff7a6a' : '#5ef0a8'; g.fillRect(bx, 7, bw * f, 8);
           var cs = String(Math.ceil(c.clock)); c.text(g, cs, W - 76 - PCTex.textWidth(cs, 2), 5, 2);
         }
-        c.text(g, 'LV ' + c.level, W - PCTex.textWidth('LV ' + c.level, 2) - 5, 5, 2, '#ffe680');
+        var lv = game.label ? game.label() : 'LV ' + c.level;
+        c.text(g, lv, W - PCTex.textWidth(lv, 2) - 5, 5, 2, '#ffe680');
         var pp = d.pet || [W - 18, H - 3]; ctx.pet.draw(g, pp[0], pp[1], 20, 1);
         K.banner(g, W, H, c.msg, Math.round(H / 2) - 30);
         g.restore();
@@ -97,9 +104,9 @@ var PCMini = (function () {
   function swipe(c, min) { var dx = c.tx - c.sx, dy = c.ty - c.sy; if (Math.hypot(dx, dy) < (min || 14)) return -1; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 1) : (dy > 0 ? 2 : 0); }
 
   function reg(d) {
-    PCQuest.MEDALS[d.id] = d.medals;
+    if (d.medals) PCQuest.MEDALS[d.id] = d.medals;
     PCCab.register({
-      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
+      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, special: !!d.special, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
       controls: d.controls || { dpad: false, a: null, b: null },
       thumb: function (g, w, h, tex) { d.thumb(g, w, h, tex, window.PCWorld.TILE); },
       create: function (ctx) { return make(d, ctx); }
