@@ -253,7 +253,7 @@
           tg.forEach(function (t) { if (t.kind === 'tnt') g.drawImage(c.tex.tnt[0], t.x - 12, t.y - 12, 24, 24); else if (t.kind === 'ore') c.block(g, c.oreTile(t.ore), t.x - 12, t.y - 12, 24); else c.mon(g, t.kind, t.x - 12, t.y - 12, 24, t.vx > 0 ? 3 : 1); });
           arrows.forEach(function (a) { var f = a.t / a.dur, x = a.x + (a.tx - a.x) * f, y = a.y + (a.ty - a.y) * f, s = 10 - f * 5; g.fillStyle = '#ffe680'; g.fillRect(x - s / 4, y - s, s / 2, s * 2); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.strokeRect(a.tx - 6, a.ty - 6, 12, 12); });
           g.fillStyle = '#6b4f2c'; g.fillRect(W / 2 - 22, H - 28, 44, 5); g.fillStyle = '#e8e8ee'; g.fillRect(W / 2 - 1, H - 44, 2, 20);
-          c.text(g, 'ARROWS ' + ammo, 6, 28, 2, ammo < 6 ? '#ff7a6a' : '#fff'); c.text(g, 'HIT ' + hits + '/' + need, 6, 46, 1, '#ffe680');
+          c.text(g, 'ARROWS ' + ammo, 6, 28, 2, ammo < 6 ? '#ff7a6a' : '#fff'); c.text(g, 'HIT ' + hits + '/' + need, 6, 44, 2, '#ffe680');
         }
       };
     }

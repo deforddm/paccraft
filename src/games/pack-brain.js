@@ -163,7 +163,7 @@
           c.ctext(g, (6 - wrong) + ' MISSES LEFT', W / 2, 76, 1, wrong >= 4 ? '#ff7a6a' : '#fff');
           var n = word.length, lw = Math.min(30, Math.floor((W - 16) / n)), ox = (W - n * lw) / 2, sc = lw >= 26 ? 3 : 2;
           word.split('').forEach(function (l, k) { var x = ox + k * lw; g.fillStyle = shown[k] ? '#fbf7ff' : '#3a3140'; g.fillRect(x + 1, 110, lw - 2, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 1, 146, lw - 2, 4); if (shown[k]) PCTex.drawText(g, l, Math.round(x + lw / 2 - PCTex.textWidth(l, sc) / 2), sc === 3 ? 119 : 123, sc, '#1b1822'); });
-          c.ctext(g, 'WORD ' + (solvedN + 1), W / 2, 166, 1, '#ffe680');
+          c.ctext(g, 'WORD ' + (solvedN + 1), W / 2, 164, 2, '#ffe680');
           ROWS.forEach(function (row, r) { row.split('').forEach(function (ch, k) { var x = KX + k * KW + (r === 3 ? KW : 0), y = KY + r * KH, u = used[ch]; g.fillStyle = '#0c080f'; g.fillRect(x + 1, y + 1, KW - 2, KH - 2); g.fillStyle = u === 1 ? '#2f6b1f' : u === 2 ? '#3a2226' : '#85858a'; g.fillRect(x + 3, y + 3, KW - 6, KH - 6); if (!u) { g.fillStyle = '#b3b3b8'; g.fillRect(x + 3, y + 3, KW - 6, 3); } c.ctext(g, ch, x + KW / 2, y + 11, 2, u ? '#8a8494' : '#fff'); }); });
         }
       };

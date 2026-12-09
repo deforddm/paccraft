@@ -241,8 +241,8 @@
           }
           g.restore();
           if (sel) { g.strokeStyle = '#ffe680'; g.lineWidth = 3; g.strokeRect(OX + sel[0] * CS + 1.5, OY + sel[1] * CS + 1.5, CS - 3, CS - 3); }
-          c.text(g, 'NEXT LEVEL ' + target, 20, 36, 1, '#ffe680');
-          c.text(g, 'FOUR ORE IN A ROW: KEEP IT!', 20, 48, 1, '#bbb');
+          c.text(g, 'NEXT LEVEL ' + target, 20, 30, 2, '#ffe680');
+          c.text(g, 'FOUR ORE IN A ROW: KEEP IT!', 20, 50, 1, '#bbb');
         }
       };
     }

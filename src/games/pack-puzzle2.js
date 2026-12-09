@@ -26,7 +26,7 @@
         draw: function (g) {
           g.fillStyle = '#16122a'; g.fillRect(0, 0, W, H);
           cells.forEach(function (v, i) { var x = OX + (i % N) * CS, y = OY + Math.floor(i / N) * CS; g.fillStyle = '#0c080f'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2); c.block(g, v ? T.GOLD : T.BASALT, x + 4, y + 4, CS - 8); if (v) { g.fillStyle = 'rgba(255,240,140,' + (0.4 + Math.sin(c.time * 4 + i) * 0.1) + ')'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } else { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } });
-          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves, 15, 52, 1, '#fff');
+          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves, 15, 52, 2, '#fff');
         }
       };
     }
@@ -197,7 +197,7 @@
             var r = rc[n].join(' '); c.text(g, r, OX - 8 - PCTex.textWidth(r, 2), OY + n * CS + 15, 2, '#ffe680');
             cc[n].forEach(function (v, k) { c.ctext(g, v, OX + n * CS + CS / 2, OY - 18 - (cc[n].length - 1 - k) * 18, 2, '#ffe680'); });
           }
-          c.text(g, xmode ? 'MARKING X' : 'FILLING', 8, 28, 2, xmode ? '#ff7a6a' : '#7dff8a'); c.text(g, 'PICTURE ' + (done + 1), 8, 46, 1, '#fff');
+          c.text(g, xmode ? 'MARKING X' : 'FILLING', 8, 28, 2, xmode ? '#ff7a6a' : '#7dff8a'); c.text(g, 'PICTURE ' + (done + 1), 8, 44, 2, '#fff');
         }
       };
     }

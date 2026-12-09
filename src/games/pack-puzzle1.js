@@ -181,7 +181,7 @@
             else { g.fillStyle = '#0c080f'; g.fillRect(x + 2, y + 2, CS - 4, CS - 4); g.fillStyle = '#3b5cc4'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); g.fillStyle = '#5a7ae0'; g.fillRect(x + 8, y + 8, CS - 16, CS - 16); c.ctext(g, '?', x + CS / 2, y + CS / 2 - 10, 3, '#fff'); }
             g.globalAlpha = 1;
           });
-          c.text(g, 'MISSES ' + (miss % 5) + '/5', 100, 26, 1, '#fff');
+          c.text(g, 'MISSES ' + (miss % 5) + '/5', 100, 26, 2, '#fff');
         }
       };
     }
