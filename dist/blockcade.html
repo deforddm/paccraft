@@ -8378,7 +8378,7 @@ var PCMini = (function () {
           tg.forEach(function (t) { if (t.kind === 'tnt') g.drawImage(c.tex.tnt[0], t.x - 12, t.y - 12, 24, 24); else if (t.kind === 'ore') c.block(g, c.oreTile(t.ore), t.x - 12, t.y - 12, 24); else c.mon(g, t.kind, t.x - 12, t.y - 12, 24, t.vx > 0 ? 3 : 1); });
           arrows.forEach(function (a) { var f = a.t / a.dur, x = a.x + (a.tx - a.x) * f, y = a.y + (a.ty - a.y) * f, s = 10 - f * 5; g.fillStyle = '#ffe680'; g.fillRect(x - s / 4, y - s, s / 2, s * 2); g.strokeStyle = 'rgba(255,255,255,0.5)'; g.strokeRect(a.tx - 6, a.ty - 6, 12, 12); });
           g.fillStyle = '#6b4f2c'; g.fillRect(W / 2 - 22, H - 28, 44, 5); g.fillStyle = '#e8e8ee'; g.fillRect(W / 2 - 1, H - 44, 2, 20);
-          c.text(g, 'ARROWS ' + ammo, 6, 28, 2, ammo < 6 ? '#ff7a6a' : '#fff'); c.text(g, 'HIT ' + hits + '/' + need, 6, 46, 1, '#ffe680');
+          c.text(g, 'ARROWS ' + ammo, 6, 28, 2, ammo < 6 ? '#ff7a6a' : '#fff'); c.text(g, 'HIT ' + hits + '/' + need, 6, 44, 2, '#ffe680');
         }
       };
     }
@@ -8611,7 +8611,7 @@ var PCMini = (function () {
             else { g.fillStyle = '#0c080f'; g.fillRect(x + 2, y + 2, CS - 4, CS - 4); g.fillStyle = '#3b5cc4'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); g.fillStyle = '#5a7ae0'; g.fillRect(x + 8, y + 8, CS - 16, CS - 16); c.ctext(g, '?', x + CS / 2, y + CS / 2 - 10, 3, '#fff'); }
             g.globalAlpha = 1;
           });
-          c.text(g, 'MISSES ' + (miss % 5) + '/5', 100, 26, 1, '#fff');
+          c.text(g, 'MISSES ' + (miss % 5) + '/5', 100, 26, 2, '#fff');
         }
       };
     }
@@ -8687,7 +8687,7 @@ var PCMini = (function () {
         draw: function (g) {
           g.fillStyle = '#16122a'; g.fillRect(0, 0, W, H);
           cells.forEach(function (v, i) { var x = OX + (i % N) * CS, y = OY + Math.floor(i / N) * CS; g.fillStyle = '#0c080f'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2); c.block(g, v ? T.GOLD : T.BASALT, x + 4, y + 4, CS - 8); if (v) { g.fillStyle = 'rgba(255,240,140,' + (0.4 + Math.sin(c.time * 4 + i) * 0.1) + ')'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } else { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } });
-          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves, 15, 52, 1, '#fff');
+          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves, 15, 52, 2, '#fff');
         }
       };
     }
@@ -8858,7 +8858,7 @@ var PCMini = (function () {
             var r = rc[n].join(' '); c.text(g, r, OX - 8 - PCTex.textWidth(r, 2), OY + n * CS + 15, 2, '#ffe680');
             cc[n].forEach(function (v, k) { c.ctext(g, v, OX + n * CS + CS / 2, OY - 18 - (cc[n].length - 1 - k) * 18, 2, '#ffe680'); });
           }
-          c.text(g, xmode ? 'MARKING X' : 'FILLING', 8, 28, 2, xmode ? '#ff7a6a' : '#7dff8a'); c.text(g, 'PICTURE ' + (done + 1), 8, 46, 1, '#fff');
+          c.text(g, xmode ? 'MARKING X' : 'FILLING', 8, 28, 2, xmode ? '#ff7a6a' : '#7dff8a'); c.text(g, 'PICTURE ' + (done + 1), 8, 44, 2, '#fff');
         }
       };
     }
@@ -9032,7 +9032,7 @@ var PCMini = (function () {
           c.ctext(g, (6 - wrong) + ' MISSES LEFT', W / 2, 76, 1, wrong >= 4 ? '#ff7a6a' : '#fff');
           var n = word.length, lw = Math.min(30, Math.floor((W - 16) / n)), ox = (W - n * lw) / 2, sc = lw >= 26 ? 3 : 2;
           word.split('').forEach(function (l, k) { var x = ox + k * lw; g.fillStyle = shown[k] ? '#fbf7ff' : '#3a3140'; g.fillRect(x + 1, 110, lw - 2, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 1, 146, lw - 2, 4); if (shown[k]) PCTex.drawText(g, l, Math.round(x + lw / 2 - PCTex.textWidth(l, sc) / 2), sc === 3 ? 119 : 123, sc, '#1b1822'); });
-          c.ctext(g, 'WORD ' + (solvedN + 1), W / 2, 166, 1, '#ffe680');
+          c.ctext(g, 'WORD ' + (solvedN + 1), W / 2, 164, 2, '#ffe680');
           ROWS.forEach(function (row, r) { row.split('').forEach(function (ch, k) { var x = KX + k * KW + (r === 3 ? KW : 0), y = KY + r * KH, u = used[ch]; g.fillStyle = '#0c080f'; g.fillRect(x + 1, y + 1, KW - 2, KH - 2); g.fillStyle = u === 1 ? '#2f6b1f' : u === 2 ? '#3a2226' : '#85858a'; g.fillRect(x + 3, y + 3, KW - 6, KH - 6); if (!u) { g.fillStyle = '#b3b3b8'; g.fillRect(x + 3, y + 3, KW - 6, 3); } c.ctext(g, ch, x + KW / 2, y + 11, 2, u ? '#8a8494' : '#fff'); }); });
         }
       };
@@ -9335,8 +9335,8 @@ var PCMini = (function () {
           }
           g.restore();
           if (sel) { g.strokeStyle = '#ffe680'; g.lineWidth = 3; g.strokeRect(OX + sel[0] * CS + 1.5, OY + sel[1] * CS + 1.5, CS - 3, CS - 3); }
-          c.text(g, 'NEXT LEVEL ' + target, 20, 36, 1, '#ffe680');
-          c.text(g, 'FOUR ORE IN A ROW: KEEP IT!', 20, 48, 1, '#bbb');
+          c.text(g, 'NEXT LEVEL ' + target, 20, 30, 2, '#ffe680');
+          c.text(g, 'FOUR ORE IN A ROW: KEEP IT!', 20, 50, 1, '#bbb');
         }
       };
     }
@@ -9686,7 +9686,9 @@ var PCMini = (function () {
     ['................', '................', '..$..P....$.....', '#####H####H#####', '.....H----H.....', '.....H....H.....', '.$...H.E..H..$..', '###H######H#H###',
       '...H......H.H...', '...H......H.H...', '.$.H...$..H.H.$.', '####H#####H#####', '....H.....H.....', '....H.....H.....', '.$..H..E..H...$.', '================'],
     ['................', '.$....P.....$...', '#H######H######H', '.H......H......H', '.H.$----H----$.H', '.H......H......H', '####H#######H###', '....H.......H...',
-      '..$.H...E...H.$.', '######H#H#######', '......H.H.......', '......H.H.......', '.$....H.H.E...$.', '#######H########', '..$....H....$...', '================']
+      '..$.H...E...H.$.', '######H#H#######', '......H.H.......', '......H.H.......', '.$....H.H.E...$.', '#######H########', '..$....H....$...', '================'],
+    ['................', '$......P.......$', '##H##########H##', '..H----------H..', '..H..$.....$.H..', '..H..#######.H..', '..H..........H..', '..H.$..E.....H.$', '######H####H####', '......H....H....', '.$....H.--.H..$.', '###H###.....###H', '...H...$..E....H', '...H..#####....H', '.$.H.......$...H', '================'],
+    ['................', '......P.........', '#H############H#', '.H..$......$..H.', '.H#####--#####H.', '.H............H.', '.H$...E....$..H.', '####H######H####', '....H......H....', '....H.----.H....', '..$.H......H.$..', '##H###H##H###H##', '..H...H..H...H..', '..H...H..H...H..', '.$H.$.H.EH.$.H$.', '================']
   ];
   function levelRows(n) { var base = LEVELS[n % LEVELS.length]; return Math.floor(n / LEVELS.length) % 2 ? base.map(function (r) { return r.split('').reverse().join(''); }) : base.slice(); }
   // pure movement rules shared by the game and the reachability check
@@ -9826,7 +9828,7 @@ var PCMini = (function () {
           }
           mons.forEach(function (m) { c.mon(g, 'mudge', OXp(m.x) + 1, OY + m.y * TS + 1, 18, hero.x < m.x ? 1 : 3); if (m.trapped) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(OXp(m.x), OY + m.y * TS + 12, TS, 8); } });
           if (!(hero.inv > 0 && Math.floor(c.time * 12) % 2)) c.hero(g, OXp(hero.x) + 1, OY + hero.y * TS + 1, 18, Rr.tile(Math.round(hero.x), Math.round(hero.y)) === 'H' && !aligned(hero) && hero.ty !== hero.y ? 'up' : hero.face > 0 ? 'right' : 'left', aligned(hero) ? 0 : 1 + Math.floor(c.time * 8) % 2);
-          c.text(g, 'GOLD LEFT ' + goldLeft, 8, 30, 1, '#ffe680'); c.text(g, 'DIG: A OR TAP BESIDE YOU', 150, 30, 1, '#bbb');
+          c.text(g, 'GOLD ' + goldLeft, 8, 27, 2, '#ffe680'); c.text(g, 'DIG: A OR TAP BESIDE YOU', 150, 30, 1, '#bbb');
         }
       };
     }
@@ -10688,7 +10690,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.8.0';
+  var VERSION = '5.9.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
