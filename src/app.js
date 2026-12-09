@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.2.0';
+  var VERSION = '5.3.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -372,8 +372,9 @@
         PCTex.drawText(g, '?', 32 - Math.round(PCTex.textWidth('?', 3) / 2), 14, 3, '#ffe680', '#000');
       } }));
     // tabs: the 48 cabinets sorted onto floors
-    var TABS = [['fav', '★ Faves'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
-    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : c.cat === t); }
+    var TABS = [['fav', '★ Faves'], ['recent', 'Recent'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
+    var recent = save.stats.recent || [];
+    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : t === 'recent' ? recent.indexOf(c.id) >= 0 : c.cat === t); }
     var tab = save.settings.hubTab || 'all'; if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'all';
     var tb = $('hub-tabs'); tb.innerHTML = '';
     TABS.forEach(function (t) {
@@ -384,8 +385,9 @@
     });
     var shown = all.filter(function (c) { return inTab(c, tab); });
     if (tab === 'fav') shown.sort(function (a, b) { return save.faves.indexOf(a.id) - save.faves.indexOf(b.id); });
+    if (tab === 'recent') shown.sort(function (a, b) { return recent.indexOf(a.id) - recent.indexOf(b.id); });
     shown.forEach(function (c) { box.appendChild(makeCard(c)); });
-    if (!shown.length && tab === 'fav') { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = 'No faves yet! Tap the ☆ on any game to pin it here.'; box.appendChild(em); }
+    if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
     if (!hubPetRaf) { hubPetLast = performance.now(); hubPetRaf = requestAnimationFrame(hubPetLoop); }
@@ -495,7 +497,9 @@
   function startAdventure(n, carry) {
     var level = Wd.makeLevel(n, seedFor(n));
     session = { mode: 'adventure', levelNum: n, game: newGame(level, n, carry), t0: performance.now(), score0: carry ? (carry.score || 0) : 0 };
-    save.stats.games++; persist();
+    save.stats.games++;
+    var rec = save.stats.recent = (save.stats.recent || []).filter(function (x) { return x !== 'paccraft'; }); rec.unshift('paccraft'); if (rec.length > 8) rec.length = 8;
+    persist();
     beginSession();
   }
   function startCustom(data, from) {

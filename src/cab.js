@@ -138,6 +138,7 @@ var PCCab = (function () {
       look: save.look,
       pet: PCPet.make(save.look, function (n) { api.A.play(n); })
     };
+    var rec = save.stats.recent = (save.stats.recent || []).filter(function (x) { return x !== id; }); rec.unshift(id); if (rec.length > 8) rec.length = 8;   // v5.3: Recent tab
     cur = { def: def, inst: def.create(ctx), running: true, paused: false, over: false, score: 0, ores: {}, time: 0, hi0: save.hi[id] || 0 };
     ctx.addOre = function (k, n) { api.addOre(k, n); cur.ores[k] = (cur.ores[k] || 0) + n; refreshOres(); };
     cur.inst.ctx = ctx;
