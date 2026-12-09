@@ -54,4 +54,8 @@ ok(Q.hubHTML().indexOf('3/3') > 0, 'hub shows 3/3');
 // v5.6 trophies: every trophy has an id, name, desc, xp and test
 ok(Q.TROPHIES.length >= 12 && Q.TROPHIES.every(t => t.id && t.name && t.desc && t.xp > 0 && typeof t.test === 'function'), 'trophy list shape');
 ok(new Set(Q.TROPHIES.map(t => t.id)).size === Q.TROPHIES.length, 'trophy ids unique');
+// v5.7 weekly challenge: Monday-based week keys, same game all week, Silver target for a fresh player
+ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026, 11, 13)) === '2026-12-07' && R.weekKey(new Date(2026, 11, 14)) === '2026-12-14', 'week starts Monday');
+{ const w1 = R.rollWeek('2026-12-07', games, {}), w2 = R.rollWeek('2026-12-07', games, {}); ok(w1 && w1.game === w2.game && w1.n === Q.MEDALS[w1.game][1], 'weekly is stable and Silver'); 
+  const w3 = R.rollWeek('2026-12-07', games, { [w1.game]: Q.MEDALS[w1.game][1] * 2 }); ok(w3.n === Q.MEDALS[w1.game][2], 'weekly goes Gold for a strong player'); }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
