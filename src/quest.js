@@ -20,8 +20,33 @@ var PCQuest = (function () {
     skyguard: [500, 2500, 7000], meteor: [500, 2500, 7000], minecart: [500, 2000, 6000], bonk: [300, 700, 1200]
   };
   var TIER = ['', 'Bronze', 'Silver', 'Gold'], TIER_XP = [0, 30, 60, 120];
+  // v5.6 trophies: one-time achievements, each paying XP once. test(s, P, x) → true when earned.
+  function golds(P) { return Object.keys(MEDALS).filter(function (id) { return (P.medals[id] || 0) >= 3; }).length; }
+  var TROPHIES = [
+    { id: 'medal1', name: 'First Medal', desc: 'Win any medal', xp: 50, test: function (s, P) { return Object.keys(P.medals).some(function (k) { return P.medals[k] > 0; }); } },
+    { id: 'gold1', name: 'Gold Rush', desc: 'Win a Gold medal', xp: 100, test: function (s, P) { return golds(P) >= 1; } },
+    { id: 'gold10', name: 'Golden Ten', desc: 'Gold medals in 10 games', xp: 300, test: function (s, P) { return golds(P) >= 10; } },
+    { id: 'goldall', name: 'All That Glitters', desc: 'Gold in EVERY game', xp: 1000, test: function (s, P) { return golds(P) >= Object.keys(MEDALS).length; } },
+    { id: 'explorer', name: 'Explorer', desc: 'Play every game once', xp: 200, test: function (s, P) { var pl = allPlays(); return api.games().every(function (g) { return pl[g.id] > 0; }); } },
+    { id: 'streak7', name: 'Every Day', desc: '7-day quest streak', xp: 200, test: function (s, P) { return (P.streak || 0) >= 7; } },
+    { id: 'quests10', name: 'Quest Master', desc: 'Finish all 3 quests on 10 days', xp: 250, test: function (s, P) { return (P.allDays || 0) >= 10; } },
+    { id: 'ores500', name: 'Ore Hoarder', desc: 'Find 500 ores in games', xp: 200, test: function (s, P) { return (P.oresAll || 0) >= 500; } },
+    { id: 'lv10', name: 'Iron Miner', desc: 'Reach Arcade Level 10', xp: 100, test: function (s, P) { return P.lvl >= 10; } },
+    { id: 'lv25', name: 'Big Leagues', desc: 'Reach Arcade Level 25', xp: 300, test: function (s, P) { return P.lvl >= 25; } },
+    { id: 'pets5', name: 'Pet Pal', desc: 'Own 5 pets', xp: 150, test: function (s) { return (s.pets || []).filter(function (p) { return p !== 'none'; }).length >= 5; } },
+    { id: 'marathon', name: 'Marathon Star', desc: 'Score 300 in an Arcade Marathon', xp: 200, test: function (s, P) { return (P.marBest || 0) >= 300; } },
+    { id: 'tower', name: 'Tower Champion', desc: 'Beat all 10 Boss Tower floors', xp: 300, test: function (s) { return !!(s.tower && window.PCBoss && s.tower.top >= window.PCBoss.BOSSES.length); } },
+    { id: 'rush', name: 'Rush Winner', desc: 'Clear the Boss Rush', xp: 500, test: function (s) { return !!(s.tower && s.tower.rushWins > 0); } }
+  ];
+  // award any trophies newly earned; returns the list (callers add their XP)
+  function checkTrophies() {
+    var s = api.save(), P = prog(), got = [];
+    P.trophies = P.trophies || {};
+    TROPHIES.forEach(function (t) { if (P.trophies[t.id]) return; var ok = false; try { ok = t.test(s, P); } catch (e) { } if (ok) { P.trophies[t.id] = dayKey(new Date()); got.push(t); } });
+    return got;
+  }
   var RANKS = [[1, 'Dirt Digger'], [5, 'Stone Scout'], [10, 'Iron Miner'], [15, 'Gold Hunter'], [20, 'Diamond Ace'], [30, 'Emberite Legend']];
-  var PET_NAMES = { wolf: 'Wolf', fox: 'Fox', panda: 'Panda Pup', ember: 'Ember Hound', crystal: 'Crystal Wolf', golden: 'Golden Pup', shadow: 'Shadow Wolf' };
+  var PET_NAMES = { wolf: 'Wolf', cat: 'Cat', parrot: 'Parrot', fox: 'Fox', panda: 'Panda Pup', ember: 'Ember Hound', crystal: 'Crystal Wolf', golden: 'Golden Pup', shadow: 'Shadow Wolf' };
   var UNLOCKS = [
     { lvl: 3, pet: 'fox', text: 'New pet: the Fox!' },
     { lvl: 5, pet: 'cat', text: 'New pet: the Cat!' },
@@ -150,7 +175,7 @@ var PCQuest = (function () {
     Object.keys(r.ores || {}).forEach(function (k) { found += r.ores[k] || 0; });
     T.plays[r.game] = (T.plays[r.game] || 0) + 1;
     T.best[r.game] = Math.max(T.best[r.game] || 0, r.score || 0);
-    T.ores = (T.ores || 0) + found;
+    T.ores = (T.ores || 0) + found; P.oresAll = (P.oresAll || 0) + found;
     var tier = tierFor(r.game, r.score || 0), prev = P.medals[r.game] || 0;
     for (var t = prev + 1; t <= tier; t++) { add(TIER[t] + ' medal', TIER_XP[t], 'medal m' + t); out.medals.push(t); }
     if (tier > prev) P.medals[r.game] = tier;
@@ -163,8 +188,11 @@ var PCQuest = (function () {
       T.all = true; out.all = true;
       add('All 3 quests!', 100, 'quest'); grant({ diamond: 1 });
       var y = new Date(); y.setDate(y.getDate() - 1);
-      P.streak = (P.lastAll === dayKey(y) ? (P.streak || 0) : 0) + 1; P.lastAll = P.day;
+      P.streak = (P.lastAll === dayKey(y) ? (P.streak || 0) : 0) + 1; P.lastAll = P.day; P.allDays = (P.allDays || 0) + 1;
     }
+    P.medals = P.medals || {};
+    out.trophies = checkTrophies();
+    out.trophies.forEach(function (t) { add('🏆 Trophy: ' + t.name, t.xp, 'gold'); });
     out.level = gain(P, out.xp);
     if (out.level) {
       grant(out.level.ores);
@@ -299,6 +327,12 @@ var PCQuest = (function () {
       nextU.forEach(function (u) { h += '<div class="unlock-row"><span class="lvbadge">LV ' + u.lvl + '</span>' + (u.pet ? petImg(u.pet) : '') + '<span>' + u.text + '</span></div>'; });
       h += '<div class="hint">Every level also opens a chest of ores.</div></div>';
     }
+    // v5.6 trophy shelf (earlier progress counts the first time it's looked at)
+    var late = checkTrophies(); if (late.length) { var lx = 0; late.forEach(function (t) { lx += t.xp; }); var lv = gain(P, lx); if (lv) { grant(lv.ores); lv.unlocks.forEach(function (u) { var sv = api.save(); if (u.pet && sv.pets.indexOf(u.pet) < 0) sv.pets.push(u.pet); }); } api.persist(true); api.toast('🏆 ' + (late.length === 1 ? 'Trophy' : late.length + ' trophies') + ' unlocked! +' + lx + ' XP', 3200); }
+    var tro = P.trophies || {}, tn = TROPHIES.filter(function (t) { return tro[t.id]; }).length;
+    h += '<div class="panel"><h3>Trophies <small>' + tn + ' / ' + TROPHIES.length + '</small></h3><div class="trophy-wall">';
+    TROPHIES.forEach(function (t) { var on = !!tro[t.id]; h += '<div class="trophy' + (on ? ' won' : '') + '"><span class="tro-cup">🏆</span><b>' + t.name + '</b><small>' + t.desc + (on ? '' : ' · +' + t.xp + ' XP') + '</small></div>'; });
+    h += '</div></div>';
     // Boss Tower trophies (v5.0)
     var tw = api.save().tower, top = (tw && tw.top) || 0, nb = window.PCBoss ? window.PCBoss.BOSSES : [];
     if (nb.length) {
@@ -328,7 +362,7 @@ var PCQuest = (function () {
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
-    MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS,
+    MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
     _: { need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey }
   };
 })();

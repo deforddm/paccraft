@@ -437,3 +437,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cab-fav { position: absolute; right: 4px; bottom: 2px; width: 36px; height: 36px; display: grid; place-items: center; font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.45); text-shadow: 2px 2px 0 #000; cursor: pointer; }
 .cab-fav.on { color: var(--gold); }
 .hub-empty { grid-column: 1 / -1; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.trophy-wall { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.trophy { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); border: 2px solid rgba(255, 255, 255, 0.06); }
+.trophy .tro-cup { grid-row: 1 / 3; font-size: 26px; filter: grayscale(1) brightness(0.45); text-align: center; }
+.trophy b { font-size: 13px; color: var(--muted); line-height: 1.2; }
+.trophy small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.trophy.won { border-color: var(--gold); background: rgba(247, 201, 54, 0.12); }
+.trophy.won .tro-cup { filter: none; }
+.trophy.won b { color: #fff; }
