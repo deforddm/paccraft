@@ -129,7 +129,7 @@
   // ---------- Ore Crush: swap blocks, match three or more ----------
   var KINDS = ['coal', 'iron', 'gold', 'diamond', 'ember', 'crystal'];
   R({
-    id: 'orecrush', name: 'Ore Crush', cat: 'puzzle', medals: [2500, 8000, 16000], music: 'crystal', lives: 0, clock: 75,
+    id: 'orecrush', name: 'Ore Crush', cat: 'puzzle', medals: [2500, 8000, 16000], music: 'caves', lives: 0, clock: 75,
     blurb: 'Swap two blocks to line up three or more. Line up four ore blocks to keep that ore!',
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
