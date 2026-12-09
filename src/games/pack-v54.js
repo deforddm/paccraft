@@ -144,20 +144,20 @@
       var PLAT = [[20, 330, 90], [210, 330, 90], [115, 240, 90], [10, 150, 70], [240, 150, 70], [120, 80, 80]];
       var me, bats, eggs, wave = 0, waveT = 0, flapT = 0, knocked = 0, eggsGot = 0;
       function body(x, y) { return { x: x, y: y, vx: 0, vy: 0, w: 14, h: 16, ground: false, face: 1, flap: 0 }; }
-      function spawnMe() { me = body(150, 300); me.inv = 2; }
+      function spawnMe() { me = body(160, 240); me.inv = 2; }   // on the middle platform
       function newWave() {
         wave++; c.level = wave; var n = Math.min(7, 1 + wave);
         for (var i = 0; i < n; i++) { var p = PLAT[i % PLAT.length], bt = body(p[0] + p[2] / 2, p[1] - 30); bt.ai = c.rnd(0, 1); bt.speed = Math.min(1.6, 0.8 + wave * 0.1) * c.rnd(0.85, 1.15); bt.spawnT = 0.9 + i * 0.25; bats.push(bt); }
         c.say('WAVE ' + wave, wave === 1 ? 'BONK BATS FROM ABOVE' : null);
       }
       function physics(o, dt) {
-        o.vy = Math.min(320, o.vy + G * dt); o.x += o.vx * dt; o.y += o.vy * dt; o.ground = false;
+        var py = o.y; o.vy = Math.min(320, o.vy + G * dt); o.x += o.vx * dt; o.y += o.vy * dt; o.ground = false;
         if (o.x < -10) o.x += W + 20; if (o.x > W + 10) o.x -= W + 20;
         if (o.y < 30) { o.y = 30; o.vy = Math.abs(o.vy) * 0.3; }
         PLAT.forEach(function (p) {
           if (o.x + o.w / 2 < p[0] || o.x - o.w / 2 > p[0] + p[2]) return;
-          if (o.vy >= 0 && o.y <= p[1] && o.y + o.vy * dt + 2 >= p[1] - 1 && o.y > p[1] - 14) { o.y = p[1]; o.vy = 0; o.ground = true; }
-          else if (o.vy < 0 && o.y - o.h < p[1] + 8 && o.y - o.h > p[1] - 4) { o.y = p[1] + 8 + o.h; o.vy = 40; }
+          if (o.vy >= 0 && py <= p[1] + 0.5 && o.y >= p[1]) { o.y = p[1]; o.vy = 0; o.ground = true; }               // landed on top
+          else if (o.vy < 0 && py - o.h >= p[1] + 8 && o.y - o.h < p[1] + 8) { o.y = p[1] + 8 + o.h; o.vy = 40; }   // bonked the underside
         });
       }
       function flap(o, power) { o.vy = Math.max(-240, o.vy - power); o.flap = 0.18; }
