@@ -51,4 +51,7 @@ ok(Q.hubHTML().indexOf('3/3') > 0, 'hub shows 3/3');
   o = Q.report({ game: 'bosstower', score: 100, ores: {}, seconds: 200, final: true, boss: { floor: 6, win: false, rush: true } });
   ok(!o.parts.some(p => /RUSH|floor/i.test(p[0])), 'rush loss has no boss xp');
 }
+// v5.6 trophies: every trophy has an id, name, desc, xp and test
+ok(Q.TROPHIES.length >= 12 && Q.TROPHIES.every(t => t.id && t.name && t.desc && t.xp > 0 && typeof t.test === 'function'), 'trophy list shape');
+ok(new Set(Q.TROPHIES.map(t => t.id)).size === Q.TROPHIES.length, 'trophy ids unique');
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
