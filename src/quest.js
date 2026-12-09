@@ -24,7 +24,9 @@ var PCQuest = (function () {
   var PET_NAMES = { wolf: 'Wolf', fox: 'Fox', panda: 'Panda Pup', ember: 'Ember Hound', crystal: 'Crystal Wolf', golden: 'Golden Pup', shadow: 'Shadow Wolf' };
   var UNLOCKS = [
     { lvl: 3, pet: 'fox', text: 'New pet: the Fox!' },
+    { lvl: 5, pet: 'cat', text: 'New pet: the Cat!' },
     { lvl: 7, pet: 'panda', text: 'New pet: the Panda Pup!' },
+    { lvl: 9, pet: 'parrot', text: 'New pet: the Parrot!' },
     { lvl: 10, sign: true, text: 'The BLOCKCADE sign turns to solid gold!' },
     { lvl: 12, pet: 'ember', text: 'New pet: the Ember Hound!' },
     { lvl: 18, pet: 'crystal', text: 'New pet: the Crystal Wolf!' },

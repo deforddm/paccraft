@@ -49,7 +49,8 @@ var PCPet = (function () {
       if (p.idle > 0.9) return (p.wagT > 0 && Math.floor(p.time * 8) % 2) ? 0 : 3;   // sitting, wagging = fidget
       return 0;
     };
-    p.bark = function (text) { if (!on) return; p.barkT = 0.8; p.barkText = text || 'WOOF!'; p.wagT = 1.5; if (fx) fx('bark'); };
+    var SAY = { cat: 'MEOW!', parrot: 'SQUAWK!' }, kind = look && look.pet;
+    p.bark = function (text) { if (!on) return; p.barkT = 0.8; p.barkText = SAY[kind] && (!text || text === 'WOOF!' || text === 'YIP!') ? SAY[kind] : text || 'WOOF!'; p.wagT = 1.5; if (fx) fx('bark'); };
     p.hop = function () { if (!on) return; p.hopT = 0.5; p.wagT = 2; };
 
     /* Draw the wolf with its feet at (cx, baseY) in the current transform, `size` px tall. */

@@ -385,14 +385,76 @@ var PCTex = (function () {
     }
     return outline(c);
   }
+  // v5.5: two pets that aren't coat swaps — a cat and a parrot, drawn on the same 16×16 frame plan
+  var SPECIES = {
+    cat: ['#f0a050', '#c4742a', '#fff1dc', '#2b2b36'],
+    parrot: ['#3fbf4f', '#24863a', '#ffd23b', '#2b2b36']
+  };
+  function catSprite(view, frame, collar) {
+    var c = mk(16, 16), P = painter(c), k = SPECIES.cat, fur = k[0], furD = k[1], furL = k[2], dark = k[3];
+    collar = collar || '#d8322b';
+    var sit = frame === 3, lift = frame === 2 ? 1 : 0;
+    if (view === 'side') {
+      if (sit) { P.r(3, 4, 1, 6, fur); P.p(3, 3, furD); P.r(4, 9, 6, 4, fur); P.r(4, 11, 6, 2, furD); P.r(8, 6, 4, 5, fur); P.r(9, 9, 2, 2, furL); P.r(8, 13, 4, 1, furD); }
+      else {
+        P.r(1, 3, 1, 4, fur); P.p(2, 7, fur); P.p(1, 2, furD);                                       // tail curled up
+        P.r(2, 7, 9, 4, fur); P.r(4, 7, 2, 4, furD); P.r(7, 7, 2, 4, furD); P.r(3, 10, 8, 1, furD); // striped body
+        P.r(3, 11, 1, 3 - lift, furD); P.r(9, 11, 1, 3 - (1 - lift), furD); P.r(5, 11, 1, 2 + lift, fur); P.r(10, 11, 1, 2 + (1 - lift), fur);
+      }
+      var hy = sit ? 2 : 3;
+      P.r(10, hy + 1, 5, 4, fur); P.r(13, hy + 3, 2, 2, furL); P.p(15, hy + 3, '#f08aa0');           // head, muzzle, pink nose
+      P.p(10, hy, fur); P.p(14, hy, fur); P.p(10, hy - 1, furD); P.p(14, hy - 1, furD);           // pointy ears
+      P.r(12, hy + 2, 1, 1, '#5ef0a8'); P.p(12, hy + 3, dark);                                      // green eye
+      P.r(10, hy + 5, 3, 1, collar);
+    } else if (view === 'down') {
+      P.p(4, 2, furD); P.p(4, 3, fur); P.p(11, 2, furD); P.p(11, 3, fur);                           // ears
+      P.r(5, 3, 6, 5, fur); P.r(6, 4, 1, 1, furD); P.r(9, 4, 1, 1, furD);
+      P.r(6, 5, 1, 1, '#5ef0a8'); P.r(9, 5, 1, 1, '#5ef0a8'); P.p(7, 7, '#f08aa0'); P.p(8, 7, '#f08aa0');
+      P.p(4, 6, furL); P.p(11, 6, furL);                                                            // whiskers
+      P.r(5, 8, 6, 1, collar);
+      P.r(5, 9, 6, 5, fur); P.r(6, 9, 4, 3, furL); P.r(5, 13, 2, 2 - lift, furD); P.r(9, 13, 2, 2 - (1 - lift), furD);
+      if (sit) { P.r(11, 10, 2, 1, fur); P.r(12, 8, 1, 2, fur); }
+    } else {
+      P.p(4, 2, furD); P.p(11, 2, furD); P.r(5, 3, 6, 4, fur); P.r(6, 4, 4, 1, furD);
+      P.r(5, 7, 6, 7, fur); P.r(5, 8, 6, 1, furD); P.r(5, 10, 6, 1, furD);
+      P.r(8, 1, 1, 6, fur); P.p(8, 0, furD);                                                        // tail straight up
+      P.r(5, 13, 2, 2 - lift, furD); P.r(9, 13, 2, 2 - (1 - lift), furD);
+    }
+    return outline(c);
+  }
+  function parrotSprite(view, frame, collar) {
+    var c = mk(16, 16), P = painter(c), k = SPECIES.parrot, body = k[0], bodyD = k[1], belly = k[2], dark = k[3];
+    var sit = frame === 3, flap = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+    if (view === 'side') {
+      P.r(2, 9, 4, 2, '#d8322b'); P.r(1, 10, 2, 3, '#3f8fe0');                                       // long tail feathers
+      P.r(5, 5, 6, 7, body); P.r(7, 8, 4, 4, belly);                                                // body + belly
+      P.r(5, 6 + flap, 4, 3, bodyD); P.r(5, 7 + flap, 2, 2, '#3f8fe0');                             // wing
+      P.r(9, 2, 5, 5, body); P.r(12, 4, 2, 2, '#fff'); P.p(12, 4, dark);                            // head + eye
+      P.r(14, 4, 2, 2, '#ffb02a'); P.p(15, 6, '#c4742a');                                            // beak
+      P.p(9, 1, '#d8322b'); P.p(10, 1, '#d8322b');                                                   // crest
+      P.r(7, 12, 1, sit ? 2 : 3, '#8a6a3a'); P.r(9, 12, 1, sit ? 2 : 3, '#8a6a3a');                  // legs
+      if (collar) P.r(9, 7, 3, 1, collar);
+    } else {
+      var back = view === 'up';
+      P.r(6, 2, 4, 4, body); if (!back) { P.p(6, 3, '#fff'); P.p(9, 3, '#fff'); P.p(6, 4, dark); P.p(9, 4, dark); P.r(7, 5, 2, 2, '#ffb02a'); }
+      P.p(7, 1, '#d8322b'); P.p(8, 1, '#d8322b');
+      P.r(5, 6, 6, 6, body); if (!back) P.r(6, 7, 4, 4, belly);
+      P.r(3, 6 + flap, 2, 5, bodyD); P.r(11, 6 + flap, 2, 5, bodyD); P.p(3, 10 + flap, '#3f8fe0'); P.p(12, 10 + flap, '#3f8fe0');
+      if (back) { P.r(7, 12, 2, 3, '#d8322b'); P.r(6, 14, 1, 2, '#3f8fe0'); P.r(9, 14, 1, 2, '#3f8fe0'); }
+      P.r(6, 12, 1, sit ? 2 : 3, '#8a6a3a'); P.r(9, 12, 1, sit ? 2 : 3, '#8a6a3a');
+      if (collar && !back) P.r(6, 6, 4, 1, collar);
+    }
+    return outline(c);
+  }
   var wolfCache = {};
   function wolf(collar, kind) {
-    var key = (collar || 'x') + '|' + (PET_COATS[kind] ? kind : 'wolf');
+    var key = (collar || 'x') + '|' + (PET_COATS[kind] || SPECIES[kind] ? kind : 'wolf');
     if (wolfCache[key]) return wolfCache[key];
     var set = { down: [], up: [], right: [], left: [] };
     for (var f = 0; f < 4; f++) {
-      set.down.push(wolfSprite('down', f, collar, kind)); set.up.push(wolfSprite('up', f, collar, kind));
-      var s = wolfSprite('side', f, collar, kind); set.right.push(s); set.left.push(flipX(s));
+      var spr = kind === 'cat' ? catSprite : kind === 'parrot' ? parrotSprite : wolfSprite;
+      set.down.push(spr('down', f, collar, kind)); set.up.push(spr('up', f, collar, kind));
+      var s = spr('side', f, collar, kind); set.right.push(s); set.left.push(flipX(s));
     }
     wolfCache[key] = set;
     return set;

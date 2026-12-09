@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.4.0';
+  var VERSION = '5.5.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -390,6 +390,7 @@
     if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
+    if (!save.stats.saw55 && PCQuest.level() >= 5) { save.stats.saw55 = 1; persist(); setTimeout(function () { toast('New pets! The Cat' + (PCQuest.level() >= 9 ? ' and the Parrot are' : ' is') + ' waiting on the Hero screen.', 4000); }, 700); }
     if (!hubPetRaf) { hubPetLast = performance.now(); hubPetRaf = requestAnimationFrame(hubPetLoop); }
   }
   // the wolf sits by the greeting and barks when tapped; before adoption it's a shadow that leads to the Hero screen
@@ -1110,7 +1111,7 @@
   var PETS = [
     { id: 'none', name: 'No pet' },
     { id: 'wolf', name: 'Wolf', cost: { gold: 5, iron: 3 }, desc: 'A blocky wolf that trots along behind you, and jumps in to nip bosses in the Boss Tower.' },
-    { id: 'fox', name: 'Fox', lvl: 3 }, { id: 'panda', name: 'Panda Pup', lvl: 7 }, { id: 'ember', name: 'Ember Hound', lvl: 12 }, { id: 'crystal', name: 'Crystal Wolf', lvl: 18 }, { id: 'golden', name: 'Golden Pup', lvl: 25 }, { id: 'shadow', name: 'Shadow Wolf', lvl: 35 }
+    { id: 'fox', name: 'Fox', lvl: 3 }, { id: 'cat', name: 'Cat', lvl: 5 }, { id: 'panda', name: 'Panda Pup', lvl: 7 }, { id: 'parrot', name: 'Parrot', lvl: 9 }, { id: 'ember', name: 'Ember Hound', lvl: 12 }, { id: 'crystal', name: 'Crystal Wolf', lvl: 18 }, { id: 'golden', name: 'Golden Pup', lvl: 25 }, { id: 'shadow', name: 'Shadow Wolf', lvl: 35 }
   ];
   var heroT = 0;
   function renderHero() {
