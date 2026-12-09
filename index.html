@@ -258,6 +258,10 @@
     <div class="scroll">
       <div class="panel settings" id="settings-list"></div>
       <div class="panel">
+        <div class="menu-row"><button class="btn btn-sm" id="btn-backup">Backup Code</button><button class="btn btn-sm" id="btn-restore">Restore Code</button></div>
+        <div class="hint">Progress is saved on this device, for this web address only. A backup code lets you rescue it or move it to another phone.</div>
+      </div>
+      <div class="panel">
         <button class="btn btn-red" id="btn-reset">Reset All Progress</button>
         <div class="hint">Blockcade v<span id="ver"></span> · made for Max</div>
       </div>
@@ -278,7 +282,7 @@
 
   <!-- modal -->
   <div class="modal" id="modal" hidden>
-    <div class="card"><h2 id="modal-title"></h2><p id="modal-text"></p><div class="menu-row" id="modal-btns"></div></div>
+    <div class="card"><h2 id="modal-title"></h2><p id="modal-text"></p><textarea id="modal-code" class="code-box" hidden spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="menu-row" id="modal-btns"></div></div>
   </div>
   <div class="overlay lvlup" id="lvlup" hidden></div>
   <div class="toast" id="toast" hidden></div>
