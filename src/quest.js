@@ -36,6 +36,8 @@ var PCQuest = (function () {
     { id: 'pets5', name: 'Pet Pal', desc: 'Own 5 pets', xp: 150, test: function (s) { return (s.pets || []).filter(function (p) { return p !== 'none'; }).length >= 5; } },
     { id: 'marathon', name: 'Marathon Star', desc: 'Score 300 in an Arcade Marathon', xp: 200, test: function (s, P) { return (P.marBest || 0) >= 300; } },
     { id: 'tower', name: 'Tower Champion', desc: 'Beat all 10 Boss Tower floors', xp: 300, test: function (s) { return !!(s.tower && window.PCBoss && s.tower.top >= window.PCBoss.BOSSES.length); } },
+    { id: 'weekly1', name: 'Weekly Winner', desc: 'Beat a Weekly Challenge', xp: 150, test: function (s, P) { return (P.weeksWon || 0) >= 1; } },
+    { id: 'weekly4', name: 'Month of Glory', desc: 'Beat 4 Weekly Challenges', xp: 400, test: function (s, P) { return (P.weeksWon || 0) >= 4; } },
     { id: 'rush', name: 'Rush Winner', desc: 'Clear the Boss Rush', xp: 500, test: function (s) { return !!(s.tower && s.tower.rushWins > 0); } }
   ];
   // award any trophies newly earned; returns the list (callers add their XP)
@@ -138,6 +140,20 @@ var PCQuest = (function () {
     P.day = key; P.today = { plays: {}, best: {}, ores: 0, xp: 0, all: false };
     P.quests = roll(key, api.games(), allPlays(), allBests());
   }
+  // v5.7 Weekly Challenge: one game a week (Monday to Sunday) with a big target and a big prize
+  var WEEK_XP = 300, WEEK_ORE = { diamond: 2, ember: 1 };
+  function weekKey(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return dayKey(m); }
+  function rollWeek(key, games, bests) {
+    var pool = games.filter(function (g) { return MEDALS[g.id]; }); if (!pool.length) return null;
+    var g = pool[hash('week' + key) % pool.length], m = MEDALS[g.id], best = bests[g.id] || 0;
+    var n = best >= m[1] * 1.2 ? m[2] : m[1];                  // Silver, or Gold once he's already well past Silver
+    return { key: key, game: g.id, name: g.name, n: n, done: false };
+  }
+  function ensureWeek(P) {
+    var key = weekKey(new Date());
+    if (P.week && P.week.key === key) return P.week;
+    P.week = rollWeek(key, api.games(), allBests()); return P.week;
+  }
   function streak(P) {             // a streak only counts if it was kept up yesterday or today
     var y = new Date(); y.setDate(y.getDate() - 1);
     return (P.lastAll === dayKey(new Date()) || P.lastAll === dayKey(y)) ? (P.streak || 0) : 0;
@@ -180,6 +196,10 @@ var PCQuest = (function () {
     for (var t = prev + 1; t <= tier; t++) { add(TIER[t] + ' medal', TIER_XP[t], 'medal m' + t); out.medals.push(t); }
     if (tier > prev) P.medals[r.game] = tier;
     T.xp = (T.xp || 0) + out.xp;
+    var W = ensureWeek(P);
+    if (W && !W.done && r.game === W.game && (r.score || 0) >= W.n) {
+      W.done = true; P.weeksWon = (P.weeksWon || 0) + 1; add('⭐ WEEKLY CHALLENGE!', WEEK_XP, 'gold'); grant(WEEK_ORE); out.week = W;
+    }
     P.quests.forEach(function (q) {
       if (q.done || questProgress(q, T) < q.n) return;
       q.done = true; add('Quest: ' + q.text, q.xp, 'quest'); grant(q.ore); out.quests.push(q);
@@ -265,7 +285,9 @@ var PCQuest = (function () {
   function decorate(card, id, isNew) {       // medals + QUEST / NEW ribbon on a hub cabinet card
     var P = prog(); ensureDay(P);
     if (MEDALS[id]) { var m = document.createElement('div'); m.className = 'cab-medals'; m.innerHTML = pips(P.medals[id] || 0); card.appendChild(m); }
-    if (P.quests.some(function (q) { return q.game === id && !q.done; })) { var r = document.createElement('div'); r.className = 'cab-ribbon'; r.textContent = 'QUEST'; card.appendChild(r); }
+    var W = ensureWeek(P);
+    if (W && W.game === id && !W.done) { var w = document.createElement('div'); w.className = 'cab-ribbon weekly'; w.textContent = '⭐ WEEKLY'; card.appendChild(w); }
+    else if (P.quests.some(function (q) { return q.game === id && !q.done; })) { var r = document.createElement('div'); r.className = 'cab-ribbon'; r.textContent = 'QUEST'; card.appendChild(r); }
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
   }
   function mystery() {                // the Mystery Box card: a random cabinet at double XP
@@ -311,6 +333,16 @@ var PCQuest = (function () {
     var T = P.today, st = streak(P), names = {}; api.games().forEach(function (g) { names[g.id] = g.name; });
     var h = '<div class="panel qb-level"><span class="lvbadge huge">' + P.lvl + '</span><div class="qb-lv-mid"><div class="qb-rank">' + rank(P.lvl) + '</div>' + bar(P.xp, need(P.lvl)) +
       '<div class="hint">' + (P.lvl >= MAX_LEVEL ? 'Max level!' : P.xp + ' / ' + need(P.lvl) + ' XP to Level ' + (P.lvl + 1)) + ' · ' + (P.total || 0) + ' XP all-time</div></div></div>';
+    var W = ensureWeek(P);
+    if (W) {
+      var wb = allBests()[W.game] || 0, left = 7 - ((new Date().getDay() + 6) % 7);
+      h += '<div class="panel weekly' + (W.done ? ' done' : '') + '"><h3>⭐ Weekly Challenge <small>' + (W.done ? 'DONE!' : left + ' day' + (left === 1 ? '' : 's') + ' left') + '</small></h3>' +
+        '<div class="quest' + (W.done ? ' done' : '') + '"><span class="q-check">' + (W.done ? '✔' : '⭐') + '</span><span class="q-mid"><b>Score ' + W.n + ' in ' + W.name + '</b>' +
+        (W.done ? '' : bar(Math.min(wb, W.n), W.n) + '<small>Your best: ' + wb + '</small>') +
+        '<small class="q-rew">+' + WEEK_XP + ' XP ' + oreRow(WEEK_ORE) + '</small></span>' +
+        (!W.done ? '<button class="btn btn-sm btn-gold q-go" data-go="' + W.game + '">GO</button>' : '') + '</div>' +
+        '<div class="hint">' + (W.done ? 'Champion of the week! A new challenge starts Monday.' : 'One big challenge a week. It changes every Monday.') + '</div></div>';
+    }
     h += '<div class="panel"><h3>Today\'s Quests</h3>';
     P.quests.forEach(function (q, i) {
       var p = questProgress(q, T);
@@ -363,7 +395,7 @@ var PCQuest = (function () {
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey }
+    _: { need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
