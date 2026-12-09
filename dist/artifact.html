@@ -10682,7 +10682,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.9.0';
+  var VERSION = '5.10.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -10767,6 +10767,30 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 
   // ---- backup codes: copy progress out, paste it back (rescue, or move to another device/address) ----
   function backupCode() { return 'BLOCKCADE1:' + btoa(unescape(encodeURIComponent(JSON.stringify(save)))); }
+  // v5.10 level share codes: "PCLVL1:" + base64 of { n: name, b: biome, s: [x, y], c: crystals, t: run-length tiles }
+  var LVL_TAG = 'PCLVL1:';
+  function levelCode(lv) {
+    var t = lv.tiles, runs = [], i = 0;
+    while (i < t.length) { var v = t[i] | 0, n = 1; while (i + n < t.length && (t[i + n] | 0) === v) n++; runs.push(n > 1 ? v + '*' + n : String(v)); i += n; }
+    var o = { n: (lv.name || 'My Level').slice(0, 24), b: lv.biome || 'meadow', s: lv.start ? [lv.start.x, lv.start.y] : null, c: lv.crystals || [], t: runs.join(',') };
+    return LVL_TAG + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  }
+  function readLevelCode(code) {
+    code = String(code || '').replace(/\s+/g, ''); var i = code.indexOf(LVL_TAG); if (i < 0) return null;
+    try {
+      var o = JSON.parse(decodeURIComponent(escape(atob(code.slice(i + LVL_TAG.length))))), tiles = [], ok = {};
+      Object.keys(Wd.TILE).forEach(function (k) { ok[Wd.TILE[k]] = 1; });
+      String(o.t).split(',').forEach(function (r) { var p = r.split('*'), v = +p[0], n = p[1] ? +p[1] : 1; if (!ok[v] || !(n > 0) || n > W * H) throw 0; for (var k = 0; k < n; k++) tiles.push(v); });
+      if (tiles.length !== W * H) return null;
+      var inB = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H && x === (x | 0) && y === (y | 0); };
+      var crystals = (o.c || []).filter(function (c) { return c && inB(c[0], c[1]); }).slice(0, 12);
+      var lv = { name: String(o.n || 'Shared Level').slice(0, 24), tiles: tiles, crystals: crystals, biome: typeof o.b === 'string' ? o.b : 'meadow', start: o.s && inB(o.s[0], o.s[1]) ? { x: o.s[0], y: o.s[1] } : null };
+      if (!lv.start) delete lv.start;
+      Wd.makeCustomLevel(lv);           // throws if the maze can't be built
+      return lv;
+    } catch (e) { return null; }
+  }
+  window.PCLevelCode = { encode: levelCode, decode: readLevelCode };
   function readBackup(code) {
     code = String(code || '').replace(/\s+/g, '');
     var i = code.indexOf('BLOCKCADE1:'); if (i < 0) return null;
@@ -11142,18 +11166,38 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     var nb = document.createElement('button'); nb.className = 'btn btn-green'; nb.innerHTML = '<span class="ico" style="background-image:url(' + ICON.build + ')"></span>Build a New Level';
     nb.addEventListener('click', function () { A.play('click'); openBuilder(null); });
     box.appendChild(nb);
+    var pb = document.createElement('button'); pb.className = 'btn'; pb.textContent = 'Paste a Level Code';
+    pb.addEventListener('click', function () {
+      A.play('click');
+      modal('Paste a level code', 'Got a code from a friend? Paste it here to add their maze to My Levels.', [
+        { label: 'Cancel', cls: 'btn-sm' },
+        { label: 'Add Level', cls: 'btn-green btn-sm', fn: function () {
+          var lv = readLevelCode($('modal-code').value);
+          if (!lv) { A.play('nope'); toast('That code didn\'t work. Check it was copied in full.', 3500); return; }
+          save.levels.unshift(lv); persist(true); A.play('craft'); toast('Added "' + lv.name + '"!'); renderMyLevels();
+        } }]);
+      var bx = $('modal-code'); bx.value = ''; bx.readOnly = false; bx.hidden = false; bx.placeholder = 'PCLVL1:...';
+    });
+    box.appendChild(pb);
     if (!save.levels.length) { var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No levels yet. Build your own maze, then play it here!'; box.appendChild(e); return; }
     save.levels.forEach(function (lv, idx) {
       var card = document.createElement('div'); card.className = 'my-card';
       var th = PCBuilder.thumbnail(lv, 4);
       card.appendChild(th);
       var right = document.createElement('div');
-      right.innerHTML = '<div class="nm"></div><div class="row"><button class="btn btn-sm btn-green">Play</button><button class="btn btn-sm">Edit</button><button class="btn btn-sm btn-red">✕</button></div>';
+      right.innerHTML = '<div class="nm"></div><div class="row"><button class="btn btn-sm btn-green">Play</button><button class="btn btn-sm">Edit</button><button class="btn btn-sm">Share</button><button class="btn btn-sm btn-red">✕</button></div>';
       right.querySelector('.nm').textContent = lv.name || 'My Level';
       var bs = right.querySelectorAll('button');
       bs[0].addEventListener('click', function () { A.play('click'); startCustom(lv, 'play'); });
       bs[1].addEventListener('click', function () { A.play('click'); openBuilder(idx); });
       bs[2].addEventListener('click', function () {
+        A.play('click'); var code = levelCode(lv);
+        modal('Share "' + (lv.name || 'My Level') + '"', 'Send this code to a friend. They tap Paste a Level Code in My Levels to play your maze.', [
+          { label: 'Copy', cls: 'btn-sm', fn: function () { var bx = $('modal-code'); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Level code copied!'); }, function () { bx.hidden = false; bx.select(); document.execCommand('copy'); toast('Level code copied!'); }); else { bx.hidden = false; bx.select(); document.execCommand('copy'); toast('Level code copied!'); } } },
+          { label: 'Close', cls: 'btn-sm' }]);
+        var bx = $('modal-code'); bx.value = code; bx.readOnly = true; bx.hidden = false;
+      });
+      bs[3].addEventListener('click', function () {
         modal('Delete level?', '"' + (lv.name || 'My Level') + '" will be gone for good.', [
           { label: 'Keep', cls: 'btn-sm' }, { label: 'Delete', cls: 'btn-red btn-sm', fn: function () { save.levels.splice(idx, 1); persist(); renderMyLevels(); } }]);
       });
