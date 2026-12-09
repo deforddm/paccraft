@@ -159,8 +159,21 @@ PCCab.register((function () {
 
     // ---------- drawing ----------
     function face(g, pts, fill) { g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } }
+    // v5.2: each cube look (state × flash) is drawn once with its clipped faces and then stamped —
+    // the pyramid used to cost ~84 clip/save/restore calls a frame
+    var cubeSprites = {};
     function drawCube(g, r, c, st, flash) {
-      var x = Math.round(cx(r, c)), y = Math.round(cy(r)), hw = CW / 2;
+      var key = S.states[st] + (flash ? 'f' : ''), sp = cubeSprites[key];
+      if (!sp) {
+        sp = document.createElement('canvas'); sp.width = CW + 2; sp.height = 44;
+        var sg = sp.getContext('2d'); sg.imageSmoothingEnabled = false;
+        drawCubeRaw(sg, CW / 2 + 1, 11, st, flash);
+        cubeSprites[key] = sp;
+      }
+      g.drawImage(sp, Math.round(cx(r, c)) - CW / 2 - 1, Math.round(cy(r)) - 11);
+    }
+    function drawCubeRaw(g, x, y, st, flash) {
+      var hw = CW / 2;
       // left and right faces: dirt sides
       g.save(); face(g, [x - hw, y, x, y + 10, x, y + 30, x - hw, y + 20]); g.clip(); g.drawImage(tex.blocks[T.DIRT].top, 0, 0, 16, 16, x - hw, y, hw, 30); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x - hw, y, hw, 30); g.restore();
       g.save(); face(g, [x + hw, y, x, y + 10, x, y + 30, x + hw, y + 20]); g.clip(); g.drawImage(tex.blocks[T.DIRT].top, 0, 0, 16, 16, x, y, hw, 30); g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x, y, hw, 30); g.restore();
