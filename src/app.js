@@ -1,16 +1,22 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.1.0';
+  var VERSION = '5.1.1';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
 
   // ================= save data =================
-  var SAVE_KEY = 'paccraft-save-v1';
+  // v5.1.1 save guard. Progress lives in localStorage under SAVE_KEY, with a second "safe" copy
+  // under SAFE_KEY. Lifetime XP (prog.total) only ever goes up, so it tells which copy is newer:
+  // - a stale copy of the game (another tab, the installed app plus a browser tab, an old version
+  //   left open) can no longer write an older save over a newer one;
+  // - other open copies pick up a newer save straight away (storage event);
+  // - if the main record is ever rolled back or unreadable, the next start restores the safe copy.
+  var SAVE_KEY = 'paccraft-save-v1', SAFE_KEY = 'paccraft-save-safe';
   function defaults() {
     return {
-      v: 1, name: 'Max', look: Object.assign({ pet: 'none' }, PCTex.LOOK_DEFAULT), hats: ['miner', 'cap', 'none'], pets: ['none'],
+      v: 1, rev: 0, resetAt: 0, name: 'Max', look: Object.assign({ pet: 'none' }, PCTex.LOOK_DEFAULT), hats: ['miner', 'cap', 'none'], pets: ['none'],
       ores: { coal: 0, iron: 0, gold: 0, diamond: 0, ember: 0 },
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
@@ -18,26 +24,72 @@
       levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null
     };
   }
-  function load() {
+  function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
+  // is save a newer than save b? A reset or restore (resetAt) beats any older save; otherwise more lifetime XP wins
+  function newer(a, b) { var ra = (a && a.resetAt) || 0, rb = (b && b.resetAt) || 0; return ra !== rb ? ra > rb : xpOf(a) > xpOf(b); }
+  function readKey(key) { try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+  function shape(s) {
     var d = defaults();
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (raw) {
-        var s = JSON.parse(raw);
-        Object.keys(d).forEach(function (k) {
-          if (s[k] === undefined) return;
-          if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = Object.assign(d[k], s[k]); else d[k] = s[k];
-        });
-      }
-    } catch (e) { /* private mode etc. */ }
+    if (s && typeof s === 'object') Object.keys(d).forEach(function (k) {
+      if (s[k] === undefined) return;
+      if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = Object.assign(d[k], s[k]); else d[k] = s[k];
+    });
     return d;
   }
+  var restoredFromSafe = false;
+  function load() {
+    var main = readKey(SAVE_KEY), safe = readKey(SAFE_KEY);
+    if (safe && (!main || newer(safe, main))) { restoredFromSafe = !!main || xpOf(safe) > 0; return shape(safe); }
+    return shape(main);
+  }
   var save = load();
-  var saveTimer = null;
-  function persist(now) {
+  var saveTimer = null, saveWarned = false;
+  // replace the save in place, so every screen and game holding a reference sees the new data
+  function adopt(s) {
+    var n = shape(s);
+    Object.keys(save).forEach(function (k) { delete save[k]; });
+    Object.assign(save, n);
+    try { applySettings(); renderer.setLook(save.look); } catch (e) { }
+    try { if (current === 'hub') enterHub(); } catch (e) { }
+  }
+  function writeNow(force) {
+    saveTimer = null;
+    try {
+      if (!force) {
+        var stored = readKey(SAVE_KEY);
+        if (stored && newer(stored, save)) { adopt(stored); return; }   // this copy is stale — never write it over newer progress
+      }
+      save.rev = (save.rev || 0) + 1;
+      var json = JSON.stringify(save);
+      localStorage.setItem(SAVE_KEY, json);
+      var safe = force ? null : readKey(SAFE_KEY);
+      if (force || !safe || !newer(safe, save)) localStorage.setItem(SAFE_KEY, json);
+    } catch (e) {
+      if (!saveWarned) { saveWarned = true; try { toast('Could not save! Storage is full or blocked.', 4000); } catch (e2) { } }
+    }
+  }
+  function persist(now, force) {
     if (saveTimer) clearTimeout(saveTimer);
-    var go = function () { saveTimer = null; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
-    if (now) go(); else saveTimer = setTimeout(go, 400);
+    if (now || force) writeNow(force); else saveTimer = setTimeout(function () { writeNow(false); }, 400);
+  }
+  // another copy of the game (tab / installed app) just saved
+  window.addEventListener('storage', function (e) {
+    if (e.key !== SAVE_KEY || !e.newValue) return;
+    var s; try { s = JSON.parse(e.newValue); } catch (er) { return; }
+    if (newer(save, s)) { persist(true, true); return; }   // an older copy rolled the save back — put ours back
+    adopt(s);
+  });
+  function syncFromStorage() { var s = readKey(SAVE_KEY); if (s && newer(s, save)) adopt(s); }
+  window.addEventListener('pagehide', function () { persist(true); });
+  // ask the browser not to clear the game's storage when the device runs low on space
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (p) { if (!p) return navigator.storage.persist(); }).catch(function () { }); } catch (e) { }
+
+  // ---- backup codes: copy progress out, paste it back (rescue, or move to another device/address) ----
+  function backupCode() { return 'BLOCKCADE1:' + btoa(unescape(encodeURIComponent(JSON.stringify(save)))); }
+  function readBackup(code) {
+    code = String(code || '').replace(/\s+/g, '');
+    var i = code.indexOf('BLOCKCADE1:'); if (i < 0) return null;
+    try { var s = JSON.parse(decodeURIComponent(escape(atob(code.slice(i + 11))))); return s && typeof s === 'object' && s.ores ? s : null; } catch (e) { return null; }
   }
   function applySettings() {
     A.setSfx(save.settings.sfx); A.setMusic(save.settings.music); A.setHaptics(save.settings.haptics);
@@ -127,6 +179,7 @@
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, ms || 1800);
   }
   function modal(title, text, buttons) {
+    $('modal-code').hidden = true;
     $('modal-title').textContent = title; $('modal-text').textContent = text;
     var box = $('modal-btns'); box.innerHTML = '';
     buttons.forEach(function (b) {
@@ -469,7 +522,7 @@
     session = null;
     if (from) { show('builder', true); layout(); } else { show('title', true); }
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { pauseGame(true); persist(true); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { pauseGame(true); persist(true); } else if (current !== 'game' && current !== 'cab') syncFromStorage(); });
   window.addEventListener('blur', function () { pauseGame(true); });
 
   // ---- events from the game ----
@@ -1214,8 +1267,33 @@
   $('btn-reset').addEventListener('click', function () {
     modal('Reset everything?', 'Ores, upgrades, hats, levels you built and high scores will all be erased.', [
       { label: 'Cancel', cls: 'btn-sm' },
-      { label: 'Reset', cls: 'btn-red btn-sm', fn: function () { var keep = save.settings; save = defaults(); save.settings = keep; persist(true); renderer.setLook(save.look); toast('Progress reset.'); show('title', true); } }]);
+      { label: 'Reset', cls: 'btn-red btn-sm', fn: function () { var keep = save.settings; adopt(defaults()); save.settings = keep; save.resetAt = Date.now(); persist(true, true); renderer.setLook(save.look); toast('Progress reset.'); show('title', true); } }]);
   });
+
+  $('btn-backup').addEventListener('click', function () {
+    persist(true);
+    var code = backupCode();
+    modal('Backup code', 'Copy this code and keep it somewhere safe (a note or a text to yourself). Restore Code puts this progress back.', [
+      { label: 'Copy', cls: 'btn-sm', fn: function () {
+        var box = $('modal-code'), done = function () { toast('Backup code copied!'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { box.select(); document.execCommand('copy'); done(); });
+        else { box.hidden = false; box.select(); document.execCommand('copy'); done(); }
+      } },
+      { label: 'Close', cls: 'btn-sm' }]);
+    var box = $('modal-code'); box.value = code; box.readOnly = true; box.hidden = false;
+  });
+  $('btn-restore').addEventListener('click', function () {
+    modal('Restore progress', 'Paste a backup code below. It replaces the progress on this device.', [
+      { label: 'Cancel', cls: 'btn-sm' },
+      { label: 'Restore', cls: 'btn-red btn-sm', fn: function () {
+        var s = readBackup($('modal-code').value);
+        if (!s) { A.play('nope'); toast('That code didn\'t work. Check it was copied in full.', 3500); return; }
+        var keep = save.settings; adopt(s); save.settings = keep; save.resetAt = Date.now(); persist(true, true); applySettings();
+        toast('Progress restored! Level ' + ((save.prog && save.prog.lvl) || 1) + '.', 3500); show('hub', true);
+      } }]);
+    var box = $('modal-code'); box.value = ''; box.readOnly = false; box.hidden = false; box.placeholder = 'BLOCKCADE1:...';
+  });
+  if (restoredFromSafe) { persist(true, true); setTimeout(function () { toast('Your progress was rolled back — restored the newest save!', 4000); }, 900); }
 
   // ================= help =================
   function renderHelp() {

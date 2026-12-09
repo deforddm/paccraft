@@ -430,3 +430,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .boss-tro { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 13px; color: var(--muted); background: #1b1822; border: 3px solid var(--line); border-radius: 4px; }
 .boss-tro.won { color: #3a2a04; background: var(--gold); border-color: #9c7410; }
 .panel .q-boss { margin-top: 6px; }
+
+.code-box { display: block; width: 100%; height: 120px; margin: 8px 0 12px; padding: 8px; border-radius: 8px; border: 2px solid #4a3d55; background: #120c18; color: #e8e8ee; font: 12px/1.3 monospace; word-break: break-all; resize: none; }
+.code-box[hidden] { display: none; }
