@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.1.1';
+  var VERSION = '5.2.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -21,7 +21,7 @@
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true },
-      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null
+      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: []
     };
   }
   function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
@@ -299,6 +299,7 @@
         g.drawImage(tex.crystal, 4, 30, 9, 11);
       } }
   ];
+  var thumbCache = {};
   function enterHub() {
     $('hub-hello').textContent = 'Hi, ' + (save.name || 'Max') + '!';
     PCQuest.welcome();   // first visit after the v3.0 update: medals for old high scores + a hello
@@ -315,12 +316,30 @@
       var card = document.createElement('button'); card.className = 'cab-card ' + c.cls + (c.cat ? ' cat-' + c.cat : '');
       var tw = c.tw || 64, th = c.th || 48, cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
       var g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#1a1420'; g.fillRect(0, 0, tw, th);
-      try { c.thumb(g, tw, th, tex, save.look); } catch (e) { if (window.console) console.error('thumb ' + c.id, e); }
+      // v5.2: cabinet thumbnails only change with the hero's look, so they're drawn once and reused
+      var tk = c.cat ? c.id + '|' + JSON.stringify(save.look) : null, hit = tk && thumbCache[c.id];
+      if (hit && hit.k === tk) g.drawImage(hit.c, 0, 0);
+      else {
+        try { c.thumb(g, tw, th, tex, save.look); } catch (e) { if (window.console) console.error('thumb ' + c.id, e); }
+        if (tk) { var keep = document.createElement('canvas'); keep.width = tw; keep.height = th; keep.getContext('2d').drawImage(cv, 0, 0); thumbCache[c.id] = { k: tk, c: keep }; }
+      }
       card.appendChild(cv);
       var m = document.createElement('div'); m.className = 'cab-marquee'; m.textContent = c.name; card.appendChild(m);
       var b = document.createElement('div'); b.className = 'cab-blurb'; b.textContent = c.blurb; card.appendChild(b);
       var best = document.createElement('div'); best.className = 'cab-best'; best.textContent = c.best ? 'BEST ' + c.best() : c.tag; card.appendChild(best);
       if (c.cat) PCQuest.decorate(card, c.id, c.isNew);
+      if (c.cat) {     // v5.2 favourites: tap the star to pin a game to the Faves tab
+        var fav = save.faves.indexOf(c.id) >= 0, st = document.createElement('span');
+        st.className = 'cab-fav' + (fav ? ' on' : ''); st.setAttribute('role', 'button'); st.setAttribute('aria-label', fav ? 'Remove from favourites' : 'Add to favourites');
+        st.textContent = fav ? '★' : '☆';
+        st.addEventListener('click', function (e) {
+          e.stopPropagation(); A.unlock();
+          var i = save.faves.indexOf(c.id);
+          if (i >= 0) { save.faves.splice(i, 1); A.play('click'); } else { save.faves.push(c.id); A.play('gem'); toast(c.name + ' added to Faves!'); }
+          persist(); var sc = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = sc;
+        });
+        card.appendChild(st);
+      }
       card.addEventListener('click', function () { A.unlock(); A.play('click'); c.start(); });
       return card;
     }
@@ -353,16 +372,20 @@
         PCTex.drawText(g, '?', 32 - Math.round(PCTex.textWidth('?', 3) / 2), 14, 3, '#ffe680', '#000');
       } }));
     // tabs: the 48 cabinets sorted onto floors
-    var TABS = [['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
+    var TABS = [['fav', '★ Faves'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
+    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : c.cat === t); }
     var tab = save.settings.hubTab || 'all'; if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'all';
     var tb = $('hub-tabs'); tb.innerHTML = '';
     TABS.forEach(function (t) {
-      var n = all.filter(function (c) { return t[0] === 'all' || c.cat === t[0]; }).length;
+      var n = all.filter(function (c) { return inTab(c, t[0]); }).length;
       var b = document.createElement('button'); b.className = 'hub-tab' + (t[0] === tab ? ' active' : ''); b.innerHTML = t[1] + ' <small>' + n + '</small>';
       b.addEventListener('click', function () { A.play('click'); save.settings.hubTab = t[0]; persist(); var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; });
       tb.appendChild(b);
     });
-    all.filter(function (c) { return tab === 'all' || c.cat === tab; }).forEach(function (c) { box.appendChild(makeCard(c)); });
+    var shown = all.filter(function (c) { return inTab(c, tab); });
+    if (tab === 'fav') shown.sort(function (a, b) { return save.faves.indexOf(a.id) - save.faves.indexOf(b.id); });
+    shown.forEach(function (c) { box.appendChild(makeCard(c)); });
+    if (!shown.length && tab === 'fav') { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = 'No faves yet! Tap the ☆ on any game to pin it here.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
     if (!hubPetRaf) { hubPetLast = performance.now(); hubPetRaf = requestAnimationFrame(hubPetLoop); }

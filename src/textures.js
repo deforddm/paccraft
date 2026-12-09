@@ -572,8 +572,25 @@ var PCTex = (function () {
     "'": '00100001000100000000000000000000000', '/': '00001000010001000100010001000010000'
   };
   function textWidth(str, s) { return str.length * 6 * s - s; }
+  // Pixel text is drawn rect by rect, so a 20-letter HUD line costs ~600 fillRects. Whole-pixel
+  // sizes with plain colours are rendered once to a small canvas and reused (v5.2).
+  var textCache = {}, textCacheN = 0;
   function drawText(g, str, x, y, s, col, shadow) {
     str = String(str).toUpperCase();
+    if (s >= 1 && s === Math.floor(s) && typeof col === 'string' && (!shadow || typeof shadow === 'string') && str.length) {
+      var key = str + '|' + s + '|' + col + '|' + (shadow || ''), c = textCache[key];
+      if (!c) {
+        if (textCacheN > 600) { textCache = {}; textCacheN = 0; }
+        c = document.createElement('canvas'); c.width = textWidth(str, s) + s + 1; c.height = 7 * s + s + 1;
+        drawTextRaw(c.getContext('2d'), str, 0, 0, s, col, shadow);
+        textCache[key] = c; textCacheN++;
+      }
+      g.drawImage(c, Math.round(x), Math.round(y));
+      return;
+    }
+    drawTextRaw(g, str, x, y, s, col, shadow);
+  }
+  function drawTextRaw(g, str, x, y, s, col, shadow) {
     for (var pass = shadow ? 0 : 1; pass < 2; pass++) {
       g.fillStyle = pass === 0 ? shadow : col;
       var off = pass === 0 ? s : 0;
