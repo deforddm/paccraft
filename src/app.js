@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.96.0';
+  var VERSION = '5.97.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.96', WHATS_NEW = [
-    ['♟', 'Block Chess', 'NEW! SHUFFLE START mixes up the back row - 960 starts', 'chess'],
+  var WN_KEY = '5.97', WHATS_NEW = [
+    ['♞', "Knight's Tour", 'NEW! Jump a chess knight to every square - 10 boards', 'knight'],
+    ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
     ['🎯', 'Block Darts', 'Flick to throw - 301 vs Rumble, or AROUND THE CLOCK', 'darts'],
     ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
     ['🏒', 'Air Hockey', 'Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
     ['🎱', 'Block Pool', '8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
-    ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
   ];
   var wnTries = 0;
   function whatsNew() {
@@ -1443,6 +1443,7 @@
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
     var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
     if (save.prog && save.prog.sportsWon) L.push('Sports Weeks won: ' + save.prog.sportsWon);   // v5.91
+    var knS = save.stats && save.stats.knight; if (knS && window.PCKnight) { var knK = Object.keys(knS.stars || {}); if (knK.length) L.push("Knight's Tour: " + knK.length + '/' + PCKnight.LEVELS.length + ' boards done, stars ' + knK.reduce(function (t, k) { return t + knS.stars[k]; }, 0) + '/' + PCKnight.LEVELS.length * 3 + ', best times ' + knK.map(function (k) { return (+k + 1) + ':' + knS.best[k] + 's'; }).join(' ')); }   // v5.97
     var dtS = save.stats && save.stats.darts; if (dtS && (dtS.games || dtS.bestTurn || dtS.atc)) L.push('Block Darts vs Rumble: ' + dtS.wins + ' wins in ' + dtS.games + ' games, ' + dtS.hardWins + ' wins vs HARD, best 3-dart turn ' + dtS.bestTurn + (dtS.fewest ? ', fewest darts to win 301: ' + dtS.fewest : '') + (dtS.atc ? ', around the clock best ' + dtS.atc + ' darts' : ''));   // v5.93
     var hkS = save.stats && save.stats.hockey; if (hkS && (hkS.games || hkS.bestRunHard)) L.push('Air Hockey vs Rumble: ' + hkS.wins + ' wins in ' + hkS.games + ' games, ' + hkS.hardWins + ' wins vs HARD, best winning margin ' + hkS.bestMargin + ', most goals in a row vs HARD ' + (hkS.bestRunHard || 0));   // v5.87
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
