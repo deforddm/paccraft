@@ -435,6 +435,16 @@ var PCQuest = (function () {
   }
   // v5.44 "Up next": one suggestion for right now, from the save. games = [{ id, name }] (one-player games only).
   var TIER_WORD = ['', 'BRONZE', 'SILVER', 'GOLD'];
+  // v5.57 backup reminder: due when there is real progress and the last backup copy is 7+ days old (or never), unless snoozed
+  function dayNum(k) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5 : null; }
+  function addDays(k, n) { var d = dayNum(k); if (d == null) return k; var t = new Date((d + n) * 864e5); return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2); }
+  function realProgress(s, P) { s = s || {}; P = P || {}; return (P.lvl || 1) >= 3 || !!(s.chessR && s.chessR.games) || !!(s.chessPuz && s.chessPuz.solved) || !!(s.tower && s.tower.top > 0) || !!(s.chessDay && s.chessDay.solved); }
+  function backupDue(st, today, progress) {
+    st = st || {}; if (!progress) return false;
+    if (st.backupSnooze && dayNum(today) < dayNum(st.backupSnooze)) return false;
+    if (!st.lastBackup) return true;
+    return dayNum(today) - dayNum(st.lastBackup) >= 7;
+  }
   function pickNext(s, P, today, games) {
     s = s || {}; P = P || {}; var med = P.medals || {}, hi = Object.assign({}, s.hi || {}), has = {};
     hi.paccraft = s.best || 0;
@@ -468,13 +478,13 @@ var PCQuest = (function () {
   }
   function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
-    upNext: upNext,
+    upNext: upNext, backupDue: function () { var s = api.save(); return backupDue(s.stats, dayKey(new Date()), realProgress(s, prog())); }, addDays: addDays,
     bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;

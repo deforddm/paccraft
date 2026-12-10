@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.56.0';
+  var VERSION = '5.57.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -352,6 +352,7 @@
     $('hub-level').innerHTML = PCQuest.hubHTML();
     var nx = null; try { nx = PCQuest.upNext ? PCQuest.upNext() : null; } catch (e) { nx = null; }   // v5.44 Up next card
     var nb = $('hub-next'); nb.hidden = !nx;
+    var bk = $('hub-backup'); if (bk) bk.hidden = !(PCQuest.backupDue && PCQuest.backupDue());   // v5.57 backup reminder
     if (nx) { nb.setAttribute('data-go', nx.game); nb.innerHTML = '<span class="hn-tag">UP NEXT</span><span class="hn-mid"><b>' + nx.title + '</b><small>' + nx.sub + '</small></span><span class="hn-go">▶</span>'; }
     var bank = '';
     ['coal', 'iron', 'gold', 'diamond', 'ember'].forEach(function (k) { bank += '<span>' + img(ICON.ore[k]) + save.ores[k] + '</span>'; });
@@ -482,6 +483,12 @@
   $('hub-craft').addEventListener('click', function () { A.play('click'); craftThen = null; show('craft'); });
   $('hub-hero').addEventListener('click', function () { A.play('click'); show('hero'); });
   $('hub-level').addEventListener('click', function () { A.play('click'); show('quests'); });
+  // v5.57 backup reminder row: tap opens the backup code, "Later" hides it for a week
+  $('hub-backup').addEventListener('click', function (e) {
+    A.unlock && A.unlock();
+    if (e.target && e.target.classList.contains('hb-later')) { save.stats.backupSnooze = PCQuest.addDays(today(), 7); persist(true); A.play('click'); this.hidden = true; return; }
+    A.play('click'); $('btn-backup').click(); this.hidden = true;
+  });
   $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else if (id === 'marhard') PCQuest.marathonStart(true); else PCCab.start(id); });   // v5.56 marhard
   $('hub-settings').addEventListener('click', function () { A.play('click'); show('settings'); });
 
@@ -1495,7 +1502,7 @@
 
   $('btn-stats').addEventListener('click', function () { A.play('click'); show('stats'); });
   $('btn-backup').addEventListener('click', function () {
-    persist(true);
+    save.stats.lastBackup = today(); save.stats.backupSnooze = ''; persist(true);   // v5.57: the hub reminder waits another week
     var code = backupCode();
     modal('Backup code', 'Copy this code and keep it somewhere safe (a note or a text to yourself). Restore Code puts this progress back.', [
       { label: 'Copy', cls: 'btn-sm', fn: function () {
