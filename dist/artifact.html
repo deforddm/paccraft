@@ -3762,12 +3762,18 @@ var PCQuest = (function () {
   }
 
   function init(a) { api = a; prog(); }
+  // v5.40 highest level or wave reached per game (stats.maxLv); returns true when it is a new high
+  function bumpMax(stats, id, lv) {
+    lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
+    var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
+  }
   return {
+    bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
+    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
@@ -4019,6 +4025,8 @@ var PCCab = (function () {
     if (cur.score > 0 && cur.score >= (save.hi[id] || 0)) h += '<div class="best">★ New best score! ★</div>';
     // Arcade Level: XP, medals and quests for this run
     if (api.logRun) api.logRun(id, cur.score, !!info.win);   // v5.24 run log for the Stats page
+    var reachLv = cur.inst && cur.inst.S ? (cur.inst.S.level || cur.inst.S.wave || 0) : 0;   // v5.40 highest level per game
+    if (reachLv && window.PCQuest && PCQuest.bumpMax && PCQuest.bumpMax(save.stats, id, reachLv) && reachLv > 1) h += '<div class="line"><span>Highest level</span><span>' + reachLv + ' (new!)</span></div>';
     var earned = api.quest ? api.quest({ game: id, score: cur.score, ores: cur.ores, seconds: cur.time, final: true, newBest: cur.score > 0 && cur.score > cur.hi0, boss: info.boss || null }) : null;
     if (earned) h += earned.html;
     $('cab-over-stats').innerHTML = h;
@@ -12474,7 +12482,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.39.0';
+  var VERSION = '5.40.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -13846,7 +13854,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     list.forEach(function (g) { names[g.id] = g.name; });
     var hi = Object.assign({}, save.hi); hi.paccraft = save.best || 0;
     var lastAt = {}; (s.log || []).forEach(function (r) { if (!lastAt[r[0]]) lastAt[r[0]] = r[3]; });
-    var rows = list.map(function (g) { return { id: g.id, name: g.name, plays: plays[g.id] || 0, best: hi[g.id] || 0, tier: med[g.id] || 0, secs: (s.secs || {})[g.id] || 0, targets: M[g.id] || null, last: lastAt[g.id] || 0, twoP: g.twoP }; });
+    var rows = list.map(function (g) { return { id: g.id, name: g.name, plays: plays[g.id] || 0, best: hi[g.id] || 0, tier: med[g.id] || 0, secs: (s.secs || {})[g.id] || 0, targets: M[g.id] || null, last: lastAt[g.id] || 0, twoP: g.twoP, maxLv: (s.maxLv || {})[g.id] || 0 }; });
     rows.sort(function (x, y) { return (y.plays - x.plays) || (y.secs - x.secs) || (x.name < y.name ? -1 : 1); });
     var tiers = [0, 0, 0, 0]; Object.keys(med).forEach(function (k) { tiers[med[k] || 0]++; });
     var tw = save.tower || {}, nb = window.PCBoss ? PCBoss.BOSSES.length : 10;
@@ -13868,8 +13876,8 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + ')' + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
-    L.push('Games (plays / best / medal / time / bronze-silver-gold targets):');
-    D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '')); });
+    L.push('Games (plays / best / medal / time / bronze-silver-gold targets / top level reached):');
+    D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '') + (r.maxLv ? ' / top lv ' + r.maxLv : '')); });
     var never = D.rows.filter(function (r) { return !r.plays && !r.best; }).map(function (r) { return r.id; });
     if (never.length) L.push('Never played: ' + never.join(', '));
     if (D.log.length) L.push('Recent runs (newest first): ' + D.log.slice(0, 25).map(function (r) { return r[0] + ' ' + r[1] + (r[2] ? 'W' : ''); }).join(', '));
@@ -13890,10 +13898,10 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
-    h += '<div class="panel"><h3>Every game <small>' + D.rows.filter(function (r) { return r.plays; }).length + ' / ' + D.rows.length + ' played</small></h3><table class="stat-table"><tr><th>Game</th><th>Plays</th><th>Best</th><th>Medal</th><th>Time</th></tr>';
+    h += '<div class="panel"><h3>Every game <small>' + D.rows.filter(function (r) { return r.plays; }).length + ' / ' + D.rows.length + ' played</small></h3><table class="stat-table"><tr><th>Game</th><th>Plays</th><th>Best</th><th>Top lv</th><th>Medal</th><th>Time</th></tr>';
     D.rows.forEach(function (r) {
       var next = r.targets && r.tier < 3 ? 'next ' + r.targets[r.tier] : (r.targets ? 'all gold' : '');
-      h += '<tr class="' + (r.plays ? '' : 'never') + '"><td>' + r.name + (r.twoP ? ' 👥' : '') + (r.last ? '<small>' + ago(r.last) + '</small>' : '') + '</td><td>' + r.plays + '</td><td>' + r.best + '</td><td><span class="tier t' + r.tier + '">' + TIER_NAME[r.tier] + '</span>' + (next ? '<small>' + next + '</small>' : '') + '</td><td>' + (r.secs ? mins(r.secs) : '') + '</td></tr>';
+      h += '<tr class="' + (r.plays ? '' : 'never') + '"><td>' + r.name + (r.twoP ? ' 👥' : '') + (r.last ? '<small>' + ago(r.last) + '</small>' : '') + '</td><td>' + r.plays + '</td><td>' + r.best + '</td><td>' + (r.maxLv || '') + '</td><td><span class="tier t' + r.tier + '">' + TIER_NAME[r.tier] + '</span>' + (next ? '<small>' + next + '</small>' : '') + '</td><td>' + (r.secs ? mins(r.secs) : '') + '</td></tr>';
     });
     h += '</table></div>';
     if (D.log.length) {
