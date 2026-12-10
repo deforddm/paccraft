@@ -82,4 +82,15 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(stable, 'strong-player quests stable per day'); ok(sawBeat >= 15 && sawBeat <= 50 && okBeat, 'beat-your-best quest about a third of days (' + sawBeat + '/90)'); ok(okScore, 'Gold game score target between Gold and his best');
   let none = 0; for (let d = 1; d <= 60; d++) none += R.roll('2027-04-' + d, games, {}, {}).filter(q => q.beat).length; ok(none === 0, 'no beat quest without a Gold');
   ok(R.beatTarget(1000) === 1100 && R.beatTarget(400) === 450 && R.beatTarget(20000) === 21000, 'beat target rounding'); }
+// v5.43 expert trophies
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => T(id)), 'expert trophies exist');
+  ok(!T('nightmare').test({ tower: { nmWins: 0 } }, P0) && T('nightmare').test({ tower: { nmWins: 1 } }, P0), 'nightmare trophy');
+  ok(!T('chess1200').test({ chessR: { r: 1100, best: 1150 } }, P0) && T('chess1200').test({ chessR: { r: 1000, best: 1210 } }, P0), 'chess 1200 trophy uses best');
+  ok(!T('puzzles').test({ chessPuz: { solved: 40 } }, P0) && T('puzzles').test({ chessPuz: { solved: 41 } }, P0), 'all puzzles trophy');
+  ok(!T('daily10').test({ chessDay: { best: 9 } }, P0) && T('daily10').test({ chessDay: { best: 10 } }, P0), 'daily streak trophy');
+  const st = {}; for (let i = 0; i < 11; i++) st[i] = 3;
+  ok(T('openings').test({ chessOpen: { stars: st } }, P0) && !T('openings').test({ chessOpen: { stars: Object.assign({}, st, { 4: 2 }) } }, P0), 'openings trophy');
+  ok(!T('lv15').test({ stats: { maxLv: { snake: 14 } } }, P0) && T('lv15').test({ stats: { maxLv: { snake: 3, racer: 15 } } }, P0), 'level 15 trophy');
+  ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => { try { return T(id).test({}, P0) === false; } catch (e) { return false; } }), 'empty save earns none and never throws'); }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
