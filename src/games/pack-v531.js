@@ -14,7 +14,14 @@
     ['FRENCH DEFENCE', 'b', 'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6', 'A SOLID PAWN CHAIN: E6 THEN D5'],
     ['CARO-KANN', 'b', 'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5', 'C6 THEN D5 - AND THE BISHOP GETS OUT EARLY'],
     ['SICILIAN NAJDORF', 'b', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 'A6 KEEPS WHITE PIECES OFF B5'],
-    ['KINGS INDIAN', 'b', 'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8', 'LET WHITE TAKE THE CENTRE - CASTLE - THEN STRIKE']
+    ['KINGS INDIAN', 'b', 'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8', 'LET WHITE TAKE THE CENTRE - CASTLE - THEN STRIKE'],
+    // v6.7: six more, added at the end so saved stars keep their numbers
+    ['ENGLISH OPENING', 'w', 'c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2', 'START WITH C4 AND PUT A BISHOP ON G2'],
+    ['KINGS GAMBIT', 'w', 'e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 h2h4', 'GIVE A PAWN TO RIP OPEN THE F FILE'],
+    ['EVANS GAMBIT', 'w', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4', 'GIVE THE B PAWN TO GET A FAST BIG CENTRE'],
+    ['SICILIAN DRAGON', 'b', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6', 'G6 AND A BISHOP ON G7 - THE DRAGON BREATHES'],
+    ['SLAV DEFENCE', 'b', 'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 d5c4', 'C6 GUARDS D5 - THEN GRAB THE C4 PAWN'],
+    ['NIMZO-INDIAN', 'b', 'd2d4 g8f6 c2c4 e7e6 b1c3 f8b4', 'PIN THE C3 KNIGHT WITH YOUR BISHOP']
   ];
   function sq(t) { return (8 - +t[1]) * 8 + (t.charCodeAt(0) - 97); }
   function parse(u) { return { from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }; }
@@ -33,7 +40,7 @@
   if (typeof window !== 'undefined') window.PCOpenings = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
-  var ROW = 30, LY = 44;
+  var ROW = 20, LY = 40;   // v6.7: one line per opening so all 17 fit
   PCMini.reg({
     id: 'chessopen', name: 'Opening School', cat: 'brain', medals: [800, 3000, 6500], music: 'meadow', lives: 3, noLevel: true,
     w: 320, h: 420,
@@ -113,13 +120,14 @@
           if (picking) {
             OPEN.forEach(function (o, i) {
               var y0 = LY + i * ROW, sn = prog.stars[i] || 0;
-              g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(10, y0, W - 20, ROW - 4);
-              g.fillStyle = o[1] === 'w' ? '#f7c936' : '#9d7ad0'; g.fillRect(10, y0, 6, ROW - 4);
-              c.text(g, o[0], 24, y0 + 4, 1, '#fff');
-              c.text(g, 'YOU PLAY ' + (o[1] === 'w' ? 'GOLD' : 'PURPLE') + ' - ' + mine(o) + ' MOVES', 24, y0 + 14, 1, sn ? '#7dff8a' : '#bbb');
-              for (var k = 0; k < 3; k++) { var sx = W - 74 + k * 20, sy = y0 + 5; g.fillStyle = k < sn ? '#ffe680' : '#4a3d55'; g.fillRect(sx + 5, sy, 4, 14); g.fillRect(sx, sy + 5, 14, 4); g.fillRect(sx + 3, sy + 3, 8, 8); }
+              g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(10, y0, W - 20, ROW - 3);
+              g.fillStyle = o[1] === 'w' ? '#f7c936' : '#9d7ad0'; g.fillRect(10, y0, 6, ROW - 3);
+              c.text(g, o[0], 22, y0 + 5, 1, sn ? '#7dff8a' : '#fff');
+              c.text(g, mine(o) + ' MOVES', 176, y0 + 5, 1, '#bbb');
+              for (var k = 0; k < 3; k++) { var sx = W - 62 + k * 16, sy = y0 + 3; g.fillStyle = k < sn ? '#ffe680' : '#4a3d55'; g.fillRect(sx + 4, sy, 3, 11); g.fillRect(sx, sy + 4, 11, 3); g.fillRect(sx + 2, sy + 2, 7, 7); }
             });
-            c.ctext(g, 'STARS ' + total() + ' / ' + OPEN.length * 3, W / 2, LY + OPEN.length * ROW + 4, 1, '#999');
+            c.ctext(g, 'STARS ' + total() + ' / ' + OPEN.length * 3, W / 2, LY + OPEN.length * ROW + 3, 1, '#999');
+            c.ctext(g, 'GOLD BAR: YOU PLAY GOLD - PURPLE BAR: YOU PLAY PURPLE', W / 2, LY + OPEN.length * ROW + 15, 1, '#bbb');
             return;
           }
           var hint = hintOn && st.turn === me ? line[ply] : null;
