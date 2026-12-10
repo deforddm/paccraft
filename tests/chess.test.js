@@ -45,4 +45,10 @@ E.puzzles.forEach(function (p, i) {
   if (n === 2) ok(E.mate2Moves(st).length === E.mateNMoves(st, 2).length, 'puzzle ' + (i + 1) + ' mate2Moves and mateNMoves disagree');
 });
 ok(E.puzzles.filter(function (p) { return p[1] === 3; }).length >= 8, 'at least 8 mate-in-3 puzzles');
+// v5.29 rating maths: even game is +/- half of K, beating a stronger player pays more, the floor holds
+ok(E.rate(800, 800, 1, 0) === 820 && E.rate(800, 800, 0, 0) === 780 && E.rate(800, 800, 0.5, 0) === 800, 'even rating changes');
+ok(E.rate(800, 1500, 1, 0) > E.rate(800, 600, 1, 0), 'beating Expert pays more than beating Easy');
+ok(E.rate(1200, 600, 1, 20) - 1200 < 3 && E.rate(1200, 600, 1, 20) >= 1200, 'beating a much weaker level barely moves you');
+ok(E.rate(110, 1500, 0, 0) >= 100, 'rating never drops below 100');
+ok(E.RUMBLE_R.join() === '600,900,1200,1500', 'Rumble level ratings');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
