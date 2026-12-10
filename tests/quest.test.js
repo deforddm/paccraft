@@ -82,6 +82,12 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(stable, 'strong-player quests stable per day'); ok(sawBeat >= 15 && sawBeat <= 50 && okBeat, 'beat-your-best quest about a third of days (' + sawBeat + '/90)'); ok(okScore, 'Gold game score target between Gold and his best');
   let none = 0; for (let d = 1; d <= 60; d++) none += R.roll('2027-04-' + d, games, {}, {}).filter(q => q.beat).length; ok(none === 0, 'no beat quest without a Gold');
   ok(R.beatTarget(1000) === 1100 && R.beatTarget(400) === 450 && R.beatTarget(20000) === 21000, 'beat target rounding'); }
+// v5.53 Marathon Hard
+{ const _ = Q._;
+  ok(_.marCfg(false).n === 5 && _.marCfg(false).secs === 60 && !_.marCfg(false).lv, 'normal marathon config');
+  ok(_.marCfg(true).n === 8 && _.marCfg(true).secs === 45 && _.marCfg(true).lv === 8, 'hard marathon config');
+  ok(!_.hardUnlocked({}) && !_.hardUnlocked({ marBest: 399 }) && _.hardUnlocked({ marBest: 400 }) && _.hardUnlocked({ marBest: 10, marHardRuns: 1 }), 'hard unlocks at 400');
+}
 // v5.43 expert trophies
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('rush10') && !T('rush10').test({ chessRush: { best: 9 } }, P0) && T('rush10').test({ chessRush: { best: 10 } }, P0) && !T('rush10').test({}, P0), 'rush trophy');
