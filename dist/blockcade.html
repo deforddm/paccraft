@@ -12078,8 +12078,15 @@ var PCBoss = (function () {
     if (typeof t.nm !== 'number') t.nm = 0;                    // v5.30 best Nightmare Rush time (seconds, 0 = never cleared)
     if (typeof t.nmWins !== 'number') t.nmWins = 0;
     if (typeof t.nmFar !== 'number') t.nmFar = 0;
+    if (!Array.isArray(t.rushSplits)) t.rushSplits = [];       // v5.54 seconds at each boss of the reference (best) Boss Rush
+    if (!Array.isArray(t.nmSplits)) t.nmSplits = [];           // v5.54 same for the Nightmare Rush
     return t;
   }
+  // v5.54 splits: how far ahead (negative) or behind (positive) of the saved run after boss i, or null with nothing to compare
+  function splitDiff(cur, ref, i) { return ref && typeof ref[i] === 'number' && typeof cur[i] === 'number' ? Math.round((cur[i] - ref[i]) * 10) / 10 : null; }
+  function fmtDiff(d) { return d == null ? '' : (d > 0 ? '+' : d < 0 ? '-' : '') + Math.abs(d).toFixed(1); }
+  // a cleared run's splits become the reference when it's the new best time, or when there is no reference yet
+  function keepSplits(ref, isBest) { return !!isBest || !ref || !ref.length; }
 
   // ---------------- v5.1 weapons ----------------
   var WEAPONS = [
@@ -12213,7 +12220,7 @@ var PCBoss = (function () {
       if (TW.top < BOSSES.length) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + BOSSES.length + ' FIRST', 1.4); return; }
       if (nm && !TW.rushWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE BOSS RUSH FIRST', 1.4); return; }
       if (!quiet) ctx.fx('click');
-      rush = { t: 0, nm: !!nm }; c.lives = maxLives(); begin(1);
+      rush = { t: 0, nm: !!nm, splits: [], diff: null }; c.lives = maxLives(); begin(1);
     }
     function maxLives() { return rush && rush.nm ? Math.min(G.hearts, NIGHTMARE.hearts) : G.hearts; }
     function mmss(n) { n = Math.max(0, Math.round(n)); var m = Math.floor(n / 60), x = n % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
@@ -12471,6 +12478,9 @@ var PCBoss = (function () {
       var first = !rush && floor > TW.top, secs = Math.round(fightT), lines;
       if (rush) {
         if (rush.nm) TW.nmFar = Math.max(TW.nmFar || 0, floor); else TW.rushFar = Math.max(TW.rushFar || 0, floor);
+        rush.splits[floor - 1] = Math.round(rush.t * 10) / 10;     // v5.54 split for this boss, and how it compares with the saved run
+        var sd = splitDiff(rush.splits, rush.nm ? TW.nmSplits : TW.rushSplits, floor - 1);
+        if (sd != null) { rush.diff = sd; rush.msgT = 3.5; }
         c.add((500 * floor + (hitsTaken === 0 ? 1000 : 0)) * (rush.nm ? 2 : 1));
         if (floor < BOSSES.length) {            // on to the next boss, with up to 2 hearts back
           var heal = Math.min(rush.nm ? NIGHTMARE.heal : 2, maxLives() - c.lives);
@@ -12480,18 +12490,20 @@ var PCBoss = (function () {
         }
         var rs = Math.round(rush.t), ch2 = chest(BOSSES.length), got2 = [];
         if (rush.nm) {      // v5.30 Nightmare Rush cleared: double prizes, its own best time
-          var nbest = !TW.nm || rs < TW.nm, firstN = !TW.nmWins; TW.nmWins = (TW.nmWins || 0) + 1; if (nbest) TW.nm = rs;
+          var nbest = !TW.nm || rs < TW.nm, firstN = !TW.nmWins, nsplit = rush.diff != null ? ['Vs saved splits', (rush.diff <= 0 ? 'ahead ' : 'behind ') + fmtDiff(rush.diff) + 's'] : null; TW.nmWins = (TW.nmWins || 0) + 1; if (nbest) TW.nm = rs;
+          if (keepSplits(TW.nmSplits, nbest)) TW.nmSplits = rush.splits.slice();
           c.add(15000 + Math.max(0, 1200 - rs) * 20);
           Object.keys(ch2).forEach(function (k) { ctx.addOre(k, ch2[k] * 2); got2.push(ch2[k] * 2 + ' ' + k); });
           queued = null;
-          c.end(true, 'NIGHTMARE RUSH CLEARED!', [['Time', mmss(rs) + (nbest ? ' (best!)' : '')], ['Hearts left', c.lives], ['Nightmare chest', got2.join(', ')]], { boss: { rush: true, nm: true, win: true, first: firstN, floor: BOSSES.length }, again: 'Back to the Tower' });
+          c.end(true, 'NIGHTMARE RUSH CLEARED!', [['Time', mmss(rs) + (nbest ? ' (best!)' : '')]].concat(nsplit ? [nsplit] : [], [['Hearts left', c.lives], ['Nightmare chest', got2.join(', ')]]), { boss: { rush: true, nm: true, win: true, first: firstN, floor: BOSSES.length }, again: 'Back to the Tower' });
           return;
         }
-        var firstR = !TW.rushWins, best = !TW.rush || rs < TW.rush;
+        var firstR = !TW.rushWins, best = !TW.rush || rs < TW.rush, rsplit = rush.diff != null ? ['Vs saved splits', (rush.diff <= 0 ? 'ahead ' : 'behind ') + fmtDiff(rush.diff) + 's'] : null;
         TW.rushWins = (TW.rushWins || 0) + 1; if (best) TW.rush = rs;
+        if (keepSplits(TW.rushSplits, best)) TW.rushSplits = rush.splits.slice();
         c.add(5000 + Math.max(0, 900 - rs) * 10);
         Object.keys(ch2).forEach(function (k) { ctx.addOre(k, ch2[k]); got2.push(ch2[k] + ' ' + k); });
-        lines = [['Time', mmss(rs) + (best ? ' (best!)' : '')], ['Hearts left', c.lives], ['Rush chest', got2.join(', ')]];
+        lines = [['Time', mmss(rs) + (best ? ' (best!)' : '')]].concat(rsplit ? [rsplit] : []).concat([['Hearts left', c.lives], ['Rush chest', got2.join(', ')]]);
         if (firstR) lines.push(['NEW WEAPON', wdef('ember').prize]);
         queued = null;
         c.end(true, 'BOSS RUSH CLEARED!', lines, { boss: { rush: true, win: true, first: firstR, floor: BOSSES.length }, again: 'Back to the Tower' });
@@ -12527,7 +12539,7 @@ var PCBoss = (function () {
     // ---------- update ----------
     function update(dt) {
       if (mode === 'pick') return;
-      fightT += dt; if (tipT > 0) tipT -= dt; if (rush && !c.done) rush.t += dt;
+      fightT += dt; if (tipT > 0) tipT -= dt; if (rush && !c.done) { rush.t += dt; if (rush.msgT > 0) rush.msgT -= dt; }
       if (mode === 'intro') { bossUpdate(dt); if (B.state !== 'intro') mode = 'fight'; heroMove(dt); petMove(dt); arrowUpdate(dt); return; }
       heroMove(dt);
       if (c.a && P.swingCd <= 0) swing();
@@ -12814,6 +12826,11 @@ var PCBoss = (function () {
       c.text(g, B.d.name, 12, 25, 1, '#fff');
       if (P.shield > 0) c.text(g, 'SHIELD ' + P.shield, W - 12 - PCTex.textWidth('SHIELD ' + P.shield, 1), 25, 1, '#7df9ff');
       if (orbs.length) c.ctext(g, 'SMASH THE CRYSTALS!', W / 2, AY1 - 14, 1, '#e8d6ff');
+      if (rush && rush.msgT > 0 && rush.diff != null) {     // v5.54 split vs the saved run, under the boss bar for a few seconds
+        var sm = (rush.diff <= 0 ? 'AHEAD ' : 'BEHIND ') + fmtDiff(rush.diff) + 'S', sw = PCTex.textWidth(sm, 2) + 16;
+        g.globalAlpha = Math.min(1, rush.msgT); g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(W / 2 - sw / 2, AY0 + 214, sw, 22);
+        c.ctext(g, sm, W / 2, AY0 + 218, 2, rush.diff <= 0 ? '#7dff8a' : '#ff6a6a'); g.globalAlpha = 1;
+      }
       if (tipT > 0 && B.d.tip) { g.globalAlpha = Math.min(1, tipT); g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(14, AY1 - 34, W - 28, 26); B.d.tip.forEach(function (l, i) { c.ctext(g, l, W / 2, AY1 - 30 + i * 11, 1, '#ffe680'); }); g.globalAlpha = 1; }
     }
 
@@ -12821,7 +12838,7 @@ var PCBoss = (function () {
     return {
       lines: function () {
         if (mode === 'pick') return [];
-        if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : []);
+        if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : [], rush.diff != null && B && B.hp > 0 ? [['Vs saved splits', (rush.diff <= 0 ? 'ahead ' : 'behind ') + fmtDiff(rush.diff) + 's at boss ' + rush.splits.length]] : []);
         return [['Floor', floor], ['Damage dealt', dealt]];
       },
       label: function () { return mode === 'pick' ? 'TOWER' : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
@@ -12873,7 +12890,7 @@ var PCBoss = (function () {
   }
 
   return {
-    NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
+    splitDiff: splitDiff, fmtDiff: fmtDiff, keepSplits: keepSplits, NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
     open: function () { queued = null; PCCab.start('bosstower'); },
     floor: function (save) { return tower(save).top; },
     _queue: function (f) { queued = f; }
@@ -12886,7 +12903,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.53.0';
+  var VERSION = '5.54.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
