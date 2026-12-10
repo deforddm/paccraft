@@ -171,6 +171,15 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(Object.assign({}, base), {}, today, gs).game === 'chessend', 'endgame suggested before it is played');
   ok(N(Object.assign({ chessEnd: { stars: all }, stats: { plays: { snake: 1 } } }, base), {}, today, gs) === null, 'not once every drill has 3 stars, and never in the untried list');
 }
+// v5.73 score history and trends
+{ const st = {}; for (let i = 1; i <= 15; i++) R.pushHist(st, 'snake', i * 10);
+  ok(st.hist.snake.length === 12 && st.hist.snake[0] === 40 && st.hist.snake[11] === 150, 'history keeps the last 12 runs, oldest first');
+  R.pushHist(st, 'snake', NaN); R.pushHist(st, '', 5); R.pushHist(null, 'x', 5); ok(st.hist.snake.length === 12 && !st.hist[''], 'bad input ignored');
+  const T = R.trendOf;
+  ok(T([]).n === 0 && T([5]).dir === '' && T([1, 2, 3, 4]).dir === '', 'no trend under 5 runs');
+  ok(T([100, 100, 100, 200, 220, 210]).dir === 'up' && T([300, 320, 310, 100, 90, 120]).dir === 'down' && T([100, 104, 98, 101, 99, 103]).dir === 'flat', 'trend up, down and flat');
+  const t = T([10, 30, 20]); ok(t.last === 20 && t.best === 30 && t.avg === 20, 'last, best and average');
+  ok(T([0, 0, 0, 1, 1, 1]).dir === 'flat', 'tiny scores do not flip-flop'); }
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');
