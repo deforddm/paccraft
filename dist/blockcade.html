@@ -351,6 +351,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .xpbar i { display: block; height: 100%; background: linear-gradient(#8dfcc0, #2fbf7a); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45); transition: width 0.6s ease-out; }
 .hub-level { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: #2a2230; border: 4px solid #9c7410; border-radius: 8px; padding: 8px 10px; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.5); transition: transform 0.08s; }
 .hub-level:active { transform: scale(0.98); }
+/* v5.44 Up next card */
+.hub-next { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; margin-top: 8px; background: #1f2a3a; border: 3px solid #3f8fd0; border-radius: 8px; padding: 7px 10px; color: #fff; font: inherit; }
+.hub-next[hidden] { display: none; }
+.hub-next:active { transform: scale(0.98); }
+.hub-next .hn-tag { font-family: var(--head); font-size: 10px; background: #3f8fd0; color: #fff; border-radius: 3px; padding: 3px 5px; white-space: nowrap; }
+.hub-next .hn-mid { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.hub-next .hn-mid b { font-size: 15px; }
+.hub-next .hn-mid small { color: #b9d6f0; font-size: 12px; }
+.hub-next .hn-go { font-size: 20px; color: #7ec8ff; }
 .hl-mid { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .hl-mid b { font-family: var(--head); font-weight: 400; font-size: 15px; text-shadow: 2px 2px 0 #000; }
 .hl-mid small, .hl-q small { font-size: 11px; font-weight: 700; color: var(--muted); }
@@ -506,6 +515,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
       <div class="tagline">A blocky mash-up arcade</div>
       <div class="hub-top"><div class="hello-row"><canvas id="hub-pet" class="hub-pet" width="56" height="48" aria-label="Your wolf"></canvas><div class="hello" id="hub-hello">Hi, Max!</div></div><div class="hub-bank" id="hub-bank"></div></div>
       <button class="hub-level" id="hub-level" aria-label="Arcade level and quests"></button>
+      <button class="hub-next" id="hub-next" hidden></button>
       <div class="cabinets hub-specials" id="hub-specials"></div>
       <input class="hub-search" id="hub-search" type="search" placeholder="🔍 Find a game..." autocomplete="off" aria-label="Find a game">
       <div class="hub-tabs" id="hub-tabs"></div>
@@ -3799,13 +3809,44 @@ var PCQuest = (function () {
     lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
     var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
   }
+  // v5.44 "Up next": one suggestion for right now, from the save. games = [{ id, name }] (one-player games only).
+  var TIER_WORD = ['', 'BRONZE', 'SILVER', 'GOLD'];
+  function pickNext(s, P, today, games) {
+    s = s || {}; P = P || {}; var med = P.medals || {}, hi = Object.assign({}, s.hi || {}), has = {};
+    hi.paccraft = s.best || 0;
+    games.forEach(function (g) { has[g.id] = g; });
+    if (has.chessday && !(s.chessDay && s.chessDay.last === today)) {
+      var st = s.chessDay && s.chessDay.streak ? s.chessDay.streak : 0;
+      return { game: 'chessday', title: 'Daily Puzzle', sub: st ? 'Keep your ' + st + '-day streak going!' : 'A new chess puzzle is waiting' };
+    }
+    if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
+    var best = null;
+    games.forEach(function (g) {
+      var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
+      if (!m || !b || t >= 3) return;
+      var need = m[t] - b; if (need <= 0) need = 1;
+      var r = need / m[t];
+      if (!best || r < best.r) best = { r: r, g: g, need: need, tier: t + 1 };
+    });
+    if (best && best.r <= 0.5) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: 'Only ' + best.need + ' more points!' };
+    if (has.chessopen) {
+      var stars = (s.chessOpen && s.chessOpen.stars) || {}, n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11;
+      for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
+    }
+    if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen'].indexOf(g.id) < 0; });
+    if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
+    return null;
+  }
+  function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
+    upNext: upNext,
     bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
@@ -12514,7 +12555,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.43.0';
+  var VERSION = '5.44.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -12534,7 +12575,8 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true, sfxVol: 1, musicVol: 1 },
-      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: []
+      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: [],
+      chessR: null, chessPuz: null, chessOpen: null, chessDay: null   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
     };
   }
   function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
@@ -12862,6 +12904,9 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     PCQuest.welcome();   // first visit after the v3.0 update: medals for old high scores + a hello
     drawSign();
     $('hub-level').innerHTML = PCQuest.hubHTML();
+    var nx = null; try { nx = PCQuest.upNext ? PCQuest.upNext() : null; } catch (e) { nx = null; }   // v5.44 Up next card
+    var nb = $('hub-next'); nb.hidden = !nx;
+    if (nx) { nb.setAttribute('data-go', nx.game); nb.innerHTML = '<span class="hn-tag">UP NEXT</span><span class="hn-mid"><b>' + nx.title + '</b><small>' + nx.sub + '</small></span><span class="hn-go">▶</span>'; }
     var bank = '';
     ['coal', 'iron', 'gold', 'diamond', 'ember'].forEach(function (k) { bank += '<span>' + img(ICON.ore[k]) + save.ores[k] + '</span>'; });
     $('hub-bank').innerHTML = bank;
@@ -12979,6 +13024,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   $('hub-craft').addEventListener('click', function () { A.play('click'); craftThen = null; show('craft'); });
   $('hub-hero').addEventListener('click', function () { A.play('click'); show('hero'); });
   $('hub-level').addEventListener('click', function () { A.play('click'); show('quests'); });
+  $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else PCCab.start(id); });
   $('hub-settings').addEventListener('click', function () { A.play('click'); show('settings'); });
 
   // ================= play / level select =================
