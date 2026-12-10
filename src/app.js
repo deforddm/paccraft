@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.3.0';
+  var VERSION = '6.4.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -349,12 +349,12 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '6.2', WHATS_NEW = [
+  var WN_KEY = '6.4', WHATS_NEW = [
+    ['🎯', 'Block Darts CRICKET', 'NEW! Close 15 to 20 and the bull before Rumble - tap GAME to switch', 'darts'],
     ['👑', 'Boss Tower ENDLESS', 'NEW! Beat the Nightmare to unlock - how many bosses can you beat?', 'bosstower'],
     ['♟', "Rumble's Chess Challenge", '5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
     ['♞', "Knight's Tour", 'Jump a chess knight to every square - 10 boards', 'knight'],
     ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
-    ['🎯', 'Block Darts', 'Flick to throw - 301 vs Rumble, or AROUND THE CLOCK', 'darts'],
     ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
   ];
   var wnTries = 0;
@@ -1448,7 +1448,7 @@
     if (save.prog && save.prog.sportsWon) L.push('Sports Weeks won: ' + save.prog.sportsWon);   // v5.91
     var cwk = save.prog && save.prog.chessWeek; if (cwk || (save.prog && save.prog.chessWeeksWon)) L.push("Rumble's Chess Challenge: this week " + (cwk ? cwk.done.filter(Boolean).length + '/' + cwk.done.length : '0/5') + ' solved, weeks cleared ' + ((save.prog && save.prog.chessWeeksWon) || 0));   // v6.0
     var knS = save.stats && save.stats.knight; if (knS && window.PCKnight) { var knK = Object.keys(knS.stars || {}); if (knK.length) L.push("Knight's Tour: " + knK.length + '/' + PCKnight.LEVELS.length + ' boards done, stars ' + knK.reduce(function (t, k) { return t + knS.stars[k]; }, 0) + '/' + PCKnight.LEVELS.length * 3 + ', best times ' + (knK.filter(function (k) { return knS.best && knS.best[k]; }).map(function (k) { return (+k + 1) + ':' + knS.best[k] + 's'; }).join(' ') || '-')); }   // v5.97
-    var dtS = save.stats && save.stats.darts; if (dtS && (dtS.games || dtS.bestTurn || dtS.atc)) L.push('Block Darts vs Rumble: ' + dtS.wins + ' wins in ' + dtS.games + ' games, ' + dtS.hardWins + ' wins vs HARD, best 3-dart turn ' + dtS.bestTurn + (dtS.fewest ? ', fewest darts to win 301: ' + dtS.fewest : '') + (dtS.atc ? ', around the clock best ' + dtS.atc + ' darts' : ''));   // v5.93
+    var dtS = save.stats && save.stats.darts; if (dtS && (dtS.games || dtS.bestTurn || dtS.atc)) L.push('Block Darts vs Rumble: ' + dtS.wins + ' wins in ' + dtS.games + ' games, ' + dtS.hardWins + ' wins vs HARD, best 3-dart turn ' + dtS.bestTurn + (dtS.fewest ? ', fewest darts to win 301: ' + dtS.fewest : '') + (dtS.atc ? ', around the clock best ' + dtS.atc + ' darts' : '') + (dtS.cricket && dtS.cricket.games ? ', cricket ' + dtS.cricket.wins + ' wins in ' + dtS.cricket.games + ' games (' + dtS.cricket.hardWins + ' vs HARD' + (dtS.cricket.fewest ? ', fewest darts to win ' + dtS.cricket.fewest : '') + ')' : ''));   // v5.93, cricket v6.4
     var hkS = save.stats && save.stats.hockey; if (hkS && (hkS.games || hkS.bestRunHard)) L.push('Air Hockey vs Rumble: ' + hkS.wins + ' wins in ' + hkS.games + ' games, ' + hkS.hardWins + ' wins vs HARD, best winning margin ' + hkS.bestMargin + ', most goals in a row vs HARD ' + (hkS.bestRunHard || 0));   // v5.87
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
@@ -1518,6 +1518,7 @@
         '<div><b>' + (shk && shk.bestRunHard ? shk.bestRunHard : '-') + '</b><small>Most goals in a row vs HARD</small></div>' +
         '<div><b>' + (sdt && sdt.games ? sdt.wins + '/' + sdt.games : '-') + '</b><small>Darts wins vs Rumble' + (sdt && sdt.hardWins ? ' - ' + sdt.hardWins + ' on HARD' : '') + '</small></div>' +
         '<div><b>' + (sdt && sdt.bestTurn ? sdt.bestTurn : '-') + '</b><small>Best darts turn' + (sdt && sdt.fewest ? ' - 301 in ' + sdt.fewest + ' darts' : '') + '</small></div>' +
+        '<div><b>' + (sdt && sdt.cricket && sdt.cricket.games ? sdt.cricket.wins + '/' + sdt.cricket.games : '-') + '</b><small>Cricket wins vs Rumble' + (sdt && sdt.cricket && sdt.cricket.hardWins ? ' - ' + sdt.cricket.hardWins + ' on HARD' : '') + '</small></div>' +   // v6.4
         '<div><b>' + swon + '</b><small>Sports Weeks won' + (swon < 3 ? ' - 3 for Sports Fan' : '') + '</small></div>' +
         '</div></div>';
     }
