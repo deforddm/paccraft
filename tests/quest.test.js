@@ -161,6 +161,21 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(mk({}, null), {}, today, gs).game !== 'crate', 'not before crate push was played');
   ok(N(mk({ crate: 2, snake: 1 }, { solved: 18, stars: {} }), {}, today, gs) === null, 'not once every level is solved');
 }
+// v5.99 Rumble's Chess Challenge
+{ const PZ = []; for (let i = 0; i < 40; i++) PZ.push(['fen' + i, 1 + (i % 3)]);
+  const a = R.chessWeekPick('2026-12-07', PZ), b = R.chessWeekPick('2026-12-07', PZ);
+  ok(a.length === 5 && a.join() === b.join(), 'chess week: 5 puzzles, the same all week');
+  ok(a.map(j => PZ[j][1]).join() === '1,1,2,2,3', 'chess week: mate in 1, 1, 2, 2, 3');
+  ok(new Set(a).size === 5, 'chess week: no puzzle twice');
+  const seen = new Set(); ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'].forEach(k => seen.add(R.chessWeekPick(k, PZ).join()));
+  ok(seen.size >= 5, 'chess week: puzzles change from week to week');
+  const CW = R.newChessWeek('2026-12-07', PZ);
+  ok(R.chessWeekNext(CW) === 0 && !R.chessWeekPay(CW), 'chess week: starts at puzzle 1 and pays nothing yet');
+  ok(R.chessWeekSolve(CW, 0) && !R.chessWeekSolve(CW, 0) && R.chessWeekNext(CW) === 1, 'chess week: a solve counts once');
+  ok(!R.chessWeekSolve(CW, 9) && !R.chessWeekSolve(null, 0), 'chess week: bad input is ignored');
+  [1, 2, 3].forEach(i => R.chessWeekSolve(CW, i)); ok(!R.chessWeekPay(CW), 'chess week: 4 of 5 pays nothing');
+  R.chessWeekSolve(CW, 4); ok(R.chessWeekNext(CW) === -1 && R.chessWeekPay(CW) && !R.chessWeekPay(CW), 'chess week: all 5 pays once');
+  ok(R.chessWeekPick('2026-12-07', []).length === 0 && R.chessWeekPick('x', null).length === 0, 'chess week: no puzzles, no list'); }
 // v5.98 Knight's Tour: trophies and Up next step
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank(), nine = {}, all = {};
   for (let i = 0; i < 10; i++) { all[i] = 3; if (i < 9) nine[i] = 2; }
