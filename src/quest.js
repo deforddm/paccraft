@@ -113,7 +113,7 @@ var PCQuest = (function () {
    * games: [{id, name}], plays: {id: count}, hi: {id: best}. Same key → same quests. */
   function roll(key, games, plays, hi) {
     var r = rng(hash('blockcade-' + key));
-    games = games.filter(function (g) { return !g.twoP; });   // v5.16: quests are for one player
+    games = games.filter(function (g) { return !g.twoP && g.id !== 'chessweek'; });   // v5.16: quests are for one player (v5.99: the weekly chess challenge can run out of prizes, so it is never a quest)
     var byPlays = games.slice().sort(function (a, b) { return ((plays[a.id] || 0) - (plays[b.id] || 0)) || (a.id < b.id ? -1 : 1); });
     var g1 = byPlays[Math.floor(r() * Math.min(5, byPlays.length))];
     var rest = games.filter(function (g) { return g.id !== g1.id; });
@@ -192,7 +192,7 @@ var PCQuest = (function () {
     return Math.ceil(t / step) * step;
   }
   function rollWeek(key, games, bests) {
-    var pool = games.filter(function (g) { return MEDALS[g.id] && !g.twoP; }); if (!pool.length) return null;
+    var pool = games.filter(function (g) { return MEDALS[g.id] && !g.twoP && g.id !== 'chessweek'; }); if (!pool.length) return null;
     var g = pool[hash('week' + key) % pool.length], m = MEDALS[g.id], best = bests[g.id] || 0;
     var n = best >= m[1] * 1.2 ? m[2] : m[1], pb = false;      // Silver, or Gold once he's already well past Silver
     if (best >= m[2]) { n = weekTarget(best); pb = true; }      // v5.41: already past Gold - beat your own best by 15%
@@ -229,6 +229,27 @@ var PCQuest = (function () {
     if (P.sports && P.sports.key === key) return P.sports;
     P.sports = rollSports(key, api.save()); return P.sports;
   }
+  // v5.99 Rumble's Chess Challenge: 5 mate puzzles a week, getting harder (mate in 1, 1, 2, 2, 3), picked from the week
+  var CW_PATTERN = [1, 1, 2, 2, 3], CW_XP = 400, CW_ORE = { diamond: 2 };
+  function chessWeekPick(key, puzzles) {
+    var used = {}, list = [];
+    CW_PATTERN.forEach(function (n, i) {
+      var pool = []; (puzzles || []).forEach(function (p, j) { if (p[1] === n && !used[j]) pool.push(j); });
+      if (!pool.length) return; var j = pool[hash('chessweek' + key + ':' + i) % pool.length]; used[j] = 1; list.push(j);
+    });
+    return list;
+  }
+  function newChessWeek(key, puzzles) { var list = chessWeekPick(key, puzzles); return { key: key, list: list, done: list.map(function () { return false; }), paid: false }; }
+  function ensureChessWeek(P, puzzles) {
+    var key = weekKey(new Date());
+    if (P.chessWeek && P.chessWeek.key === key) return P.chessWeek;
+    if (!puzzles || !puzzles.length) return null;
+    P.chessWeek = newChessWeek(key, puzzles); return P.chessWeek;
+  }
+  function chessWeekNext(CW) { return CW ? CW.done.indexOf(false) : -1; }
+  function chessWeekSolve(CW, i) { if (!CW || i < 0 || i >= CW.done.length || CW.done[i]) return false; CW.done[i] = true; return true; }
+  function chessWeekPay(CW) { if (CW && !CW.paid && CW.done.length && CW.done.every(Boolean)) { CW.paid = true; return true; } return false; }
+  function cwPuzzles() { return typeof window !== 'undefined' && window.PCChess ? window.PCChess.puzzles : null; }
   function streak(P) {             // a streak only counts if it was kept up yesterday or today
     var y = new Date(); y.setDate(y.getDate() - 1);
     return (P.lastAll === dayKey(new Date()) || P.lastAll === dayKey(y)) ? (P.streak || 0) : 0;
@@ -277,6 +298,7 @@ var PCQuest = (function () {
       W.done = true; P.weeksWon = (P.weeksWon || 0) + 1; add('⭐ WEEKLY CHALLENGE!', WEEK_XP, 'gold'); grant(WEEK_ORE); out.week = W;
     }
     var SP = ensureSports(P);   // v5.90
+    if (r.game === 'chessweek' && chessWeekPay(P.chessWeek)) { P.chessWeeksWon = (P.chessWeeksWon || 0) + 1; add("♟ RUMBLE'S CHESS CHALLENGE!", CW_XP, 'gold'); grant(CW_ORE); out.chessWeek = P.chessWeek; }   // v5.99
     if (sportsHit(SP, s)) { SP.done = true; P.sportsWon = (P.sportsWon || 0) + 1; add('🏅 SPORTS WEEK!', SPORTS_XP, 'gold'); grant(SPORTS_ORE); out.sports = SP; }
     P.quests.forEach(function (q) {
       if (q.done || questProgress(q, T) < q.n) return;
@@ -373,7 +395,7 @@ var PCQuest = (function () {
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
   }
   function mystery() {                // the Mystery Box card: a random cabinet at double XP
-    var list = api.games().filter(function (g) { return g.id !== 'paccraft' && !g.twoP; });
+    var list = api.games().filter(function (g) { return g.id !== 'paccraft' && g.id !== 'chessweek' && !g.twoP; });
     var pick = list[Math.floor(Math.random() * list.length)];
     bonus = pick.id;
     api.toast('Mystery Box: ' + pick.name + ' — double XP!', 2600);
@@ -433,6 +455,15 @@ var PCQuest = (function () {
         '<small class="q-rew">+' + SPORTS_XP + ' XP ' + oreRow(SPORTS_ORE) + '</small></span>' +
         (!SP.done ? '<button class="btn btn-sm btn-gold q-go" data-go="' + sd.game + '">GO</button>' : '') + '</div>' +
         '<div class="hint">' + (SP.done ? 'Sports star of the week! A new one starts Monday.' : 'One sports goal a week - only this week\'s games count.') + ' Weeks won: ' + (P.sportsWon || 0) + ((P.sportsWon || 0) < 3 ? ' - win 3 for the Sports Fan trophy.' : '.') + '</div></div>';
+    }
+    var CW = ensureChessWeek(P, cwPuzzles());   // v5.99 Rumble's Chess Challenge panel
+    if (CW && CW.list.length) {
+      var cwN = CW.done.filter(Boolean).length, cwAll = cwN === CW.done.length, cwP = cwPuzzles();
+      h += '<div class="panel weekly sports' + (cwAll ? ' done' : '') + '"><h3>♟ Rumble\'s Chess Challenge <small>' + (cwAll ? 'DONE!' : cwN + ' / ' + CW.done.length) + '</small></h3>' +
+        '<div class="quest' + (cwAll ? ' done' : '') + '"><span class="q-check">' + (cwAll ? '✔' : '♟') + '</span><span class="q-mid"><b>' + 'Mate in ' + CW.list.map(function (j, i) { return CW.done[i] ? '✔' : cwP[j][1]; }).join(' · ') + '</b>' +
+        '<small class="q-rew">+' + CW_XP + ' XP ' + oreRow(CW_ORE) + '</small></span>' +
+        (!cwAll ? '<button class="btn btn-sm btn-gold q-go" data-go="chessweek">PLAY</button>' : '') + '</div>' +
+        '<div class="hint">' + (cwAll ? 'You beat Rumble\'s challenge! New puzzles on Monday.' : 'Five mate puzzles - mate in 1, 1, 2, 2 and 3. Solve all five this week.') + '</div></div>';
     }
     h += '<div class="panel"><h3>Today\'s Quests</h3>';
     P.quests.forEach(function (q, i) {
@@ -567,7 +598,7 @@ var PCQuest = (function () {
       for (var j = 0; j < en; j++) if ((es[j] || 0) < 3) return { game: 'chessend', title: 'Endgame School', sub: (es[j] ? 'Get 3 stars on ' : 'Learn the ') + (ED ? ED[j][0] : 'next') + ' mate' };
     }
     if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
-    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush', 'crate', 'chessend'].indexOf(g.id) < 0; });
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'chessweek', 'bosstower', 'chessopen', 'chessrush', 'crate', 'chessend'].indexOf(g.id) < 0; });
     if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
     return null;
   }
@@ -579,7 +610,8 @@ var PCQuest = (function () {
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { SPORTS: SPORTS, rollSports: rollSports, sportsHit: sportsHit, pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    chessWeek: function () { return ensureChessWeek(prog(), cwPuzzles()); }, chessWeekNext: chessWeekNext, chessWeekSolve: function (i) { var ok = chessWeekSolve(ensureChessWeek(prog(), cwPuzzles()), i); if (ok) api.persist(true); return ok; },   // v5.99
+    _: { CW_PATTERN: CW_PATTERN, chessWeekPick: chessWeekPick, newChessWeek: newChessWeek, chessWeekNext: chessWeekNext, chessWeekSolve: chessWeekSolve, chessWeekPay: chessWeekPay, SPORTS: SPORTS, rollSports: rollSports, sportsHit: sportsHit, pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;

@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.98.0';
+  var VERSION = '5.99.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.97', WHATS_NEW = [
-    ['♞', "Knight's Tour", 'NEW! Jump a chess knight to every square - 10 boards', 'knight'],
+  var WN_KEY = '5.99', WHATS_NEW = [
+    ['♟', "Rumble's Chess Challenge", 'NEW! 5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
+    ['♞', "Knight's Tour", 'Jump a chess knight to every square - 10 boards', 'knight'],
     ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
     ['🎯', 'Block Darts', 'Flick to throw - 301 vs Rumble, or AROUND THE CLOCK', 'darts'],
     ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
     ['🏒', 'Air Hockey', 'Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
-    ['🎱', 'Block Pool', '8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
   ];
   var wnTries = 0;
   function whatsNew() {
