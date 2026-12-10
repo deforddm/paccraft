@@ -61,6 +61,24 @@ OP.OPEN.forEach(o => {
   ok(((n - 1) % 2 === 0) === (o[1] === 'w'), o[0] + ' ends on the learner\'s move');
   ok(/^[A-Z0-9 .:!?\/-]+$/.test(o[0] + o[3]) && o[3].length <= 50, o[0] + ' text fits the pixel font');
 });
+// v6.8 Opening Quiz: four different names, the answer among them, every opening comes up, and no two lines end the same
+{
+  const n = OP.OPEN.length, seen = new Set(); let okAll = true, avoidOk = true;
+  for (let sd = 1; sd <= 600; sd++) {
+    const q = OP.quizPick(sd, n), set = new Set(q.choices);
+    if (q.choices.length !== 4 || set.size !== 4 || !set.has(q.answer) || q.choices.some(i => i < 0 || i >= n || i !== Math.floor(i))) okAll = false;
+    seen.add(q.answer);
+    if (OP.quizPick(sd, n, q.answer).answer === q.answer) avoidOk = false;
+  }
+  ok(okAll, 'quiz questions: 4 different openings including the answer');
+  ok(seen.size === n, 'every opening comes up as an answer (' + seen.size + '/' + n + ')');
+  ok(avoidOk, 'the same answer never comes twice in a row');
+  ok(JSON.stringify(OP.quizPick(77, n)) === JSON.stringify(OP.quizPick(77, n)), 'quiz pick is stable for a seed');
+  const ends = OP.OPEN.map(o => OP.playLine(E, o).b.join(','));
+  ok(new Set(ends).size === n, 'no two openings end on the same position');
+  ok(OP.quizPoints(1) === 25 && OP.quizPoints(10) === 250 && OP.quizPoints(30) === 250, 'quiz points');
+  const pr = {}; ok(OP.recordQuiz(pr, 4) === true && pr.quizBest === 4 && OP.recordQuiz(pr, 2) === false && pr.quizBest === 4 && pr.quizRuns === 2, 'quiz best and runs');
+}
 // v5.32 Daily Puzzle: the pick is stable for a date, always a real mate in 2 or 3, and the streak counts days in a row
 require('../src/games/pack-v532.js');
 const DY = window.PCDaily;
