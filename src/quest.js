@@ -211,6 +211,7 @@ var PCQuest = (function () {
     { id: 'golfB', game: 'golf', text: 'Finish the golf back nine at or under par', count: function (s) { return (s.stats && s.stats.golfB && s.stats.golfB.parRounds) || 0; } },
     { id: 'poolHard', game: 'pool', text: 'Beat HARD Rumble at Block Pool', count: function (s) { return (s.stats && s.stats.pool && s.stats.pool.hardWins) || 0; } },
     { id: 'hockeyHard', game: 'hockey', text: 'Beat HARD Rumble at Air Hockey', count: function (s) { return (s.stats && s.stats.hockey && s.stats.hockey.hardWins) || 0; } },
+    { id: 'dartsHard', game: 'darts', text: 'Beat HARD Rumble at Block Darts', count: function (s) { return (s.stats && s.stats.darts && s.stats.darts.hardWins) || 0; } },   // v5.94
     { id: 'trick3', game: 'pool', text: 'Get 3 stars on a new pool trick shot', count: tricks3, open: function (s) { return tricks3(s) < 8; } }
   ];
   function sportsRibbon(P, id) { var SP = ensureSports(P), d = SP && !SP.done && sportsDef(SP.id); return !!(d && d.game === id); }
@@ -537,7 +538,9 @@ var PCQuest = (function () {
     var gF = s.stats && s.stats.golf, gB = s.stats && s.stats.golfB, bPar = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26;   // v5.80 Block Golf: beat par on a nine
     var gPro = (gF && gF.best > 0 && gF.best < 27) || (gB && gB.best > 0 && gB.best < bPar);
     var hk = s.stats && s.stats.hockey;   // v5.87 Air Hockey: until the first win against HARD Rumble
-    if (has.hockey && pl0.hockey > 0 && hk && hk.games > 0 && !(hk.hardWins > 0)) return { game: 'hockey', title: 'Air Hockey', sub: 'Beat HARD Rumble - ' + (hk.wins ? 'you have ' + hk.wins + (hk.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'first to 7 wins') };
+    if (pl0.hockey > 0 && hk && hk.games > 0 && !(hk.hardWins > 0)) return { game: 'hockey', title: 'Air Hockey', sub: 'Beat HARD Rumble - ' + (hk.wins ? 'you have ' + hk.wins + (hk.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'first to 7 wins') };
+    var dts = s.stats && s.stats.darts;   // v5.94 Block Darts (2P game, so not in the games list): until the first win against HARD Rumble
+    if (dts && dts.games > 0 && !(dts.hardWins > 0)) return { game: 'darts', title: 'Block Darts', sub: 'Beat HARD Rumble - ' + (dts.wins ? 'you have ' + dts.wins + (dts.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'hold to aim and flick to throw') };
     var pS = s.stats && s.stats.pool;   // v5.82 Block Pool: chase Pool Shark (3 wins in a row)
     if (has.pool && pl0.pool > 0 && pS && pS.games > 0 && !(pS.best >= 3)) return { game: 'pool', title: 'Block Pool', sub: 'Win 3 in a row for Pool Shark - ' + (pS.streak ? 'you have won ' + pS.streak + ' in a row!' : 'your best streak is ' + pS.best) };
     if (has.golf && pl0.golf > 0 && !gPro) return { game: 'golf', title: 'Block Golf', sub: gF && gF.best ? 'Beat par on a nine - your best front nine is ' + gF.best + ' (par 27)' : gB && gB.best ? 'Beat par on a nine - your best back nine is ' + gB.best + ' (par ' + bPar + ')' : 'Finish all nine holes - then try to beat par' };
