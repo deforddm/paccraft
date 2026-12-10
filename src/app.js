@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.92.0';
+  var VERSION = '5.93.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.90', WHATS_NEW = [
-    ['🏅', 'Sports Week', 'NEW! A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
-    ['🏒', 'Air Hockey', 'NEW! Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
+  var WN_KEY = '5.93', WHATS_NEW = [
+    ['🎯', 'Block Darts', 'NEW! Hold to aim, flick to throw - 301 or 501 vs Rumble', 'darts'],
+    ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
+    ['🏒', 'Air Hockey', 'Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
     ['🎱', 'Block Pool', '8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
     ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
-    ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense']
   ];
   var wnTries = 0;
   function whatsNew() {
@@ -1443,6 +1443,7 @@
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
     var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
     if (save.prog && save.prog.sportsWon) L.push('Sports Weeks won: ' + save.prog.sportsWon);   // v5.91
+    var dtS = save.stats && save.stats.darts; if (dtS && (dtS.games || dtS.bestTurn)) L.push('Block Darts vs Rumble: ' + dtS.wins + ' wins in ' + dtS.games + ' games, ' + dtS.hardWins + ' wins vs HARD, best 3-dart turn ' + dtS.bestTurn + (dtS.fewest ? ', fewest darts to win 301: ' + dtS.fewest : ''));   // v5.93
     var hkS = save.stats && save.stats.hockey; if (hkS && (hkS.games || hkS.bestRunHard)) L.push('Air Hockey vs Rumble: ' + hkS.wins + ' wins in ' + hkS.games + ' games, ' + hkS.hardWins + ' wins vs HARD, best winning margin ' + hkS.bestMargin + ', most goals in a row vs HARD ' + (hkS.bestRunHard || 0));   // v5.87
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
@@ -1496,7 +1497,8 @@
     var sb = save.stats.bowl, sg = save.stats.golf, sgb = save.stats.golfB, sp = save.stats.pool, spt = save.stats.poolTricks && save.stats.poolTricks.stars, gPar = window.PCGolf ? PCGolf.PAR : 27, gbPar = window.PCGolf ? PCGolf.BACK_PAR : 26;
     var shk = save.stats.hockey;   // v5.87
     var swon = (save.prog && save.prog.sportsWon) || 0;   // v5.91
-    if (sb || sg || sgb || sp || spt || shk || swon) {
+    var sdt = save.stats.darts;   // v5.93
+    if (sb || sg || sgb || sp || spt || shk || swon || sdt) {
       var tStars = 0, tDone = 0; if (spt) Object.keys(spt).forEach(function (k) { tStars += spt[k]; tDone++; });
       var nine = function (g, par) { if (!g || !g.best) return '-'; var d = g.best - par; return g.best + ' (' + (d === 0 ? 'even' : d > 0 ? '+' + d : d) + ')'; };
       h += '<div class="panel"><h3>Sports</h3><div class="stat-tiles">' +
@@ -1509,6 +1511,8 @@
         '<div><b>' + (tDone ? tStars + '/24' : '-') + '</b><small>Trick shot stars' + (tDone ? ' - ' + tDone + ' of 8 done' : '') + '</small></div>' +
         '<div><b>' + (shk && shk.games ? shk.wins + '/' + shk.games : '-') + '</b><small>Air hockey wins vs Rumble' + (shk && shk.hardWins ? ' - ' + shk.hardWins + ' on HARD' : '') + '</small></div>' +
         '<div><b>' + (shk && shk.bestRunHard ? shk.bestRunHard : '-') + '</b><small>Most goals in a row vs HARD</small></div>' +
+        '<div><b>' + (sdt && sdt.games ? sdt.wins + '/' + sdt.games : '-') + '</b><small>Darts wins vs Rumble' + (sdt && sdt.hardWins ? ' - ' + sdt.hardWins + ' on HARD' : '') + '</small></div>' +
+        '<div><b>' + (sdt && sdt.bestTurn ? sdt.bestTurn : '-') + '</b><small>Best darts turn' + (sdt && sdt.fewest ? ' - 301 in ' + sdt.fewest + ' darts' : '') + '</small></div>' +
         '<div><b>' + swon + '</b><small>Sports Weeks won' + (swon < 3 ? ' - 3 for Sports Fan' : '') + '</small></div>' +
         '</div></div>';
     }
