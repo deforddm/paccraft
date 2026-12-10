@@ -188,6 +188,19 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const r1 = N(Object.assign({ stats: { plays: { defense: 2 }, defBest: { 0: 9 } } }, base), {}, today, gs);
   ok(r1 && r1.game === 'defense' && /wave 9/.test(r1.sub), 'defense step shows the best wave');
   ok(N(Object.assign({ stats: { plays: { defense: 2, snake: 1 }, defBest: { 0: 15 } } }, base), {}, today, gs) === null, 'no defense step once wave 15 is reached'); }
+// v5.80 Up next for Block Bowling and Block Golf
+{ const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bowling', name: 'Block Bowling' }, { id: 'golf', name: 'Block Golf' }];
+  const b1 = N(Object.assign({ stats: { plays: { bowling: 1, golf: 1 }, bowl: { games: 1, best: 147, total: 147, run: 2 }, golf: { rounds: 1, best: 31, aces: 0, holes: [] } } }, base), {}, today, gs);
+  ok(b1 && b1.game === 'bowling' && /Turkey/.test(b1.sub) && /147/.test(b1.sub), 'bowling step chases the turkey');
+  const g1 = N(Object.assign({ stats: { plays: { bowling: 1, golf: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 1, best: 31, aces: 0, holes: [] } } }, base), {}, today, gs);
+  ok(g1 && g1.game === 'golf' && /31/.test(g1.sub) && /par 27/.test(g1.sub), 'golf step shows the best front nine');
+  const g2 = N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golfB: { rounds: 1, best: 28, aces: 0, holes: [] } } }, base), {}, today, gs);
+  ok(g2 && g2.game === 'golf' && /back nine is 28/.test(g2.sub), 'golf step uses the back nine when only that is played');
+  const g3 = N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 0, best: 0, aces: 0, holes: [3, 3] } } }, base), {}, today, gs);
+  ok(g3 && g3.game === 'golf' && /Finish all nine/.test(g3.sub), 'golf step before a finished round');
+  ok(N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } } }, base), {}, today, gs) === null, 'no golf or bowling step once both are done');
+  ok(N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 2, best: 90, total: 150, run: 0 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } } }, base), {}, today, gs).game === 'bowling', 'bowling step until the turkey'); }
 // v5.77 Turkey trophy
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('turkey').test({ stats: { bowl: { run: 3 } } }, P0) && !T('turkey').test({ stats: { bowl: { run: 2 } } }, P0) && !T('turkey').test({}, P0), 'turkey trophy');
