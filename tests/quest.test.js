@@ -176,6 +176,18 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   [1, 2, 3].forEach(i => R.chessWeekSolve(CW, i)); ok(!R.chessWeekPay(CW), 'chess week: 4 of 5 pays nothing');
   R.chessWeekSolve(CW, 4); ok(R.chessWeekNext(CW) === -1 && R.chessWeekPay(CW) && !R.chessWeekPay(CW), 'chess week: all 5 pays once');
   ok(R.chessWeekPick('2026-12-07', []).length === 0 && R.chessWeekPick('x', null).length === 0, 'chess week: no puzzles, no list'); }
+// v6.0 Chess Challenge: Up next step and Chess Champ
+{ const T = id => Q.TROPHIES.find(t => t.id === id), N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'chessweek', name: 'Chess Challenge' }, { id: 'snake', name: 'Snake' }];
+  const cw = (done, key) => ({ medals: {}, chessWeek: { key: key || '2026-12-07', list: [1, 2, 3, 4, 5], done: done, paid: false } });
+  const c1 = N(base, cw([true, true, false, false, false]), today, gs);
+  ok(c1 && c1.game === 'chessweek' && /Puzzle 3 of 5/.test(c1.sub), 'up next: chess challenge next puzzle');
+  const c2 = N(base, cw([true, true, true, true, true]), today, gs);
+  ok(!c2 || c2.game !== 'chessweek', 'up next: gone when the week is cleared');
+  const c3 = N(base, cw([false, false, false, false, false], '2026-11-30'), today, gs);
+  ok(!c3 || c3.game !== 'chessweek', 'up next: an old week does not count');
+  const c4 = N({ chessDay: { last: '2026-12-09' } }, cw([false, false, false, false, false]), today, [{ id: 'chessday', name: 'Daily Puzzle' }].concat(gs));
+  ok(c4 && c4.game === 'chessday', 'up next: the daily puzzle still comes first');
+  ok(T('chesschamp').test({}, { chessWeeksWon: 4 }) && !T('chesschamp').test({}, { chessWeeksWon: 3 }) && !T('chesschamp').test({}, {}), 'chess champ trophy'); }
 // v5.98 Knight's Tour: trophies and Up next step
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank(), nine = {}, all = {};
   for (let i = 0; i < 10; i++) { all[i] = 3; if (i < 9) nine[i] = 2; }
