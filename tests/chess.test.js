@@ -111,6 +111,12 @@ require('../src/games/pack-v549.js');
 var RU = window.PCRush, ord = RU.order(E.puzzles, (function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; })());
 ok(ord.length === E.puzzles.length && new Set(ord).size === ord.length, 'rush order uses every puzzle once');
 ok(ord.every(function (p, i) { return !i || E.puzzles[ord[i - 1]][1] <= E.puzzles[p][1]; }), 'rush goes mate in 1, then 2, then 3');
+// v5.68 Puzzle Rush Survival
+{ var SO = RU.survOrder(E.puzzles, function () { return 0.37; }), kinds = SO.map(function (i) { return E.puzzles[i][1]; }).join('');
+  ok(/^1{8}2{12}3{10}/.test(kinds), 'survival goes 8 mate-in-1, 12 mate-in-2, then every mate-in-3 (' + kinds.slice(0, 30) + ')');
+  ok(new Set(SO.slice(0, 30)).size === 30, 'no repeats in the first 30 survival puzzles');
+  ok(RU.more(E.puzzles).every(function (i) { return E.puzzles[i][1] >= 2; }), 'survival refills with mate in 2 and 3 only');
+  var svv = {}; ok(RU.finishSurv(svv, 7) && svv.chessRush.survBest === 7 && svv.chessRush.survRuns === 1 && !RU.finishSurv(svv, 5) && svv.chessRush.survBest === 7 && svv.chessRush.survRuns === 2 && svv.chessRush.total === 12 && svv.chessRush.best === 0, 'survival best and runs, rush best untouched'); }
 var rs = {}; ok(RU.finish(rs, 4) && rs.chessRush.best === 4 && !RU.finish(rs, 3) && rs.chessRush.best === 4 && rs.chessRush.runs === 2 && rs.chessRush.total === 7, 'rush best and run counts');
 ok(RU.clock(180) === '3:00' && RU.clock(65.2) === '1:06' && RU.clock(0) === '0:00' && RU.clock(-2) === '0:00', 'rush clock text');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);

@@ -95,6 +95,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(!T('sprint120').test({ stats: { sprint40: 0 } }, P0) && !T('sprint120').test({ stats: { sprint40: 120.1 } }, P0) && T('sprint120').test({ stats: { sprint40: 120 } }, P0) && !T('sprint120').test({}, P0), 'speed stacker trophy');
   ok(!T('marhard500').test({}, { marHardBest: 499 }) && T('marhard500').test({}, { marHardBest: 500 }) && !T('marhard500').test({}, P0), 'marathon hard trophy');
   ok(!T('nm180').test({ tower: { nm: 0 } }, P0) && !T('nm180').test({ tower: { nm: 181 } }, P0) && T('nm180').test({ tower: { nm: 180 } }, P0) && !T('nm180').test({}, P0), 'nightmare sprint trophy');
+  ok(!T('surv25').test({ chessRush: { survBest: 24 } }, P0) && T('surv25').test({ chessRush: { best: 3, survBest: 25 } }, P0) && !T('surv25').test({}, P0), 'survivor trophy');
   ok(!T('rush20').test({ chessRush: { best: 19 } }, P0) && T('rush20').test({ chessRush: { best: 20 } }, P0), 'puzzle machine trophy');
   ok(!T('clockwin').test({ chessR: { r: 900 } }, P0) && T('clockwin').test({ chessR: { clockWins: 1 } }, P0), 'beat the clock trophy');
   ok(T('rush10') && !T('rush10').test({ chessRush: { best: 9 } }, P0) && T('rush10').test({ chessRush: { best: 10 } }, P0) && !T('rush10').test({}, P0), 'rush trophy');
