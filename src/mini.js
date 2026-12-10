@@ -20,6 +20,8 @@ var PCMini = (function () {
       var m = /[?&]qaLevel=(\d{1,2})(&|$)/.exec(loc.search || ''); return m ? Math.max(1, Math.min(30, +m[1])) : 0;
     } catch (e) { return 0; }
   }
+  // v5.39 late-game turbo: one-player Action cabinets run a little faster each level past 9 (3% a level, at most 30%)
+  function turbo(cat, level, twoP) { return cat === 'action' && !twoP ? Math.min(1.3, 1 + Math.max(0, level - 9) * 0.03) : 1; }
   function make(d, ctx) {
     var W = d.w || 320, H = d.h || 420, tex = ctx.tex, T = window.PCWorld.TILE, K = PCCab.kit(), heroSet = PCTex.hero(ctx.look), game;
     var c = {
@@ -76,7 +78,7 @@ var PCMini = (function () {
         ctx.pet.sit(dt);
         if (c.done) return;
         if (c.clockMax) { c.clock -= dt; if (c.clock <= 0) { c.clock = 0; c.end(false, 'Time Up!'); return; } }
-        game.update(dt);
+        game.update(dt * turbo(d.cat, c.level, d.twoP));
       },
       draw: function (g) {
         g.save();
@@ -91,7 +93,7 @@ var PCMini = (function () {
           var cs = String(Math.ceil(c.clock)); c.text(g, cs, W - 76 - PCTex.textWidth(cs, 2), 5, 2);
         }
         var lv = game.label ? game.label() : 'LV ' + c.level;
-        c.text(g, lv, W - PCTex.textWidth(lv, 2) - 5, 5, 2, '#ffe680');
+        c.text(g, lv, W - PCTex.textWidth(lv, 2) - 5, 5, 2, turbo(d.cat, c.level, d.twoP) > 1 ? '#ff9a5a' : '#ffe680');   // orange = turbo
         var pp = d.pet || [W - 18, H - 3]; ctx.pet.draw(g, pp[0], pp[1], 20, 1);
         K.banner(g, W, H, c.msg, Math.round(H / 2) - 30);
         g.restore();
@@ -121,5 +123,5 @@ var PCMini = (function () {
       create: function (ctx) { return make(d, ctx); }
     });
   }
-  return { reg: reg, swipe: swipe, qaLevel: qaLevel, DX: [0, -1, 0, 1], DY: [-1, 0, 1, 0] };
+  return { reg: reg, swipe: swipe, qaLevel: qaLevel, turbo: turbo, DX: [0, -1, 0, 1], DY: [-1, 0, 1, 0] };
 })();
