@@ -3472,8 +3472,8 @@ var PCQuest = (function () {
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
     { id: 'endgame3', name: 'Endgame Expert', desc: 'Every Endgame School mate at 3 stars', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS.length : 8, st = (s.chessEnd && s.chessEnd.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.66
     { id: 'turkey', name: 'Turkey!', desc: '3 strikes in a row in Block Bowling', xp: 400, test: function (s) { return !!(s.stats && s.stats.bowl && s.stats.bowl.run >= 3); } },   // v5.77
-    { id: 'ace', name: 'Hole in One!', desc: 'Make a hole in one in Block Golf', xp: 300, test: function (s) { return !!(s.stats && s.stats.golf && s.stats.golf.aces >= 1); } },   // v5.78
-    { id: 'golfpro', name: 'Golf Pro', desc: 'Finish Block Golf under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf; return !!(g && g.best > 0 && g.best < 27); } },   // v5.78
+    { id: 'ace', name: 'Hole in One!', desc: 'Make a hole in one in Block Golf', xp: 300, test: function (s) { return !!(s.stats && ((s.stats.golf && s.stats.golf.aces >= 1) || (s.stats.golfB && s.stats.golfB.aces >= 1))); } },   // v5.78
+    { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
@@ -13231,7 +13231,8 @@ var PCMini = (function () {
 // (window.PCGolf) and tests/golf.test.js replays a stored solution for every hole to prove it can be made in par.
 (function () {
   'use strict';
-  var BALL_R = 4, CUP_R = 6, MAXV = 520, FRICTION = 230, SAND = 800, SINK_V = 170, STOP_V = 4, MAX_STROKES = 8;
+  var STEP = 1 / 240, BALL_R = 4,   // the game and the tests both step the physics at exactly 240 Hz, so a shot rolls the same on any phone
+       CUP_R = 6, MAXV = 520, FRICTION = 230, SAND = 800, SINK_V = 170, STOP_V = 4, MAX_STROKES = 8;
   var X0 = 20, Y0 = 72, X1 = 300, Y1 = 404;   // the green
   // each hole: tee, cup, solid wall blocks, sand and water patches (all rectangles [x, y, w, h])
   var HOLES = [
@@ -13247,20 +13248,40 @@ var PCMini = (function () {
     { name: 'THE FINALE', tee: [60, 372], cup: [250, 112], walls: [[20, 300, 150, 14], [150, 200, 150, 14]],
       sand: [[200, 84, 100, 22], [20, 220, 60, 50]], water: [[20, 100, 110, 60]] }
   ];
+  // v5.79 the back nine: movers slide back and forth ({ r: [x, y, w, h], ax, ay, p: period in seconds }) and
+  // bumpers are round posts ([x, y, radius]) that kick the ball away
+  var BACK = [
+    { name: 'WINDMILL', tee: [160, 372], cup: [160, 112], walls: [[148, 222, 24, 30]], sand: [], water: [], movers: [{ r: [90, 228, 140, 14], ax: 70, ay: 0, p: 2.4 }] },
+    { name: 'BUMPER ALLEY', tee: [160, 372], cup: [160, 100], walls: [], sand: [], water: [], bumpers: [[110, 250, 12], [210, 250, 12], [160, 180, 12]] },
+    { name: 'THE GATE', tee: [160, 372], cup: [160, 112], walls: [[20, 220, 110, 14], [190, 220, 110, 14]], sand: [], water: [], movers: [{ r: [130, 220, 60, 14], ax: 60, ay: 0, p: 2.0 }] },
+    { name: 'THE MOAT', tee: [160, 380], cup: [160, 112], walls: [], sand: [], water: [[20, 190, 120, 50], [180, 190, 120, 50]], bumpers: [[160, 300, 10]] },
+    { name: 'PINBALL', tee: [260, 372], cup: [52, 100], walls: [], sand: [], water: [], bumpers: [[120, 140, 10], [200, 200, 12], [100, 260, 10], [240, 300, 10], [60, 180, 8]] },
+    { name: 'SLIDING DOORS', tee: [60, 372], cup: [240, 110], walls: [[20, 160, 120, 14], [180, 160, 120, 14]], sand: [[200, 80, 90, 56]], water: [], movers: [{ r: [140, 160, 40, 14], ax: 40, ay: 0, p: 1.6 }] },
+    { name: 'S BEND', tee: [60, 372], cup: [240, 112], walls: [[20, 290, 210, 14], [90, 180, 210, 14]], sand: [], water: [], movers: [{ r: [145, 222, 30, 30], ax: 100, ay: 0, p: 3.0 }] },
+    { name: 'CASTLE', tee: [160, 372], cup: [160, 160], walls: [], sand: [], bumpers: [[60, 250, 12], [260, 250, 12]],
+      water: [[96, 120, 44, 16], [180, 120, 44, 16], [96, 120, 16, 96], [208, 120, 16, 96], [96, 200, 128, 16]] },
+    { name: 'GRAND FINALE', tee: [60, 372], cup: [250, 100], walls: [[20, 290, 200, 14]], sand: [[200, 76, 100, 12]], water: [[200, 120, 100, 40]], bumpers: [[80, 150, 12]],
+      movers: [{ r: [110, 200, 100, 14], ax: 90, ay: 0, p: 2.6 }] }
+  ];
+  var BACK_PARS = [3, 3, 2, 3, 2, 3, 4, 3, 3];   // one more than the search's best (qa/golf/search2.js), 2 where it found an ace
+  BACK.forEach(function (h, i) { h.par = BACK_PARS[i]; });
+  HOLES.concat(BACK).forEach(function (h) { h.movers = h.movers || []; h.bumpers = h.bumpers || []; });
   // par = one more than the fewest strokes a full search found (qa/golf/search.js), so 27 for the course; a hole that can be aced is par 2
   var PARS = [2, 3, 3, 3, 3, 3, 3, 3, 4];
   HOLES.forEach(function (h, i) { h.par = PARS[i]; });
   function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+  function moverRect(m, t) { var k = Math.sin(2 * Math.PI * t / m.p); return [m.r[0] + k * m.ax, m.r[1] + k * m.ay, m.r[2], m.r[3]]; }
   function blocks(h) {   // walls plus the four edges of the green
     return h.walls.concat([[X0 - 20, Y0 - 20, X1 - X0 + 40, 20], [X0 - 20, Y1, X1 - X0 + 40, 20], [X0 - 20, Y0, 20, Y1 - Y0], [X1, Y0, 20, Y1 - Y0]]);
   }
-  function makeBall(h, pos) { return { x: pos[0], y: pos[1], vx: 0, vy: 0, moving: false, sunk: false, wet: false, t: 0, bounces: 0 }; }
+  function makeBall(h, pos, clock) { return { x: pos[0], y: pos[1], vx: 0, vy: 0, moving: false, sunk: false, wet: false, t: 0, bounces: 0, clock: clock || 0 }; }
   function shoot(b, angle, power) {   // angle in radians (0 = right, -PI/2 = up), power 0..1
     var v = Math.max(0.05, Math.min(1, power)) * MAXV; b.vx = Math.cos(angle) * v; b.vy = Math.sin(angle) * v; b.moving = true; b.t = 0; b.bounces = 0;
   }
   function step(h, b, dt, bl) {
     if (!b.moving) return;
-    bl = bl || blocks(h); b.t += dt;
+    bl = bl || blocks(h); b.t += dt; b.clock += dt;
+    if (h.movers && h.movers.length) bl = bl.concat(h.movers.map(function (m) { return moverRect(m, b.clock); }));
     var sp = Math.hypot(b.vx, b.vy), inSand = h.sand.some(function (r) { return inRect(b.x, b.y, r); });
     var ns = Math.max(0, sp - (inSand ? SAND : FRICTION) * dt);
     if (sp > 0) { b.vx *= ns / sp; b.vy *= ns / sp; }
@@ -13280,22 +13301,31 @@ var PCMini = (function () {
         if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; b.vx *= 0.9; b.vy *= 0.9; b.bounces++; }   // a bounce keeps 60% of the speed into the wall and loses a little along it
       }
     }
+    for (var q = 0; h.bumpers && q < h.bumpers.length; q++) {   // bumpers kick the ball off at 260 or more
+      var u = h.bumpers[q], ex = b.x - u[0], ey = b.y - u[1], ed = Math.hypot(ex, ey);
+      if (ed < u[2] + BALL_R && ed > 1e-6) {
+        var ux = ex / ed, uy = ey / ed; b.x = u[0] + ux * (u[2] + BALL_R); b.y = u[1] + uy * (u[2] + BALL_R);
+        var un = b.vx * ux + b.vy * uy; if (un < 0) { b.vx -= 2 * un * ux; b.vy -= 2 * un * uy; }
+        var out = b.vx * ux + b.vy * uy; if (out < 260) { b.vx += (260 - out) * ux; b.vy += (260 - out) * uy; }
+        b.bounces++; b.bumped = true;
+      }
+    }
     var cd = Math.hypot(b.x - h.cup[0], b.y - h.cup[1]);
     if (cd < CUP_R && Math.hypot(b.vx, b.vy) < SINK_V) { b.sunk = true; b.moving = false; b.x = h.cup[0]; b.y = h.cup[1]; return; }
     if (h.water.some(function (r) { return inRect(b.x, b.y, r); })) { b.wet = true; b.moving = false; return; }
     if (Math.hypot(b.vx, b.vy) < STOP_V || b.t > 8) { b.moving = false; b.vx = b.vy = 0; }
   }
   // play one shot to the end: { sunk, wet, x, y }
-  function simShot(h, pos, angle, power) {
-    var b = makeBall(h, pos), bl = blocks(h); shoot(b, angle, power);
-    while (b.moving) step(h, b, 1 / 120, bl);
-    return { sunk: b.sunk, wet: b.wet, x: b.x, y: b.y };
+  function simShot(h, pos, angle, power, clock) {
+    var b = makeBall(h, pos, clock), bl = blocks(h); shoot(b, angle, power);
+    while (b.moving) step(h, b, STEP, bl);
+    return { sunk: b.sunk, wet: b.wet, x: b.x, y: b.y, clock: b.clock };
   }
-  // play a list of [angle, power] shots from the tee; water puts the ball back where it was hit from (plus a stroke)
+  // play a list of [angle, power, clock] shots from the tee (clock = when it is hit, for holes with movers); water puts the ball back where it was hit from (plus a stroke)
   function playLine(h, shots) {
     var pos = h.tee.slice(), strokes = 0;
     for (var i = 0; i < shots.length; i++) {
-      var r = simShot(h, pos, shots[i][0], shots[i][1]); strokes++;
+      var r = simShot(h, pos, shots[i][0], shots[i][1], shots[i][2] || 0); strokes++;
       if (r.wet) { strokes++; continue; }
       pos = [r.x, r.y]; if (r.sunk) return { sunk: true, strokes: strokes };
     }
@@ -13315,13 +13345,14 @@ var PCMini = (function () {
     var d = strokes - par;
     return strokes === 1 ? 'HOLE IN ONE!' : d <= -2 ? 'EAGLE!' : d === -1 ? 'BIRDIE!' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : d === 2 ? 'DOUBLE BOGEY' : '+' + d;
   }
-  function recordRound(stats, cards) {   // save.stats.golf: rounds, best (fewest strokes for 9), aces, best per hole
-    var g = stats.golf = stats.golf || { rounds: 0, best: 0, aces: 0, holes: [] }, t = 0;
+  function recordRound(stats, cards, key) {   // save.stats.golf (front) / golfB (back): rounds, best (fewest strokes for 9), aces, best per hole
+    key = key || 'golf';
+    var g = stats[key] = stats[key] || { rounds: 0, best: 0, aces: 0, holes: [] }, t = 0;
     cards.forEach(function (s, i) { t += s; if (s === 1) g.aces++; if (!g.holes[i] || s < g.holes[i]) g.holes[i] = s; });
-    if (cards.length === HOLES.length) { g.rounds++; if (!g.best || t < g.best) g.best = t; }
+    if (cards.length === 9) { g.rounds++; if (!g.best || t < g.best) g.best = t; }
     return g;
   }
-  var api = { HOLES: HOLES, PAR: PARS.reduce(function (a, b) { return a + b; }, 0), MAX_STROKES: MAX_STROKES, BALL_R: BALL_R, CUP_R: CUP_R, X0: X0, Y0: Y0, X1: X1, Y1: Y1,
+  var api = { STEP: STEP, HOLES: HOLES, BACK: BACK, BACK_PAR: BACK.reduce(function (a, h) { return a + h.par; }, 0), moverRect: moverRect, PAR: PARS.reduce(function (a, b) { return a + b; }, 0), MAX_STROKES: MAX_STROKES, BALL_R: BALL_R, CUP_R: CUP_R, X0: X0, Y0: Y0, X1: X1, Y1: Y1,
     inRect: inRect, blocks: blocks, makeBall: makeBall, shoot: shoot, step: step, simShot: simShot, playLine: playLine, aimFrom: aimFrom,
     holePoints: holePoints, holeName: holeName, recordRound: recordRound };
   if (typeof window !== 'undefined') window.PCGolf = api;
@@ -13330,7 +13361,7 @@ var PCMini = (function () {
   PCMini.reg({
     id: 'golf', name: 'Block Golf', cat: 'skill', medals: [1600, 2400, 3300], music: 'meadow', lives: 0, noLevel: true,
     w: 320, h: 420,
-    blurb: 'Nine holes of mini golf! Put your finger down anywhere, pull back and let go to putt - pull further for a harder shot. Bounce off walls, stay out of the water and try to beat par.',
+    blurb: 'Mini golf - pick the front nine or the back nine! Put your finger down anywhere, pull back and let go to putt - pull further for a harder shot. Bounce off walls and bumpers, time the sliding blocks, stay out of the water and try to beat par.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g, w, h) {
@@ -13342,14 +13373,21 @@ var PCMini = (function () {
     make: function (c) {
       var W = c.W, H = c.H, G = window.PCGolf;
       var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
-      var hi = 0, hole, ball, last, strokes = 0, cards = [], aim = null, wait = 0, over = false, bl, aces = 0, trail = [];
+      var hi = 0, hole, ball, last, strokes = 0, cards = [], aim = null, wait = 0, over = false, bl, aces = 0, trail = [], clk = 0, acc = 0;
+      var DM = window.PCDuelMode || { last: {} }, inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('golf'));
+      var course = inMar ? 'front' : DM.last && DM.last.golf, picking = !course, list = G.HOLES, off = 0;   // v5.79 FRONT NINE or BACK NINE
       function start(i) {
-        hi = i; hole = G.HOLES[i]; bl = G.blocks(hole); ball = G.makeBall(hole, hole.tee); last = hole.tee.slice(); strokes = 0; aim = null; trail = [];
-        c.say('HOLE ' + (i + 1) + ' - PAR ' + hole.par, hole.name, 1.6);
+        hi = i; hole = list[i]; bl = G.blocks(hole); ball = G.makeBall(hole, hole.tee, clk); last = hole.tee.slice(); strokes = 0; aim = null; trail = [];
+        c.say('HOLE ' + (i + 1 + off) + ' - PAR ' + hole.par, hole.name, 1.6);
       }
-      start(0);
+      function begin(cs) {
+        course = cs; picking = false; if (DM.last && !inMar) DM.last.golf = cs;
+        list = cs === 'back' ? G.BACK : G.HOLES; off = cs === 'back' ? 9 : 0; start(0);
+      }
+      if (course) begin(course);
+      function coursePar() { return course === 'back' ? G.BACK_PAR : G.PAR; }
       function total() { return cards.reduce(function (a, b) { return a + b; }, 0); }
-      function parSoFar() { var p = 0; for (var i = 0; i < cards.length; i++) p += G.HOLES[i].par; return p; }
+      function parSoFar() { var p = 0; for (var i = 0; i < cards.length; i++) p += list[i].par; return p; }
       function holeDone(picked) {
         cards.push(strokes); var pts = picked ? 0 : G.holePoints(strokes, hole.par);
         if (pts) c.add(pts);
@@ -13361,44 +13399,72 @@ var PCMini = (function () {
       }
       function finish() {
         over = true;
-        var t = total(), d = t - G.PAR, g = G.recordRound(SV.stats, cards); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        var P = coursePar(), t = total(), d = t - P, g = G.recordRound(SV.stats, cards, course === 'back' ? 'golfB' : 'golf'); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
         var rel = d === 0 ? 'even par' : d < 0 ? -d + ' under par' : d + ' over par';
-        c.end(d <= 0, (g.best === t && g.rounds > 1 ? 'NEW BEST ROUND! ' : 'ROUND OVER - ') + t + ' STROKES', [['Strokes', t + ' - ' + rel + ' ' + G.PAR], ['Holes in one', String(aces)], ['Best round', g.best + ' strokes']]);
+        c.end(d <= 0, (g.best === t && g.rounds > 1 ? 'NEW BEST ROUND! ' : 'ROUND OVER - ') + t + ' STROKES', [['Course', course === 'back' ? 'Back nine' : 'Front nine'], ['Strokes', t + ' - ' + rel + ' ' + P], ['Holes in one', String(aces)], ['Best round', g.best + ' strokes']]);
       }
       function rectFill(g, r, col) { g.fillStyle = col; g.fillRect(r[0], r[1], r[2], r[3]); }
       return {
-        tap: function (x, y) { if (over || wait > 0 || ball.moving) return; aim = { x0: x, y0: y, x: x, y: y }; },
+        tap: function (x, y) {
+          if (picking) { if (x > 30 && x < W - 30 && y > 130 && y < 200) { c.fx('click'); begin('front'); } else if (x > 30 && x < W - 30 && y > 214 && y < 284) { c.fx('click'); begin('back'); } return; }
+          if (over || wait > 0 || ball.moving) return; aim = { x0: x, y0: y, x: x, y: y }; },
         drag: function (x, y) { if (aim) { aim.x = x; aim.y = y; } },
         up: function () {
           if (!aim) return; var s = G.aimFrom(aim.x - aim.x0, aim.y - aim.y0); aim = null;
           if (!s) { c.say('PULL BACK AND LET GO', null, 0.9); return; }
-          last = [ball.x, ball.y]; G.shoot(ball, s.angle, s.power); strokes++; trail = []; c.fx('bonk');
+          last = [ball.x, ball.y]; ball.clock = clk; G.shoot(ball, s.angle, s.power); strokes++; trail = []; c.fx('bonk');
         },
+        a: function () { if (picking) begin('front'); },
+        b: function () { if (picking) begin('back'); },
         lines: function () { return []; },
-        label: function () { return 'HOLE ' + (hi + 1) + ' PAR ' + hole.par + ' - STROKE ' + strokes; },
+        label: function () { if (picking) return 'PICK A COURSE'; return 'HOLE ' + (hi + 1 + off) + ' PAR ' + hole.par + ' - STROKE ' + strokes; },
         update: function (dt) {
-          if (over) return;
-          if (wait > 0) { wait -= dt; if (wait <= 0) { if (cards.length >= G.HOLES.length) finish(); else start(hi + 1); } return; }
-          if (!ball.moving) return;
-          var n = Math.max(1, Math.ceil(dt * 240)), b0 = ball.bounces;
-          for (var k = 0; k < n && ball.moving; k++) G.step(hole, ball, dt / n, bl);
-          if (ball.bounces > b0) c.fx('click');
+          if (over || picking) return;
+          clk += dt;
+          if (wait > 0) { wait -= dt; if (wait <= 0) { if (cards.length >= list.length) finish(); else start(hi + 1); } return; }
+          if (!ball.moving) {   // a sliding block that reaches a resting ball nudges it along (no stroke)
+            if (!hole.movers.some(function (m) { var r = G.moverRect(m, clk); return ball.x > r[0] - G.BALL_R && ball.x < r[0] + r[2] + G.BALL_R && ball.y > r[1] - G.BALL_R && ball.y < r[1] + r[3] + G.BALL_R; })) return;
+            ball.moving = true; ball.clock = clk;
+          }
+          var b0 = ball.bounces; acc += Math.min(dt, 0.1);
+          while (acc >= G.STEP && ball.moving) { G.step(hole, ball, G.STEP, bl); acc -= G.STEP; }
+          if (!ball.moving) acc = 0;
+          if (ball.bounces > b0) c.fx(ball.bumped ? 'boom' : 'click'); ball.bumped = false;
           trail.push([ball.x, ball.y]); if (trail.length > 14) trail.shift();
           if (ball.sunk) { c.fx('coin'); holeDone(false); }
           else if (ball.wet) {
             strokes++; c.say('SPLASH!', 'PLUS ONE STROKE', 1.2); c.fx('nope');
-            ball = G.makeBall(hole, last); trail = [];
+            ball = G.makeBall(hole, last, clk); trail = [];
             if (strokes >= G.MAX_STROKES) holeDone(true);
           } else if (!ball.moving && strokes >= G.MAX_STROKES) holeDone(true);
         },
         draw: function (g) {
           g.fillStyle = '#1d3a1f'; g.fillRect(0, 0, W, H);
+          if (picking) {
+            c.ctext(g, 'BLOCK GOLF', W / 2, 70, 3, '#fff');
+            var gf = SV.stats.golf, gb = SV.stats.golfB;
+            [['FRONT NINE', 'PAR ' + G.PAR + (gf && gf.best ? ' - BEST ' + gf.best : ' - WALLS SAND AND WATER'), '#3f9a4a', 130], ['BACK NINE', 'PAR ' + G.BACK_PAR + (gb && gb.best ? ' - BEST ' + gb.best : ' - WINDMILLS AND BUMPERS'), '#b0522a', 214]].forEach(function (b) {
+              g.fillStyle = b[2]; g.fillRect(30, b[3], W - 60, 70); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(30, b[3] + 64, W - 60, 6);
+              c.ctext(g, b[0], W / 2, b[3] + 14, 3, '#fff'); c.ctext(g, b[1], W / 2, b[3] + 46, 1, '#fff');
+            });
+            c.ctext(g, 'PULL BACK AND LET GO TO PUTT', W / 2, 304, 1, '#ffe680');
+            return;
+          }
           g.fillStyle = '#3f9a44'; g.fillRect(G.X0, G.Y0, G.X1 - G.X0, G.Y1 - G.Y0);
           g.fillStyle = '#46a54b'; for (var y = G.Y0; y < G.Y1; y += 16) g.fillRect(G.X0, y, G.X1 - G.X0, 8);
           hole.sand.forEach(function (r) { rectFill(g, r, '#e8d38a'); g.fillStyle = '#d4bd72'; for (var k = r[0] + 3; k < r[0] + r[2]; k += 7) g.fillRect(k, r[1] + ((k * 3) % Math.max(1, r[3] - 2)), 2, 2); });
           hole.water.forEach(function (r) { rectFill(g, r, '#2b6fd0'); g.fillStyle = '#6fa8ff'; for (var k = r[1] + 4; k < r[1] + r[3] - 2; k += 9) g.fillRect(r[0] + 3, k, Math.max(2, r[2] - 6), 1); });
           g.fillStyle = '#5a3a1e'; g.fillRect(G.X0 - 6, G.Y0 - 6, G.X1 - G.X0 + 12, 6); g.fillRect(G.X0 - 6, G.Y1, G.X1 - G.X0 + 12, 6); g.fillRect(G.X0 - 6, G.Y0, 6, G.Y1 - G.Y0); g.fillRect(G.X1, G.Y0, 6, G.Y1 - G.Y0);
           hole.walls.forEach(function (r) { rectFill(g, r, '#7a5530'); g.fillStyle = '#9a7040'; g.fillRect(r[0], r[1], r[2], 3); g.fillStyle = '#5a3a1e'; g.fillRect(r[0], r[1] + r[3] - 2, r[2], 2); });
+          hole.bumpers.forEach(function (u) {
+            g.fillStyle = '#5a1a14'; g.beginPath(); g.arc(u[0], u[1] + 1, u[2], 0, 7); g.fill(); g.fillStyle = '#d8322b'; g.beginPath(); g.arc(u[0], u[1], u[2] - 1, 0, 7); g.fill();
+            g.fillStyle = '#ff8a7a'; g.beginPath(); g.arc(u[0] - u[2] / 3, u[1] - u[2] / 3, u[2] / 3, 0, 7); g.fill();
+          });
+          hole.movers.forEach(function (m) {
+            var r = G.moverRect(m, clk); rectFill(g, r, '#6a6f78'); g.fillStyle = '#f7c936';
+            for (var k = 2; k < r[2] - 4; k += 10) g.fillRect(r[0] + k, r[1] + 2, 5, r[3] - 4);
+            g.fillStyle = '#3a3e45'; g.fillRect(r[0], r[1] + r[3] - 2, r[2], 2);
+          });
           g.fillStyle = '#c9e8b0'; g.fillRect(hole.tee[0] - 6, hole.tee[1] - 2, 12, 4);   // tee mat
           g.fillStyle = '#0d1a0e'; g.beginPath(); g.arc(hole.cup[0], hole.cup[1], G.CUP_R - 1, 0, 7); g.fill();
           g.fillStyle = '#ddd'; g.fillRect(hole.cup[0], hole.cup[1] - 24, 1, 22); g.fillStyle = '#d8322b'; g.fillRect(hole.cup[0] + 1, hole.cup[1] - 24, 9, 6);
@@ -13419,8 +13485,8 @@ var PCMini = (function () {
           for (var i = 0; i < 9; i++) {
             var x0 = 22 + i * 31, on = i === hi && !over;
             g.fillStyle = on ? '#f7c936' : '#0d1a0e'; g.fillRect(x0, 26, 28, 30); g.fillStyle = '#f4f0e6'; g.fillRect(x0 + 1, 27, 26, 28);
-            c.ctext(g, String(i + 1), x0 + 14, 29, 1, '#888');
-            if (cards[i] != null) { var dd = cards[i] - G.HOLES[i].par; c.ctext(g, String(cards[i]), x0 + 14, 40, 2, dd < 0 ? '#d8322b' : dd === 0 ? '#1a1420' : '#3f5fd0'); }
+            c.ctext(g, String(i + 1 + off), x0 + 14, 29, 1, '#888');
+            if (cards[i] != null) { var dd = cards[i] - list[i].par; c.ctext(g, String(cards[i]), x0 + 14, 40, 2, dd < 0 ? '#d8322b' : dd === 0 ? '#1a1420' : '#3f5fd0'); }
           }
           var dp = total() - parSoFar();
           c.text(g, cards.length ? (dp === 0 ? 'EVEN' : dp < 0 ? String(dp) : '+' + dp) : '', 4, 60, 1, dp < 0 ? '#ff9a8a' : '#ffe680');
@@ -14325,7 +14391,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.78.0';
+  var VERSION = '5.79.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -14670,8 +14736,8 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.78', WHATS_NEW = [
-    ['⛳', 'Block Golf', 'NEW! Nine holes of mini golf - can you beat par?', 'golf'],
+  var WN_KEY = '5.79', WHATS_NEW = [
+    ['⛳', 'Block Golf', 'NEW! 18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
     ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
     ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart'],
@@ -15763,6 +15829,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
     var bw = save.stats && save.stats.bowl; if (bw && bw.games) L.push('Block Bowling: best ' + bw.best + ', average ' + Math.round(bw.total / bw.games) + ' over ' + bw.games + ' games, longest strike run ' + bw.run);   // v5.77
     var gf = save.stats && save.stats.golf; if (gf && (gf.rounds || gf.holes.length)) L.push('Block Golf (course par ' + (window.PCGolf ? PCGolf.PAR : 27) + '): best round ' + (gf.best || 'none yet') + ', ' + gf.rounds + ' rounds, ' + gf.aces + ' holes in one, best per hole ' + gf.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.78
+    var gb = save.stats && save.stats.golfB; if (gb && (gb.rounds || gb.holes.length)) L.push('Block Golf back nine (par ' + (window.PCGolf ? PCGolf.BACK_PAR : 26) + '): best round ' + (gb.best || 'none yet') + ', ' + gb.rounds + ' rounds, ' + gb.aces + ' holes in one, best per hole ' + gb.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.79
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
