@@ -256,7 +256,7 @@ var PCCab = (function () {
     if (earned && earned.level) api.celebrate(earned);
   }
   function restart() { if (!cur) return; var id = cur.def.id; if (cur.over && cur.marNext) id = api.marathonNext() || id; start(id); }
-  function quit() { tally = null; if (window.PCDuelMode) window.PCDuelMode.last = {}; stop(); api.A.stopMusic(); api.back(); }
+  function quit() { tally = null; if (window.PCDuelMode) { window.PCDuelMode.last = {}; window.PCDuelMode.hard = {}; } stop(); api.A.stopMusic(); api.back(); }
 
   function init() {
     cv = $('cab-canvas'); g = cv.getContext('2d');
