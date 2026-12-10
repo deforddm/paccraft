@@ -10814,6 +10814,25 @@ var PCMini = (function () {
     }
     return top;
   }
+  // v5.33 learn from a loss: for each of `side`'s moves, compare the best move (2-ply + capture tail) with the move played;
+  // states[i] is the position before moves[i]. Returns the biggest drop: { i, drop, best, played } or null.
+  function moveValues(st) {
+    var cap = function (v) { return Math.max(-3000, Math.min(3000, v)); };
+    return order(legal(st)).map(function (m) { return [cap(-negamax(make(st, m), 1, -1e9, 1e9, 1)), m]; });
+  }
+  function mistake(states, moves, side) {
+    var worst = null;
+    for (var i = 0; i < moves.length; i++) {
+      if (states[i].turn !== side) continue;
+      var vals = moveValues(states[i]), bestV = -1e9, bestM = null, playedV = null, pm = moves[i];
+      vals.forEach(function (x) { if (x[0] > bestV) { bestV = x[0]; bestM = x[1]; } if (x[1].from === pm.from && x[1].to === pm.to && (x[1].promo || '') === (pm.promo || '')) playedV = x[0]; });
+      if (playedV == null) continue;
+      var drop = bestV - playedV;
+      if (!worst || drop > worst.drop) worst = { i: i, drop: drop, best: bestM, played: pm };
+    }
+    return worst;
+  }
+  function sqName(s) { return 'abcdefgh'[s & 7] + (8 - (s >> 3)); }
   // v5.27 puzzles: moves that mate at once, and first moves that force mate next turn whatever the reply
   function mateMoves(st) { return legal(st).filter(function (m) { var n = make(st, m); return !legal(n).length && inCheck(n); }); }
   function mate2Moves(st) {
@@ -10845,7 +10864,7 @@ var PCMini = (function () {
     var expect = 1 / (1 + Math.pow(10, (opp - r) / 400)), k = games < 10 ? 40 : 24;
     return Math.max(100, Math.round(r + k * (score - expect)));
   }
-  var engine = { RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  var engine = { mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -10889,7 +10908,7 @@ var PCMini = (function () {
       var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess;
       var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
       var me = DM && DM.hard.chessSide === 'b' ? 'b' : 'w';       // v5.26: the side the player takes against Rumble
-      var think = 0, played = 0, caps = [0, 0], over = false, hist = [], promoPick = null;
+      var think = 0, played = 0, caps = [0, 0], over = false, hist = [], mvs = [], promoPick = null, rev = null;   // v5.33 mvs = moves played, rev = loss review
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var CR = SV.chessR = SV.chessR || { r: 800, games: 0, streak: 0, streakLv: -1, best: 800, wins: [0, 0, 0, 0] };   // v5.29 rating record
       function rated(score) {        // after a 1-player game: update the rating and the win streak, return lines for the result card
@@ -10909,6 +10928,15 @@ var PCMini = (function () {
       function finish(res, loser) {
         over = true;
         var winner = loser === 'w' ? 'b' : 'w', youWin = mode === 1 && winner === me;
+        if (res === 'mate' && mode === 1 && !youWin) {     // v5.33: a loss to Rumble opens the review first
+          c.fx('death');
+          var mk = E.mistake(hist, mvs, me), endLines = [['Level', LV[lv] + (me === 'b' ? ' AS PURPLE' : '')]];
+          if (mk && mk.drop >= 60) endLines.push(['Biggest slip', 'move ' + (Math.floor(mk.i / 2) + 1) + ' ' + E.sqName(mk.played.from) + '-' + E.sqName(mk.played.to) + ', better ' + E.sqName(mk.best.from) + '-' + E.sqName(mk.best.to)]);
+          endLines = endLines.concat(rated(0));
+          rev = { mk: mk && mk.drop >= 60 ? mk : null, k: mk && mk.drop >= 60 ? mk.i : hist.length, states: hist.concat([st]), lines: endLines, title: 'CHECKMATE! RUMBLE WINS!' };
+          c.say('CHECKMATE!', rev.mk ? 'LETS FIND YOUR SLIP' : 'GOOD FIGHT', 1.6);
+          return;
+        }
         if (res === 'mate') {
           c.fx(youWin || mode === 2 ? 'extralife' : 'death');
           if (youWin) { c.add(500 * (lv + 1), W / 2, H / 2, '#ffe680'); c.ore('diamond', W / 2, H / 2 - 30); }
@@ -10919,7 +10947,7 @@ var PCMini = (function () {
         }
       }
       function play(m) {
-        hist.push(st);
+        hist.push(st); mvs.push(m);
         var who = st.turn, vt = vs(m.to); st = E.make(st, m); last = m; sel = -1; played++;
         if (m.cap) {
           caps[who === 'w' ? 0 : 1]++; c.fx('bonk'); c.K.burst(OX + (vt & 7) * CS + 19, OY + (vt >> 3) * CS + 19, who === 'w' ? '#ffe680' : '#c9a0ff', 10, 150);
@@ -10934,7 +10962,15 @@ var PCMini = (function () {
       }
       function sqAt(x, y) { var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); return cx >= 0 && cx < 8 && cy >= 0 && cy < 8 ? vs(cy * 8 + cx) : -1; }
       var undoY = OY + 8 * CS + 6;
+      function tapRev(x, y) {     // v5.33 review buttons under the board: BACK SLIP NEXT DONE
+        if (y < undoY - 2 || y > undoY + 26) return;
+        var b = Math.floor((x - 8) / ((W - 16) / 4)), n = rev.states.length - 1;
+        if (b === 0 && rev.k > 0) rev.k--; else if (b === 1 && rev.mk) rev.k = rev.mk.i; else if (b === 2 && rev.k < n) rev.k++;
+        else if (b === 3) { rev.done = true; c.end(false, rev.title, rev.lines, { winner: me === 'w' ? 1 : 0 }); return; }
+        c.fx('click');
+      }
       function tapBoard(x, y) {
+        if (rev) { if (!rev.done) tapRev(x, y); return; }
         if (over || (mode === 1 && st.turn !== me) || think > 0) return;
         if (promoPick) {                                    // v5.26 promotion picker: four pieces in a row across the middle
           var i = Math.floor((x - (W / 2 - 2 * 46)) / 46);
@@ -10942,7 +10978,7 @@ var PCMini = (function () {
           else promoPick = null;
           return;
         }
-        if (mode === 1 && y > undoY - 2 && y < undoY + 22 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); return; }
+        if (mode === 1 && y > undoY - 2 && y < undoY + 22 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; mvs.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); return; }
         var s = sqAt(x, y);
         if (s < 0) { sel = -1; return; }
         if (sel >= 0) {
@@ -10961,6 +10997,28 @@ var PCMini = (function () {
           for (var j = have[t.toUpperCase()]; j < start[t]; j++) out.b.push(t.toUpperCase());
         });
         return out;
+      }
+      function drawRev(g) {      // v5.33: step through the lost game; the slip is red, the better move green
+        var S = rev.states[rev.k], n = rev.states.length - 1, atSlip = rev.mk && rev.k === rev.mk.i, prev = rev.k > 0 ? mvs[rev.k - 1] : null;
+        for (var v = 0; v < 64; v++) {
+          var s = vs(v), x = OX + (v & 7) * CS, y = OY + (v >> 3) * CS;
+          g.fillStyle = ((v & 7) + (v >> 3)) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(x, y, CS, CS);
+          if (!atSlip && prev && (s === prev.from || s === prev.to)) { g.fillStyle = 'rgba(255,230,128,0.35)'; g.fillRect(x, y, CS, CS); }
+          if (atSlip && (s === rev.mk.played.from || s === rev.mk.played.to)) { g.fillStyle = 'rgba(255,60,60,0.5)'; g.fillRect(x, y, CS, CS); }
+          if (atSlip && (s === rev.mk.best.from || s === rev.mk.best.to)) { g.fillStyle = 'rgba(80,230,110,' + (0.4 + Math.sin(c.time * 5) * 0.15) + ')'; g.fillRect(x, y, CS, CS); }
+          if (S.b[s]) g.drawImage(sprite(S.b[s]), x + 1, y + 1, CS - 2, CS - 2);
+        }
+        g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
+        c.text(g, 'REVIEW ' + rev.k + ' / ' + n, 8, 26, 2, '#ffe680');
+        var t2 = atSlip ? 'RED: YOU PLAYED ' + E.sqName(rev.mk.played.from).toUpperCase() + '-' + E.sqName(rev.mk.played.to).toUpperCase() + '   GREEN: BETTER ' + E.sqName(rev.mk.best.from).toUpperCase() + '-' + E.sqName(rev.mk.best.to).toUpperCase()
+          : rev.mk ? 'TAP SLIP TO SEE YOUR BIGGEST MISTAKE' : 'NO BIG SLIP - RUMBLE JUST PLAYED WELL';
+        c.text(g, t2, 8, 48, 1, atSlip ? '#fff' : '#bbb');
+        var bw = (W - 16) / 4, labels = ['BACK', 'SLIP', 'NEXT', 'DONE'];
+        labels.forEach(function (l, i) {
+          var on = i === 3 || (i === 1 ? !!rev.mk : i === 0 ? rev.k > 0 : rev.k < n);
+          g.fillStyle = i === 3 ? '#3f9a4a' : i === 1 ? '#a3342a' : '#3a2f48'; if (!on) g.fillStyle = '#241c2e';
+          g.fillRect(8 + i * bw + 2, undoY - 2, bw - 4, 26); c.ctext(g, l, 8 + i * bw + bw / 2, undoY + 4, 2, on ? '#fff' : '#555');
+        });
       }
       var chooseSide = function (y) { return y >= 352 && y <= 384; };
       return {
@@ -10999,6 +11057,7 @@ var PCMini = (function () {
             g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 32, 356, 24, 24);
             return;
           }
+          if (rev) { drawRev(g); return; }
           var kingSq = -1; if (E.inCheck(st)) for (var i = 0; i < 64; i++) if (st.b[i] === (st.turn === 'w' ? 'K' : 'k')) kingSq = i;
           for (var v = 0; v < 64; v++) {
             var s = vs(v), x = OX + (v & 7) * CS, y = OY + (v >> 3) * CS;
@@ -12289,7 +12348,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.32.0';
+  var VERSION = '5.33.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
