@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.17.0';
+  var VERSION = '5.18.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -121,6 +121,7 @@
     var c = $('controls');
     c.classList.toggle('lefty', !!save.settings.lefty);
     c.classList.toggle('nodpad', !save.settings.dpad);
+    ['controls', 'cab-controls'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('big', !!save.settings.bigBtns); });   // v5.18
   }
 
   // ================= icons =================
@@ -1346,6 +1347,7 @@
   var SETTINGS = [
     { k: 'sfx', t: 'Sound effects' }, { k: 'music', t: 'Music' }, { k: 'haptics', t: 'Vibration', d: 'Buzz on digging, hits, ores, levels and game over (Android)' },
     { k: 'dpad', t: 'Joystick', d: 'Off = swipe on the maze to move' }, { k: 'lefty', t: 'Left-handed', d: 'Swap joystick and buttons' },
+    { k: 'bigBtns', t: 'Big buttons', d: 'Larger joystick and buttons for small hands' },
     { k: 'pushDig', t: 'Dig by pushing', d: 'Push into a wall to mine it' }
   ];
   function renderSettings() {

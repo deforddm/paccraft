@@ -6,7 +6,7 @@ var PCCab = (function () {
   var games = {}, order = [];
   var $ = function (id) { return document.getElementById(id); };
   var api = null;              // filled by app.js: { save, persist, A, ICON, toast, show, back, addOre, img }
-  var cur = null;              // { def, inst, running, paused, over }
+  var cur = null, tally = null;   // v5.18 tally: { id, w: [gold, blue] } running match count for 2-player games              // { def, inst, running, paused, over }
   var cv, g, view = { w: 320, h: 480, scale: 1 }, dpr = 1;
   var held = { dir: -1, dx: 0, dy: 0, a: false, b: false };
   var last = 0, raf = 0;
@@ -159,6 +159,7 @@ var PCCab = (function () {
       pet: PCPet.make(save.look, function (n) { api.A.play(n); })
     };
     var rec = save.stats.recent = (save.stats.recent || []).filter(function (x) { return x !== id; }); rec.unshift(id); if (rec.length > 8) rec.length = 8;   // v5.3: Recent tab
+    if (!tally || tally.id !== id) tally = { id: id, w: [0, 0] };
     cur = { def: def, inst: def.create(ctx), running: true, paused: false, over: false, score: 0, ores: {}, time: 0, hi0: save.hi[id] || 0 };
     ctx.addOre = function (k, n) { api.addOre(k, n); cur.ores[k] = (cur.ores[k] || 0) + n; refreshOres(); };
     cur.inst.ctx = ctx;
@@ -233,6 +234,10 @@ var PCCab = (function () {
     save.stats.plays = save.stats.plays || {}; save.stats.plays[id] = (save.stats.plays[id] || 0) + 1;
     var h = '<div class="line"><span>Score</span><span>' + cur.score + '</span></div>';
     h += '<div class="line"><span>Best</span><span class="best">' + (save.hi[id] || 0) + '</span></div>';
+    if (cur.def.twoP && (info.winner === 0 || info.winner === 1) && tally && tally.id === id) {   // v5.18 match tally across Play Again
+      tally.w[info.winner]++;
+      h += '<div class="line tally"><span>Matches</span><span><b class="t-gold">Gold ' + tally.w[0] + '</b> - <b class="t-blue">' + tally.w[1] + ' Blue</b></span></div>';
+    }
     if (info.lines) info.lines.forEach(function (l) { h += '<div class="line"><span>' + l[0] + '</span><span>' + l[1] + '</span></div>'; });
     var ok = Object.keys(cur.ores).filter(function (k) { return cur.ores[k] > 0; });
     h += '<div class="line"><span>Ores found</span></div><div class="ores">' + (ok.length ? ok.map(function (k) { return '<span>' + api.img(api.ICON.ore[k]) + ' ×' + cur.ores[k] + '</span>'; }).join('') : '<span style="color:var(--muted)">None this time</span>') + '</div>';
@@ -251,7 +256,7 @@ var PCCab = (function () {
     if (earned && earned.level) api.celebrate(earned);
   }
   function restart() { if (!cur) return; var id = cur.def.id; if (cur.over && cur.marNext) id = api.marathonNext() || id; start(id); }
-  function quit() { stop(); api.A.stopMusic(); api.back(); }
+  function quit() { tally = null; stop(); api.A.stopMusic(); api.back(); }
 
   function init() {
     cv = $('cab-canvas'); g = cv.getContext('2d');
