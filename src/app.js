@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.76.0';
+  var VERSION = '5.77.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1437,6 +1437,7 @@
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    var bw = save.stats && save.stats.bowl; if (bw && bw.games) L.push('Block Bowling: best ' + bw.best + ', average ' + Math.round(bw.total / bw.games) + ' over ' + bw.games + ' games, longest strike run ' + bw.run);   // v5.77
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
