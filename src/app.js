@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.73.0';
+  var VERSION = '5.74.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.71', WHATS_NEW = [
+  var WN_KEY = '5.74', WHATS_NEW = [
+    ['🛡', 'Creeper Defense', 'NEW! Build turrets and stop the Mudges', 'defense'],
     ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart'],
     ['⛏', 'Gold Grab', '4 new stages - and pick any stage you have reached', 'goldgrab'],
     ['♟', 'Puzzle Rush Survival', 'No clock - how long can you last?', 'chessrush'],
     ['🏁', 'Endgame School', 'Checkmate drills with hints - now with bishops and a knight', 'chessend'],
-    ['📦', 'Crate Push', 'Push crates onto gold plates - 18 brain-bending levels!', 'crate'],
-    ['🧱', 'Block Stack Sprint', 'Race to clear 40 lines - plus HOLD and a 3-piece preview', 'stack']
+    ['📦', 'Crate Push', 'Push crates onto gold plates - 18 brain-bending levels!', 'crate']
   ];
   var wnTries = 0;
   function whatsNew() {
