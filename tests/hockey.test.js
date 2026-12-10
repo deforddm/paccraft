@@ -52,4 +52,26 @@ var st = {}; K.record(st, { done: true, hard: false, my: 7, their: 4, run: 2 });
 ok(st.hockey.games === 3 && st.hockey.wins === 2 && st.hockey.hardWins === 1 && st.hockey.bestMargin === 6 && st.hockey.bestRunHard === 3, 'records: games, wins, hard wins, best margin, best hard run');
 K.record(st, { hard: true, run: 4 }); ok(st.hockey.games === 3 && st.hockey.bestRunHard === 4, 'a hat trick mid-game is saved without counting a game');
 K.record(st, { done: true, hard: false, my: 7, their: 0, run: 7 }); ok(st.hockey.bestRunHard === 4, 'easy runs do not count for the hat trick');
+// v5.89 FRENZY power-ups
+var Fz = K.makeState(); park(Fz); var half = function () { return 0.5; };
+for (var u = 0; u < 240 * 19; u++) { K.step(Fz, K.STEP); K.frenzyStep(Fz, half); }
+ok(!Fz.pow.item, 'no power-up before 20 s');
+for (u = 0; u < 240 * 2; u++) { K.step(Fz, K.STEP); K.frenzyStep(Fz, half); }
+ok(Fz.pow.item && Fz.pow.item.y === K.MID && Fz.pow.item.x >= 60 && Fz.pow.item.x <= 260, 'a power-up appears on the centre line at 20 s');
+var it = Fz.pow.item; Fz.lastHit = 0; Fz.puck.x = it.x; Fz.puck.y = it.y + 30; Fz.puck.vx = 0; Fz.puck.vy = -200;
+for (u = 0; u < 240 && Fz.pow.item; u++) { K.step(Fz, K.STEP); K.frenzyStep(Fz, half); }
+ok(!Fz.pow.item && Fz.pow.active.length === 1 && Fz.pow.active[0].owner === 0, 'the puck picks it up for the player who hit it last');
+var kind = Fz.pow.active[0].kind;
+ok(kind === 'GIANT' ? Fz.mr[0] === 24 && Fz.mr[1] === K.MR : Fz.mv[1] < Fz.mv[0], kind + ' takes effect');
+for (u = 0; u < 240 * 9; u++) { Fz.goal = null; K.step(Fz, K.STEP); K.frenzyStep(Fz, half); }
+ok(Fz.pow.active.length === 0 && Fz.mr[0] === K.MR && Fz.mv[0] === Fz.mv[1], 'it wears off after 8 s');
+var pickT = Fz.pow.next - K.POW_EVERY; ok(pickT > 20 && pickT < 22, 'the next one is scheduled 20 s after the pickup (' + pickT.toFixed(2) + ')');
+// a GIANT mallet reaches a puck a normal one misses
+var G1 = K.makeState(); park(G1); G1.m[0].x = G1.m[0].tx = 160; G1.m[0].y = G1.m[0].ty = 330; G1.puck.x = 160; G1.puck.y = 330 - (K.PR + 20); K.step(G1, K.STEP);
+var G2 = K.makeState(); park(G2); G2.mr = [24, K.MR]; G2.m[0].x = G2.m[0].tx = 160; G2.m[0].y = G2.m[0].ty = 330; G2.puck.x = 160; G2.puck.y = 330 - (K.PR + 20); K.step(G2, K.STEP);
+ok(G1.puck.y === 330 - (K.PR + 20) && G2.puck.y < 330 - (K.PR + 20) - 3, 'a GIANT mallet covers more of the rink');
+// FREEZE: a frozen mallet covers half the distance
+var Z = K.makeState(); Z.mv = [1100, 550]; Z.m[0].tx = Z.m[0].x + 200; Z.m[1].tx = Z.m[1].x + 200; Z.m[0].x -= 100; Z.m[1].x -= 100; Z.m[0].tx = Z.m[0].x + 200; Z.m[1].tx = Z.m[1].x + 200;
+var x0 = Z.m[0].x, x1 = Z.m[1].x; for (u = 0; u < 24; u++) K.step(Z, K.STEP);
+ok(Math.abs((Z.m[1].x - x1) * 2 - (Z.m[0].x - x0)) < 1, 'a FROZEN mallet moves at half speed');
 console.log(fails ? fails + ' hockey failures' : 'air hockey tests passed (hard ' + sc.join('-') + ' in ' + t0.toFixed(0) + ' s, easy ' + sc2.join('-') + ' in ' + t1.toFixed(0) + ' s)'); process.exit(fails ? 1 : 0);
