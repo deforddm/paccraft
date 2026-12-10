@@ -36,15 +36,30 @@
     }
     return st;
   }
-  var api = { OPEN: OPEN, parse: parse, lineMoves: lineMoves, mine: mine, playLine: playLine };
+  // v6.8 Opening Quiz: which opening is this? seed -> { answer, choices } with 3 different wrong names, all shuffled.
+  // `avoid` (optional) is an answer not to repeat straight away.
+  function quizPick(seed, n, avoid) {
+    var s = (seed >>> 0) || 1;
+    function rnd() { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; }
+    var answer = Math.floor(rnd() * n);
+    if (answer === avoid && n > 1) answer = (answer + 1 + Math.floor(rnd() * (n - 1))) % n;
+    var pool = []; for (var i = 0; i < n; i++) if (i !== answer) pool.push(i);
+    for (var j = pool.length - 1; j > 0; j--) { var k = Math.floor(rnd() * (j + 1)), t = pool[j]; pool[j] = pool[k]; pool[k] = t; }
+    var ch = [answer].concat(pool.slice(0, 3));
+    for (j = ch.length - 1; j > 0; j--) { k = Math.floor(rnd() * (j + 1)); t = ch[j]; ch[j] = ch[k]; ch[k] = t; }
+    return { answer: answer, choices: ch };
+  }
+  function quizPoints(streak) { return 25 * Math.min(streak, 10); }   // points for the streak-th right answer in a row
+  function recordQuiz(prog, streak) { var nb = streak > (prog.quizBest || 0); if (nb) prog.quizBest = streak; prog.quizRuns = (prog.quizRuns || 0) + 1; return nb; }
+  var api = { quizPick: quizPick, quizPoints: quizPoints, recordQuiz: recordQuiz, OPEN: OPEN, parse: parse, lineMoves: lineMoves, mine: mine, playLine: playLine };
   if (typeof window !== 'undefined') window.PCOpenings = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
-  var ROW = 20, LY = 40;   // v6.7: one line per opening so all 17 fit
+  var ROW = 20, LY = 48;   // v6.7: one line per opening so all 17 fit (v6.8: room above for QUIZ under the label bar)
   PCMini.reg({
     id: 'chessopen', name: 'Opening School', cat: 'brain', medals: [800, 3000, 6500], music: 'meadow', lives: 3, noLevel: true,
     w: 320, h: 420,
-    blurb: 'Learn the chess openings the pros play! Pick one, then play its moves while Rumble answers from the book. A wrong move costs a heart and a star.',
+    blurb: 'Learn the chess openings the pros play! Pick one, then play its moves while Rumble answers from the book. A wrong move costs a heart and a star. Or tap QUIZ to name openings from their positions.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g) {
@@ -57,6 +72,27 @@
       var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess, sprite = E.sprite;
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var prog = SV.chessOpen = SV.chessOpen || { stars: {} };
+      var quiz = null;   // v6.8 { q, st, streak, lives, chosen, t }
+      var QB = { x: W - 112, y: 23, w: 102, h: 22 };   // the QUIZ button on the list screen
+      function quizNext() { var prev = quiz.q ? quiz.q.answer : -1; quiz.q = quizPick((Math.random() * 4294967296) >>> 0, OPEN.length, prev); quiz.st = playLine(E, OPEN[quiz.q.answer]); quiz.chosen = -1; quiz.t = 0; }
+      function quizStart() { picking = false; quiz = { q: null, streak: 0, lives: 3 }; quizNext(); c.say('OPENING QUIZ', 'WHICH OPENING IS THIS?', 1.3); }
+      function quizBtn(i) { return { x: 8 + (i % 2) * 156, y: OY + 8 * CS + 6 + Math.floor(i / 2) * 25, w: 148, h: 22 }; }
+      function quizTap(x, y) {
+        if (quiz.chosen >= 0) return;
+        for (var i = 0; i < 4; i++) {
+          var b = quizBtn(i); if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) continue;
+          quiz.chosen = quiz.q.choices[i];
+          if (quiz.chosen === quiz.q.answer) { quiz.streak++; c.add(quizPoints(quiz.streak), b.x + b.w / 2, b.y, '#7dff8a'); c.fx('extralife'); quiz.t = 0.8; if (quiz.streak % 5 === 0) c.say('STREAK ' + quiz.streak + '!', 'KEEP GOING', 1); }
+          else { quiz.lives--; flash = 0.5; c.fx('nope'); c.buzz([40, 30, 40]); quiz.t = 1.6; }
+          return;
+        }
+      }
+      function quizEnd() {
+        var nb = recordQuiz(prog, quiz.streak); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        if (quiz.streak >= 10) c.ore(c.pick(['gold', 'diamond']), W / 2, H / 2 - 40);
+        c.end(quiz.streak > 0, nb ? 'NEW QUIZ RECORD - ' + quiz.streak + '!' : 'QUIZ OVER - ' + quiz.streak + ' RIGHT', [['Quiz streak', quiz.streak], ['Best quiz streak', prog.quizBest || 0]]);
+        quiz.done = true;
+      }
       var picking = true, idx = 0, line = [], ply = 0, me = 'w', st = null, moves = [], sel = -1, last = null, stars = 3, hintOn = false, wait = 0, flash = 0, learned = 0, replyDue = false;
       function flip() { return me === 'b'; }
       function vs(s) { return flip() ? 63 - s : s; }
@@ -93,6 +129,8 @@
       function total() { var t = 0; Object.keys(prog.stars).forEach(function (k) { t += prog.stars[k]; }); return t; }
       return {
         tap: function (x, y) {
+          if (quiz) { if (!quiz.done) quizTap(x, y); return; }
+          if (picking && x >= QB.x && x <= QB.x + QB.w && y >= QB.y && y <= QB.y + QB.h) { c.fx('click'); quizStart(); return; }
           if (picking) {
             var i = Math.floor((y - LY) / ROW);
             if (y >= LY && i >= 0 && i < OPEN.length && x > 10 && x < W - 10) { c.fx('click'); load(i); }
@@ -105,10 +143,11 @@
           if (sel >= 0) { var pick = moves.filter(function (m) { return m.from === sel && m.to === s; }); if (pick.length) { tryMove(pick[0]); return; } }
           if (moves.some(function (m) { return m.from === s; })) { sel = s; c.fx('click'); } else sel = -1;
         },
-        lines: function () { return [['Openings learned', learned], ['Stars', total() + ' / ' + OPEN.length * 3]]; },
-        label: function () { return picking ? 'PICK AN OPENING' : OPEN[idx][0]; },
+        lines: function () { return quiz ? [] : [['Openings learned', learned], ['Stars', total() + ' / ' + OPEN.length * 3]]; },
+        label: function () { return quiz ? 'OPENING QUIZ' : picking ? 'PICK AN OPENING' : OPEN[idx][0]; },
         update: function (dt) {
           if (flash > 0) flash -= dt;
+          if (quiz) { if (!quiz.done && quiz.chosen >= 0) { quiz.t -= dt; if (quiz.t <= 0) { if (quiz.lives <= 0) quizEnd(); else quizNext(); } } return; }
           if (wait > 0) {
             wait -= dt; if (wait > 0) return;
             if (replyDue) { replyDue = false; apply(line[ply]); if (ply >= line.length) finished(); return; }
@@ -117,7 +156,29 @@
         },
         draw: function (g) {
           g.fillStyle = flash > 0 ? '#3a1420' : '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
+          if (quiz) {   // v6.8 the quiz screen: the position after a whole line, gold at the bottom, four names below
+            for (var qq = 0; qq < 64; qq++) {
+              var qx = OX + (qq & 7) * CS, qy = OY + (qq >> 3) * CS;
+              g.fillStyle = ((qq & 7) + (qq >> 3)) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(qx, qy, CS, CS);
+              if (quiz.st && quiz.st.b[qq]) g.drawImage(sprite(quiz.st.b[qq]), qx + 1, qy + 1, CS - 2, CS - 2);
+            }
+            g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
+            c.text(g, 'STREAK ' + quiz.streak, 8, 30, 2, '#ffe680');
+            for (var hk = 0; hk < 3; hk++) { g.fillStyle = hk < quiz.lives ? '#ff5a6a' : '#4a3d55'; var hx = W - 74 + hk * 22; g.fillRect(hx + 2, 30, 5, 5); g.fillRect(hx + 9, 30, 5, 5); g.fillRect(hx, 34, 16, 6); g.fillRect(hx + 3, 40, 10, 3); g.fillRect(hx + 6, 43, 4, 2); }
+            c.text(g, 'BEST ' + (prog.quizBest || 0), 8, 50, 1, '#bbb');
+            for (var bi = 0; bi < 4; bi++) {
+              var bb = quizBtn(bi), id = quiz.q.choices[bi], col = '#3a2f48';
+              if (quiz.chosen >= 0) { if (id === quiz.q.answer) col = '#2f8a3c'; else if (id === quiz.chosen) col = '#a12f3a'; }
+              g.fillStyle = col; g.fillRect(bb.x, bb.y, bb.w, bb.h);
+              g.fillStyle = OPEN[id][1] === 'w' ? '#f7c936' : '#9d7ad0'; g.fillRect(bb.x, bb.y, 4, bb.h);
+              c.ctext(g, OPEN[id][0], bb.x + bb.w / 2 + 2, bb.y + 8, 1, '#fff');
+            }
+            return;
+          }
           if (picking) {
+            g.fillStyle = '#1a1420'; g.fillRect(QB.x, QB.y, QB.w, QB.h); g.fillStyle = '#5ec46a'; g.fillRect(QB.x + 2, QB.y + 2, QB.w - 4, QB.h - 4);
+            c.ctext(g, 'QUIZ', QB.x + QB.w / 2, QB.y + 4, 2, '#1a1420');
+            c.text(g, 'TAP ONE TO LEARN IT', 10, 25, 1, '#fff'); c.text(g, prog.quizBest ? 'QUIZ BEST ' + prog.quizBest : 'OR NAME THAT OPENING', 10, 36, 1, '#7dff8a');
             OPEN.forEach(function (o, i) {
               var y0 = LY + i * ROW, sn = prog.stars[i] || 0;
               g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(10, y0, W - 20, ROW - 3);
