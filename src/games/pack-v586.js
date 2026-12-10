@@ -63,7 +63,14 @@
     var px = predictX(p, Y0 + 48);
     m.tx = px === null ? W / 2 + (p.x - W / 2) * 0.4 : Math.max(GOAL[0] - 10, Math.min(GOAL[1] + 10, px)); m.ty = Y0 + 44;
   }
-  var api = { W: W, H: H, X0: X0, X1: X1, Y0: Y0, Y1: Y1, MID: MID, PR: PR, MR: MR, GOAL: GOAL, STEP: STEP, WIN: WIN, makeState: makeState, clampMallet: clampMallet, serve: serve, step: step, predictX: predictX, ai: ai };
+  // v5.87 1-player records in save.stats.hockey: games, wins, wins vs HARD, best winning margin, best run of goals vs HARD
+  function record(stats, r) {
+    var h = stats.hockey = stats.hockey || { games: 0, wins: 0, hardWins: 0, bestMargin: 0, bestRunHard: 0 };
+    if (r.done) { h.games++; if (r.my > r.their) { h.wins++; if (r.hard) h.hardWins++; h.bestMargin = Math.max(h.bestMargin, r.my - r.their); } }
+    if (r.hard) h.bestRunHard = Math.max(h.bestRunHard || 0, r.run || 0);
+    return h;
+  }
+  var api = { record: record, W: W, H: H, X0: X0, X1: X1, Y0: Y0, Y1: Y1, MID: MID, PR: PR, MR: MR, GOAL: GOAL, STEP: STEP, WIN: WIN, makeState: makeState, clampMallet: clampMallet, serve: serve, step: step, predictX: predictX, ai: ai };
   if (typeof window !== 'undefined') window.PCHockey = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -80,16 +87,21 @@
       g.fillStyle = '#111'; g.beginPath(); g.arc(40, 30, 4, 0, 7); g.fill();
     },
     make: function (c) {
-      var K = window.PCHockey, S = K.makeState(), score = [0, 0], mode = PCDuelMode.start('hockey'), wait = 1.2, fingers = {}, acc = 0, over = false;
+      var K = window.PCHockey, S = K.makeState(), score = [0, 0], mode = PCDuelMode.start('hockey'), wait = 1.2, fingers = {}, acc = 0, over = false, run = 0, bestRun = 0;
+      var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
       function names() { return mode === 1 ? ['YOU', 'RUMBLE'] : ['GOLD', 'BLUE']; }
       function goal(who) {
         score[who]++; c.fx('crystal'); c.buzz([25, 30, 25]);
         if (who === 0 && mode === 1) c.add(100);
+        run = who === 0 ? run + 1 : 0; bestRun = Math.max(bestRun, run);
+        var hardNow = mode === 1 && PCDuelMode.isHard('hockey');
+        if (hardNow && who === 0 && run === 3) { K.record(SV.stats, { hard: true, run: 3 }); if (window.PacCraft && PacCraft.persist) PacCraft.persist(); c.say('HAT TRICK!', '3 IN A ROW', 1.4); c.fx('extralife'); }   // saved right away
         c.say(names()[who] + (who === 0 && mode === 1 ? ' SCORE!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
         if (score[0] >= K.WIN || score[1] >= K.WIN) {
-          over = true; var w = score[0] > score[1] ? 0 : 1;
+          over = true; var w = score[0] > score[1] ? 0 : 1, hrec = null;
+          if (mode === 1) { hrec = K.record(SV.stats, { done: true, hard: PCDuelMode.isHard('hockey'), my: score[0], their: score[1], run: bestRun }); if (window.PacCraft && PacCraft.persist) PacCraft.persist(); }
           if (mode === 1 && w === 0) { c.add(PCDuelMode.isHard('hockey') ? 500 : 300); c.ore(c.oreRoll(), c.W / 2, 200); }
-          c.fx('extralife'); c.end(mode === 1 ? w === 0 : true, names()[w] + (w === 0 && mode === 1 ? ' WIN ' : ' WINS ') + Math.max(score[0], score[1]) + ' - ' + Math.min(score[0], score[1]) + '!', null, { winner: w });
+          c.fx('extralife'); c.end(mode === 1 ? w === 0 : true, names()[w] + (w === 0 && mode === 1 ? ' WIN ' : ' WINS ') + Math.max(score[0], score[1]) + ' - ' + Math.min(score[0], score[1]) + '!', hrec ? [['Rumble', PCDuelMode.isHard('hockey') ? 'Hard' : 'Easy'], ['Record', hrec.wins + (hrec.wins === 1 ? ' win' : ' wins') + ' in ' + hrec.games + (hrec.games === 1 ? ' game' : ' games')], ['Most goals in a row', String(bestRun)]] : null, { winner: w });
           return;
         }
         K.serve(S, who === 0 ? 1 : 0); wait = 1;
