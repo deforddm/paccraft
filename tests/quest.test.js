@@ -118,4 +118,17 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(Object.assign({ hi: { stack: 1 }, chessOpen: { stars: st } }, done), {}, today, gs).game === 'stack', 'far medal as fallback');
   ok(N(Object.assign({ chessOpen: { stars: st } }, done), {}, today, gs).game === 'snake', 'untried game last');
   const allGold = { snake: 3, stack: 3 }; ok(N(Object.assign({ hi: { snake: 1e6, stack: 1e6 }, chessOpen: { stars: st }, stats: { plays: { snake: 1, stack: 1, chessday: 1, bosstower: 1, chessopen: 1 } } }, done), { medals: allGold }, today, gs) === null, 'nothing left gives null'); }
+// v5.56 Up next: Marathon Hard (unlocked, never played) and Puzzle Rush (never played or best under 10) come after Daily and Nightmare
+{ const N = R.pickNext, today = '2026-12-09', done = { chessDay: { last: today, streak: 1 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bosstower', name: 'Boss Tower' }, { id: 'chessrush', name: 'Puzzle Rush' }, { id: 'snake', name: 'Snake' }];
+  ok(N({}, { marBest: 450 }, today, gs).game === 'chessday', 'daily still first');
+  ok(N(Object.assign({ tower: { rushWins: 1, nmWins: 0 } }, done), { marBest: 450 }, today, gs).game === 'bosstower', 'nightmare still before marathon hard');
+  ok(N(done, { marBest: 450 }, today, gs).game === 'marhard', 'marathon hard once unlocked');
+  ok(N(done, { marBest: 450, marHardRuns: 1 }, today, gs).game === 'chessrush', 'puzzle rush after a hard run');
+  ok(N(done, { marBest: 100 }, today, gs).game === 'chessrush', 'locked marathon hard is skipped');
+  const r9 = N(Object.assign({ chessRush: { best: 9 }, stats: { plays: { chessrush: 2 } } }, done), {}, today, gs);
+  ok(r9.game === 'chessrush' && /best is 9/.test(r9.sub), 'puzzle rush best under 10');
+  ok(N(Object.assign({ chessRush: { best: 10 }, stats: { plays: { chessrush: 2 } } }, done), {}, today, gs).game === 'snake', 'puzzle rush skipped at 10, never-played game next');
+  ok(N(done, {}, today, gs.filter(g => g.id !== 'chessrush')).game === 'snake', 'no puzzle rush cabinet, no puzzle rush step');
+}
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
