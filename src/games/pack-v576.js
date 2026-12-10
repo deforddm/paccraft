@@ -92,14 +92,36 @@
     var spin = Math.max(-1, Math.min(1, dev / 40));   // a swipe that bows out to one side hooks back the other way
     return { x: Math.max(LANE_L + BALL_R, Math.min(LANE_R - BALL_R, a[0])), vx: speed * dx / len, vy: speed * dy / len, spin: spin };
   }
-  var api = { rack: rack, score: score, progress: progress, mark: mark, makeRoll: makeRoll, stepRoll: stepRoll, knocked: knocked, simRoll: simRoll, launchFrom: launchFrom, LANE_L: LANE_L, LANE_R: LANE_R, FOUL_Y: FOUL_Y };
+  // v5.77 Rumble's ball: aim at the pocket on a full rack, otherwise at the middle of what is left, with some wobble
+  function rumbleLaunch(standing, rnd, wobble) {
+    rnd = rnd || Math.random; wobble = wobble == null ? 1.6 : wobble;   // 1.6 averages about 155
+    var pins = rack(), left = standing.map(function (i) { return pins[i]; }), tx = 160;
+    if (standing.length === 10) tx = 166; else if (left.length) tx = left.reduce(function (s, p) { return s + p.x; }, 0) / left.length;
+    var g = function () { return (rnd() + rnd() + rnd() - 1.5) * 2; };   // roughly -3..3, bell shaped
+    var x = Math.max(LANE_L + BALL_R, Math.min(LANE_R - BALL_R, tx + g() * 6 * wobble));
+    return { x: x, vx: g() * 8 * wobble, vy: -(430 + rnd() * 60), spin: g() * 0.1 * wobble };
+  }
+  // longest run of strikes in one game's rolls
+  function strikeRun(rolls) {
+    var best = 0, run = 0;
+    for (var i = 0; i < rolls.length; i++) {
+      var fresh = i === 0 || progress(rolls.slice(0, i)).fresh;   // a strike is 10 on the first ball at a full rack
+      if (fresh && rolls[i] === 10) { run++; best = Math.max(best, run); } else run = 0;
+    }
+    return best;
+  }
+  function recordGame(stats, rolls) {   // kept in save.stats.bowl: games, best, total, longest strike run
+    var b = stats.bowl = stats.bowl || { games: 0, best: 0, total: 0, run: 0 }, t = score(rolls).total;
+    b.games++; b.total += t; b.best = Math.max(b.best, t); b.run = Math.max(b.run, strikeRun(rolls)); return b;
+  }
+  var api = { rumbleLaunch: rumbleLaunch, strikeRun: strikeRun, recordGame: recordGame, rack: rack, score: score, progress: progress, mark: mark, makeRoll: makeRoll, stepRoll: stepRoll, knocked: knocked, simRoll: simRoll, launchFrom: launchFrom, LANE_L: LANE_L, LANE_R: LANE_R, FOUL_Y: FOUL_Y };
   if (typeof window !== 'undefined') window.PCBowling = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
   PCMini.reg({
     id: 'bowling', name: 'Block Bowling', cat: 'skill', medals: [100, 160, 220], music: 'meadow', lives: 0, noLevel: true,
     w: 320, h: 420,
-    blurb: 'Ten frames of bowling! Swipe up from where you want the ball to start. A faster swipe rolls harder, and a curved swipe makes the ball hook. Strikes and spares score bonus points.',
+    blurb: 'Ten frames of bowling - on your own or VS RUMBLE! Swipe up from where you want the ball to start. A faster swipe rolls harder, and a curved swipe makes the ball hook. Strikes and spares score bonus points.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -108,72 +130,118 @@
       g.fillStyle = '#3f5fd0'; g.fillRect(28, 36, 8, 8); g.fillStyle = '#9fb8ff'; g.fillRect(29, 37, 3, 3);
     },
     make: function (c) {
-      var W = c.W, H = c.H, B = window.PCBowling, rolls = [], standing = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], R = null, swipe = null, wait = 0, credited = 0, strikes = 0, spares = 0, lastKnock = 0, resetNext = false;
-      function cardTotal() { return B.score(rolls).total; }
-      function credit() { var t = cardTotal(); if (t > credited) { c.add(t - credited); credited = t; } }
+      var W = c.W, H = c.H, B = window.PCBowling, FULL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
+      var DM = window.PCDuelMode || { last: {} }, inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('bowling'));
+      var mode = inMar ? 'solo' : DM.last && DM.last.bowling, picking = !mode;   // v5.77: SOLO or VS RUMBLE
+      var P = [], cur = 0, R = null, swipe = null, wait = 0, credited = 0, strikes = 0, spares = 0, over = false, pending = false;
+      function player() { return { rolls: [], standing: FULL.slice(), resetNext: false }; }
+      function begin(m) {
+        mode = m; picking = false; if (DM.last && !inMar) DM.last.bowling = m;
+        P = m === 'vs' ? [player(), player()] : [player()]; cur = 0;
+        c.say(m === 'vs' ? 'VS RUMBLE' : 'BLOCK BOWLING', m === 'vs' ? 'TAKE TURNS - HIGH SCORE WINS' : 'TEN FRAMES', 1.4);
+      }
+      if (mode) begin(mode);
+      function me() { return P[0]; } function who() { return P[cur]; }
+      function credit() { var t = B.score(me().rolls).total; if (t > credited) { c.add(t - credited); credited = t; } }
+      function pickNext() {   // in VS mode whoever is behind on frames bowls next; you go first in each frame
+        if (P.length === 1) return 0;
+        var a = B.progress(P[0].rolls), b = B.progress(P[1].rolls);
+        if (a.done) return 1; if (b.done) return 0;
+        return a.frame <= b.frame ? 0 : 1;
+      }
       function endRoll() {
-        var down = B.knocked(R), n = down.length, before = B.progress(rolls), wasFresh = standing.length === 10;
-        rolls.push(n); lastKnock = n;
-        standing = standing.filter(function (i) { return down.indexOf(i) < 0; });
-        var strike = wasFresh && n === 10, spare = !wasFresh && standing.length === 0;
-        if (strike) { strikes++; c.say('STRIKE!', null, 1.4); c.fx('boom'); c.buzz([30, 40, 60]); if (strikes % 2 === 1) c.ore(c.oreRoll(), W / 2, 200); }
-        else if (spare) { spares++; c.say('SPARE!', null, 1.2); c.fx('extralife'); }
-        else if (n === 0) c.say(R.ball.gutter ? 'GUTTER BALL' : 'MISS', null, 1);
-        else c.say(n + (n === 1 ? ' PIN' : ' PINS'), null, 0.9);
-        credit();
-        var p = B.progress(rolls);
-        if (p.done) { wait = 1.6; R = null; return; }
-        resetNext = p.fresh; wait = 1.3;
+        var pl = who(), down = B.knocked(R), n = down.length, wasFresh = pl.standing.length === 10, rum = cur === 1;
+        pl.rolls.push(n); pl.standing = pl.standing.filter(function (i) { return down.indexOf(i) < 0; });
+        var strike = wasFresh && n === 10, spare = !wasFresh && pl.standing.length === 0, nm = rum ? 'RUMBLE: ' : '';
+        if (strike) { if (!rum) { strikes++; if (strikes % 2 === 1) c.ore(c.oreRoll(), W / 2, 200); c.buzz([30, 40, 60]); } c.say(nm + 'STRIKE!', null, 1.4); c.fx('boom'); }
+        else if (spare) { if (!rum) spares++; c.say(nm + 'SPARE!', null, 1.2); c.fx('extralife'); }
+        else if (n === 0) c.say(nm + (R.ball.gutter ? 'GUTTER BALL' : 'MISS'), null, 1);
+        else c.say(nm + n + (n === 1 ? ' PIN' : ' PINS'), null, 0.9);
+        if (!rum) credit();
+        var p = B.progress(pl.rolls); pl.resetNext = p.fresh || p.done; R = null; wait = 1.3; pending = true;
+      }
+      function finish() {
+        over = true;
+        var t = B.score(me().rolls).total, b = B.recordGame(SV.stats, me().rolls); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        if (t === 300) c.ore('diamond', W / 2, 200);
+        if (P.length === 2) {
+          var r = B.score(P[1].rolls).total, win = t > r;
+          if (win) c.ore(c.oreRoll(), W / 2, 220);
+          c.end(win, win ? 'YOU BEAT RUMBLE ' + t + ' TO ' + r + '!' : t === r ? 'A TIE - ' + t + ' EACH' : 'RUMBLE WINS ' + r + ' TO ' + t, [['Rumble', String(r)], ['Best game', String(b.best)]]);
+        } else c.end(t >= 100, t === 300 ? 'PERFECT GAME!' : 'FINAL SCORE ' + t, [['Best game', String(b.best)], ['Average', String(Math.round(b.total / b.games))]]);
       }
       function nextBall() {
-        R = null; if (resetNext) standing = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; resetNext = false;
-        if (B.progress(rolls).done) {
-          var t = cardTotal();
-          if (t === 300) c.ore('diamond', W / 2, 200);
-          c.end(t >= 100, t === 300 ? 'PERFECT GAME!' : 'FINAL SCORE ' + t);
-        }
+        var pl = who(); if (pl.resetNext) { pl.standing = FULL.slice(); pl.resetNext = false; }
+        if (P.every(function (q) { return B.progress(q.rolls).done; })) { finish(); return; }
+        var was = cur; cur = pickNext();
+        var np = who(); if (np.resetNext) { np.standing = FULL.slice(); np.resetNext = false; }
+        if (P.length === 2 && cur !== was) c.say(cur ? 'RUMBLE BOWLS' : 'YOUR TURN', 'FRAME ' + (B.progress(np.rolls).frame + 1), 1);
+        if (cur === 1) wait = 1.2;   // Rumble rolls after a short pause
       }
       function drawPin(g, x, y) { g.fillStyle = '#1a1420'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#f4f0e6'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#d8322b'; g.fillRect(x - 4, y - 1, 8, 2); g.fillStyle = '#fff'; g.fillRect(x - 3, y - 3, 2, 2); }
+      function card(g, rolls, y, h, edge, active) {   // ten boxes; h 32 shows two lines, h 24 is the compact VS card
+        var sc = B.score(rolls), pr = B.progress(rolls);
+        for (var f = 0; f < 10; f++) {
+          var x0 = 4 + f * 31.2, w = f === 9 ? 31 : 30, mk = B.mark(rolls, f), fr = sc.frames[f], on = active && pr.frame === f && !pr.done;
+          g.fillStyle = on ? '#f7c936' : edge; g.fillRect(x0, y, w, h); g.fillStyle = '#f4f0e6'; g.fillRect(x0 + 1, y + 1, w - 2, h - 2);
+          g.fillStyle = '#1a1420'; g.fillRect(x0 + 1, y + Math.round(h / 2) - 1, w - 2, 1);
+          mk.forEach(function (m, k) { c.text(g, m, x0 + 3 + k * 9, y + 3, 1, m === 'X' || m === '/' ? '#d8322b' : '#1a1420'); });
+          if (fr && fr.total != null) c.ctext(g, String(fr.total), x0 + w / 2, y + Math.round(h / 2) + 2, 1, '#1a1420');
+        }
+      }
+      var cardsTop = function () { return P.length === 2 ? 76 : 62; };
       return {
-        tap: function (x, y) { if (R || wait > 0 || B.progress(rolls).done) return; if (y > 230) swipe = [[x, y, c.time]]; },
+        tap: function (x, y) {
+          if (picking) { if (y > 130 && y < 200 && x > 30 && x < W - 30) { c.fx('click'); begin('solo'); } else if (y > 214 && y < 284 && x > 30 && x < W - 30) { c.fx('click'); begin('vs'); } return; }
+          if (R || wait > 0 || over || cur !== 0 || B.progress(me().rolls).done) return; if (y > 230) swipe = [[x, y, c.time]];
+        },
         drag: function (x, y) { if (swipe) swipe.push([x, y, c.time]); },
         up: function () {
           if (!swipe) return; var L = B.launchFrom(swipe); swipe = null;
           if (!L) { c.say('SWIPE UP TO ROLL', null, 0.9); return; }
-          R = B.makeRoll(standing, L); c.fx('go');
+          R = B.makeRoll(who().standing, L); c.fx('go');
         },
-        lines: function () { return [['Strikes', String(strikes)], ['Spares', String(spares)]]; },
-        label: function () { var p = B.progress(rolls); return p.done ? 'FINAL' : 'FRAME ' + (p.frame + 1) + ' BALL ' + (p.ball + 1); },
+        a: function () { if (picking) begin('solo'); },
+        b: function () { if (picking) begin('vs'); },
+        lines: function () { return picking ? [] : [['Strikes', String(strikes)], ['Spares', String(spares)]]; },
+        label: function () { if (picking) return 'PICK A MODE'; var p = B.progress(who().rolls); return p.done ? 'FINAL' : (P.length === 2 ? (cur ? 'RUMBLE ' : 'YOU ') : 'FRAME ') + (P.length === 2 ? 'F' : '') + (p.frame + 1) + ' BALL ' + (p.ball + 1); },
         update: function (dt) {
-          if (wait > 0) { wait -= dt; if (wait <= 0) nextBall(); return; }
+          if (picking || over) return;
+          if (wait > 0) { wait -= dt; if (wait <= 0) { if (pending) { pending = false; nextBall(); } if (!over && cur === 1 && !R && wait <= 0) R = B.makeRoll(who().standing, B.rumbleLaunch(who().standing)); } return; }
           if (R) { for (var k = 0; k < 4; k++) { var h = B.stepRoll(R, dt / 4); if (h && !R.hitSound) { R.hitSound = true; c.fx('bonk'); } if (R.over) break; } if (R.over) endRoll(); }
         },
         draw: function (g) {
           g.fillStyle = '#2a1e14'; g.fillRect(0, 0, W, H);
-          g.fillStyle = '#1b1410'; g.fillRect(B.LANE_L - 16, 62, 16, 318); g.fillRect(B.LANE_R, 62, 16, 318);
-          g.fillStyle = '#c99a5a'; g.fillRect(B.LANE_L, 62, B.LANE_R - B.LANE_L, 318);
-          g.fillStyle = '#b5874c'; for (var x = B.LANE_L + 6; x < B.LANE_R; x += 10) g.fillRect(x, 62, 1, 318);
+          if (picking) {
+            c.ctext(g, 'BLOCK BOWLING', W / 2, 70, 3, '#fff');
+            [['SOLO', 'TEN FRAMES - BEAT YOUR BEST', '#3f9a4a', 130], ['VS RUMBLE', 'TAKE TURNS - HIGH SCORE WINS', '#7a4ad0', 214]].forEach(function (b) {
+              g.fillStyle = b[2]; g.fillRect(30, b[3], W - 60, 70); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(30, b[3] + 64, W - 60, 6);
+              c.ctext(g, b[0], W / 2, b[3] + 14, 3, '#fff'); c.ctext(g, b[1], W / 2, b[3] + 46, 1, '#fff');
+            });
+            var bs = SV.stats.bowl; c.ctext(g, bs && bs.games ? 'BEST GAME ' + bs.best + ' - AVERAGE ' + Math.round(bs.total / bs.games) : 'SWIPE UP TO BOWL', W / 2, 304, 1, '#ffe680');
+            return;
+          }
+          var top = cardsTop();
+          g.fillStyle = '#1b1410'; g.fillRect(B.LANE_L - 16, top, 16, 380 - top); g.fillRect(B.LANE_R, top, 16, 380 - top);
+          g.fillStyle = '#c99a5a'; g.fillRect(B.LANE_L, top, B.LANE_R - B.LANE_L, 380 - top);
+          g.fillStyle = '#b5874c'; for (var x = B.LANE_L + 6; x < B.LANE_R; x += 10) g.fillRect(x, top, 1, 380 - top);
           g.fillStyle = '#6a3a1a'; for (var a = 0; a < 7; a++) g.fillRect(118 + a * 14, 250, 4, 8);   // aiming arrows
           g.fillStyle = '#d8322b'; g.fillRect(B.LANE_L, B.FOUL_Y + 8, B.LANE_R - B.LANE_L, 2);
-          var pins = R ? R.pins : B.rack().map(function (p, i) { return { x: p.x, y: p.y, i: i }; }).filter(function (p) { return standing.indexOf(p.i) >= 0; });
+          var pins = R ? R.pins : B.rack().map(function (p, i) { return { x: p.x, y: p.y, i: i }; }).filter(function (p) { return (who().resetNext ? FULL : who().standing).indexOf(p.i) >= 0; });
           pins.forEach(function (p) { drawPin(g, Math.round(p.x), Math.round(p.y)); });
           var bx = R ? R.ball.x : swipe ? Math.max(B.LANE_L + 8, Math.min(B.LANE_R - 8, swipe[0][0])) : 160, by = R ? R.ball.y : B.FOUL_Y;
-          if (!B.progress(rolls).done && (R || wait <= 0)) {
-            g.fillStyle = '#1a1420'; g.beginPath(); g.arc(bx, by, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3f5fd0'; g.beginPath(); g.arc(bx, by, 8, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#9fb8ff'; g.fillRect(Math.round(bx) - 4, Math.round(by) - 4, 3, 3);
+          if (!over && (R || wait <= 0)) {
+            g.fillStyle = '#1a1420'; g.beginPath(); g.arc(bx, by, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = cur ? '#a3342a' : '#3f5fd0'; g.beginPath(); g.arc(bx, by, 8, 0, Math.PI * 2); g.fill();
+            g.fillStyle = cur ? '#ff9a8a' : '#9fb8ff'; g.fillRect(Math.round(bx) - 4, Math.round(by) - 4, 3, 3);
           }
           if (swipe && swipe.length > 1) { g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.beginPath(); swipe.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.stroke(); }
-          // scorecard: ten boxes across the top
-          var sc = B.score(rolls);
-          for (var f = 0; f < 10; f++) {
-            var x0 = 4 + f * 31.2, w = f === 9 ? 31 : 30, mk = B.mark(rolls, f), fr = sc.frames[f], cur = B.progress(rolls).frame === f && !B.progress(rolls).done;
-            g.fillStyle = cur ? '#f7c936' : '#1a1420'; g.fillRect(x0, 24, w, 32); g.fillStyle = '#f4f0e6'; g.fillRect(x0 + 1, 25, w - 2, 30);
-            g.fillStyle = '#1a1420'; g.fillRect(x0 + 1, 35, w - 2, 1);
-            mk.forEach(function (m, k) { c.text(g, m, x0 + 3 + k * 9, 27, 1, m === 'X' || m === '/' ? '#d8322b' : '#1a1420'); });
-            if (fr && fr.total != null) c.ctext(g, String(fr.total), x0 + w / 2, 41, 1, '#1a1420');
-          }
-          if (!R && wait <= 0 && !B.progress(rolls).done && !swipe) { c.ctext(g, 'SWIPE UP TO ROLL', W / 2, 392, 1, '#ffe680'); c.ctext(g, 'CURVE YOUR SWIPE TO HOOK', W / 2, 404, 1, '#bbb'); }
-          c.text(g, 'TOTAL', 232, 66, 1, '#bbb'); c.text(g, String(sc.total), 232, 78, 2, '#ffe680');
+          if (P.length === 2) { card(g, P[0].rolls, 24, 24, '#f7c936', cur === 0); card(g, P[1].rolls, 50, 24, '#9d7ad0', cur === 1); }
+          else card(g, P[0].rolls, 24, 32, '#1a1420', true);
+          if (cur === 0 && !R && wait <= 0 && !over && !swipe && !B.progress(me().rolls).done) { c.ctext(g, 'SWIPE UP TO ROLL', W / 2, 392, 1, '#ffe680'); c.ctext(g, 'CURVE YOUR SWIPE TO HOOK', W / 2, 404, 1, '#bbb'); }
+          if (cur === 1 && !over) c.mon(g, 'rumble', 242, top + 30, 26, 2);
+          c.text(g, P.length === 2 ? 'YOU' : 'TOTAL', 232, top + 4, 1, '#bbb'); c.text(g, String(B.score(me().rolls).total), 232, top + 16, 2, '#ffe680');
+          if (P.length === 2) { c.text(g, 'RUMBLE', 232, top + 64, 1, '#c9a0ff'); c.text(g, String(B.score(P[1].rolls).total), 232, top + 76, 2, '#c9a0ff'); }
         }
       };
     }
