@@ -93,4 +93,18 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(T('openings').test({ chessOpen: { stars: st } }, P0) && !T('openings').test({ chessOpen: { stars: Object.assign({}, st, { 4: 2 }) } }, P0), 'openings trophy');
   ok(!T('lv15').test({ stats: { maxLv: { snake: 14 } } }, P0) && T('lv15').test({ stats: { maxLv: { snake: 3, racer: 15 } } }, P0), 'level 15 trophy');
   ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => { try { return T(id).test({}, P0) === false; } catch (e) { return false; } }), 'empty save earns none and never throws'); }
+// v5.44 Up next picker
+{ const N = R.pickNext, gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bosstower', name: 'Boss Tower' }, { id: 'snake', name: 'Snake' }, { id: 'stack', name: 'Stack' }, { id: 'chessopen', name: 'Opening School' }], today = '2026-12-09';
+  ok(N({}, {}, today, gs).game === 'chessday', 'daily puzzle first');
+  const done = { chessDay: { last: today, streak: 3 } };
+  ok(N(Object.assign({ tower: { rushWins: 1, nmWins: 0 } }, done), {}, today, gs).game === 'bosstower', 'nightmare next after rush');
+  const S1 = Q.MEDALS.snake, S2 = Q.MEDALS.stack;
+  const near = N(Object.assign({ hi: { snake: S1[1] - 10, stack: Math.floor(S2[0] / 4) } }, done), { medals: { snake: 1 } }, today, gs);
+  ok(near.game === 'snake' && /SILVER/.test(near.title) && /10 more/.test(near.sub), 'closest medal (' + near.title + ' / ' + near.sub + ')');
+  const op = N(Object.assign({ hi: { stack: 1 } }, done), {}, today, gs);
+  ok(op.game === 'chessopen', 'opening school when no medal is close');
+  const st = {}; for (let i = 0; i < 11; i++) st[i] = 3;
+  ok(N(Object.assign({ hi: { stack: 1 }, chessOpen: { stars: st } }, done), {}, today, gs).game === 'stack', 'far medal as fallback');
+  ok(N(Object.assign({ chessOpen: { stars: st } }, done), {}, today, gs).game === 'snake', 'untried game last');
+  const allGold = { snake: 3, stack: 3 }; ok(N(Object.assign({ hi: { snake: 1e6, stack: 1e6 }, chessOpen: { stars: st }, stats: { plays: { snake: 1, stack: 1, chessday: 1, bosstower: 1, chessopen: 1 } } }, done), { medals: allGold }, today, gs) === null, 'nothing left gives null'); }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
