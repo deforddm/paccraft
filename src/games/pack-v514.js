@@ -4,8 +4,10 @@
   var R = PCMini.reg;
   // v5.20 shared "1 PLAYER vs RUMBLE / 2 PLAYERS" chooser shown at the start of a duel match
   window.PCDuelMode = {
+    last: {},     // v5.21: the choice per game is kept for Play Again and cleared when you go back to the arcade (cab.js quit)
+    start: function (id) { return this.last[id] || 0; },
     btns: function (W, H) { return [{ y: H / 2 - 74, h: 58, t: '1 PLAYER', s: 'VS RUMBLE', m: 1, col: '#f7c936' }, { y: H / 2 + 12, h: 58, t: '2 PLAYERS', s: 'ON ONE PHONE', m: 2, col: '#7ec8ff' }]; },
-    pick: function (c, x, y) { var m = 0; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) m = b.m; }); if (m) c.fx('click'); return m; },
+    pick: function (c, x, y, id) { var m = 0; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) m = b.m; }); if (m) { c.fx('click'); if (id) this.last[id] = m; } return m; },
     draw: function (c, g) {
       var W = c.W, H = c.H; g.fillStyle = 'rgba(10,6,16,0.72)'; g.fillRect(0, 0, W, H);
       c.ctext(g, 'WHO IS PLAYING?', W / 2, H / 2 - 110, 2, '#fff');
@@ -29,7 +31,7 @@
     },
     make: function (c) {
       var W = c.W, H = c.H, T = c.T, WIN = 7, PW = 60;
-      var p1 = W / 2, p2 = W / 2, s1 = 0, s2 = 0, hits = 0, rally = 0, best = 0, wait = 1.2, fingers = {}, mode = 0, aiErr = 0;   // mode 1 = vs Rumble, 2 = two players
+      var p1 = W / 2, p2 = W / 2, s1 = 0, s2 = 0, hits = 0, rally = 0, best = 0, wait = 1.2, fingers = {}, mode = PCDuelMode.start('duel'), aiErr = 0;   // mode 1 = vs Rumble, 2 = two players
       var b = { x: W / 2, y: H / 2, vx: 0, vy: 0 }, Y1 = H - 40, Y2 = 52;
       function serve(dir) { var a = c.rnd(-0.5, 0.5), s = 190; b.x = W / 2; b.y = H / 2; b.vx = Math.sin(a) * s; b.vy = dir * Math.cos(a) * s; wait = 1; rally = 0; aiErr = c.rnd(-22, 22); }
       function blueName() { return mode === 1 ? 'RUMBLE' : 'BLUE'; }
@@ -42,12 +44,12 @@
       serve(1);
       function steer(x, y) { if (y > H / 2) p1 = x; else p2 = x; }
       return {
-        multi: function (id, phase, x, y) { if (!mode) { if (phase === 'down') mode = PCDuelMode.pick(c, x, y); return; } if (phase === 'up') { delete fingers[id]; return; } if (phase === 'down') fingers[id] = (y > H / 2 || mode === 1) ? 1 : 2; if (fingers[id] === 1) p1 = x; else if (fingers[id] === 2) p2 = x; },
+        multi: function (id, phase, x, y) { if (!mode) { if (phase === 'down') mode = PCDuelMode.pick(c, x, y, 'duel'); return; } if (phase === 'up') { delete fingers[id]; return; } if (phase === 'down') fingers[id] = (y > H / 2 || mode === 1) ? 1 : 2; if (fingers[id] === 1) p1 = x; else if (fingers[id] === 2) p2 = x; },
         lines: function () { return [[mode === 1 ? 'You' : 'Gold player', s1], [mode === 1 ? 'Rumble' : 'Blue player', s2], ['Longest rally', best]]; },
         label: function () { return s1 + ' - ' + s2; },
         update: function (dt) {
           if (c.dir === 1) p1 -= 260 * dt; if (c.dir === 3) p1 += 260 * dt;     // keyboard moves the gold (bottom) plank
-          if (!mode) { if (c.a) mode = 1; return; }
+          if (!mode) { if (c.a) mode = PCDuelMode.last.duel = 1; return; }
           if (mode === 1) {     // Rumble follows the ball on its way up, with a little wobble so it can be beaten
             var tgt = b.vy < 0 ? b.x + aiErr : W / 2, sp = 150 + Math.min(80, (s1 + s2) * 8);
             p2 += c.clamp(tgt - p2, -sp * dt, sp * dt);

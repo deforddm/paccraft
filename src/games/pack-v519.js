@@ -45,7 +45,7 @@
       var W = c.W, H = c.H, T = c.T, WIN = 5, SPEED = 70, SHOT = 170, RAD = 7;
       var COLS2 = ['#f7c936', '#7ec8ff'], NAMES = ['GOLD', 'BLUE'];
       var START = [[2.5 * CELL, TOP + 16.5 * CELL, -Math.PI / 2], [13.5 * CELL, TOP + 2.5 * CELL, Math.PI / 2]];
-      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0, mode = 0, ai = { t: 0, wander: 0, lastX: 0, lastY: 0, stuck: 0 };   // v5.20 mode 1 = vs Rumble, 2 = two players
+      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0, mode = PCDuelMode.start('tankduel'), ai = { t: 0, wander: 0, lastX: 0, lastY: 0, stuck: 0 };   // v5.20 mode 1 = vs Rumble, 2 = two players
       var layer = document.createElement('canvas'); layer.width = W; layer.height = H;
       (function () {
         var g = layer.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -85,7 +85,7 @@
       }
       function name(i) { return i ? (mode === 1 ? 'RUMBLE' : 'BLUE') : (mode === 1 ? 'YOU' : 'GOLD'); }
       function point(who, x, y) {
-        score[who]++; hitsTotal++; c.add(100, W / 2, H / 2, COLS2[who]); c.fx('boom'); c.buzz([40, 30, 60]); c.K.burst(x, y, '#ff8a1f', 18, 200); c.shake = 0.3;
+        score[who]++; hitsTotal++; if (who === 0 || mode === 2) c.add(100, W / 2, H / 2, COLS2[who]);   // Rumble's points don't count toward your score c.fx('boom'); c.buzz([40, 30, 60]); c.K.burst(x, y, '#ff8a1f', 18, 200); c.shake = 0.3;
         c.say(name(who) + (who === 0 && mode === 1 ? ' SCORE!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
         if (score[who] >= WIN) { c.fx('extralife'); c.end(mode === 1 ? who === 0 : true, name(who) + (who === 0 && mode === 1 ? ' WIN ' : ' WINS ') + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
         reset(); wait = 1.2;
@@ -94,7 +94,7 @@
       function owner(y) { return mode === 1 || y > TOP + ROWS * CELL / 2 ? 0 : 1; }
       return {
         multi: function (id, phase, x, y) {
-          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y); if (mode) wait = 1; } return; }
+          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y, 'tankduel'); if (mode) wait = 1; } return; }
           if (phase === 'down') { fingers[id] = { who: owner(y), sx: x, sy: y, moved: false }; return; }
           var f = fingers[id]; if (!f) return;
           var t = tanks[f.who];
@@ -102,7 +102,7 @@
           var dx = x - f.sx, dy = y - f.sy;
           if (Math.hypot(dx, dy) > 10) { f.moved = true; t.drive = id; t.want = Math.atan2(dy, dx); }
         },
-        a: function () { if (!mode) { mode = 1; wait = 1; return; } fire(tanks[0]); },
+        a: function () { if (!mode) { mode = PCDuelMode.last.tankduel = 1; wait = 1; return; } fire(tanks[0]); },
         lines: function () { return [[mode === 1 ? 'You' : 'Gold player', score[0]], [mode === 1 ? 'Rumble' : 'Blue player', score[1]], ['Shots fired', fired]]; },
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
