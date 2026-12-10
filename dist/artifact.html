@@ -3971,6 +3971,7 @@ var PCQuest = (function () {
     var CWn = P.chessWeek && P.chessWeek.key === weekKey(new Date(today + 'T12:00:00')) ? chessWeekNext(P.chessWeek) : -1;   // v6.0 this week's chess ladder
     if (CWn >= 0) return { game: 'chessweek', title: "Rumble's Chess Challenge", sub: 'Puzzle ' + (CWn + 1) + ' of ' + P.chessWeek.done.length + ' is waiting' };
     if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
+    if (has.bosstower && s.tower && s.tower.nmWins > 0 && !((s.tower.endBest || 0) >= 15)) return { game: 'bosstower', title: 'Boss Tower ENDLESS', sub: 'Beat 15 bosses in a row' + (s.tower.endBest ? ' - your best is ' + s.tower.endBest : ' - tap ENDLESS on the Boss Rush row') };   // v6.3
     var SPd = P.sports && !P.sports.done && sportsDef(P.sports.id);   // v5.92 this week's sports goal (not checked against games: Air Hockey is 2P and filtered out)
     if (SPd) return { game: SPd.game, title: 'Sports Week', sub: SPd.text + ' - win 2 diamonds' };
     // v5.56: point him at the newer modes once
@@ -15675,7 +15676,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.2.0';
+  var VERSION = '6.3.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
