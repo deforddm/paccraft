@@ -11,4 +11,6 @@ ok(a && a.held.name === 'T' && a.held.ore.kind === 'gold' && a.cur === null && a
 const b = K.holdSwap({ name: 'I', ore: null }, a.held, true);
 ok(b && b.held.name === 'I' && b.cur.name === 'T' && b.cur.ore.kind === 'gold', 'later hold swaps, keeping the ore');
 ok(K.holdSwap({ name: 'O' }, a.held, false) === null && K.holdSwap(null, null, true) === null, 'only once per piece');
+ok(K.peekNext('T', ['I', 'O', 'S'], 3).join() === 'T,S,O' && K.peekNext('T', ['S'], 3).join() === 'T,S' && K.peekNext('T', [], 1).join() === 'T', 'peek reads the bag from its end');
+{ const b = K.shuffled(); ok(b.length === 7 && new Set(b).size === 7, 'a fresh bag has all 7 pieces'); }
 console.log(fails ? fails + ' FAILED' : 'block stack sprint tests passed'); process.exit(fails ? 1 : 0);

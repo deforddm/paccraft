@@ -90,6 +90,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 }
 // v5.43 expert trophies
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(!T('sprint120').test({ stats: { sprint40: 0 } }, P0) && !T('sprint120').test({ stats: { sprint40: 120.1 } }, P0) && T('sprint120').test({ stats: { sprint40: 120 } }, P0) && !T('sprint120').test({}, P0), 'speed stacker trophy');
   ok(!T('marhard500').test({}, { marHardBest: 499 }) && T('marhard500').test({}, { marHardBest: 500 }) && !T('marhard500').test({}, P0), 'marathon hard trophy');
   ok(!T('nm180').test({ tower: { nm: 0 } }, P0) && !T('nm180').test({ tower: { nm: 181 } }, P0) && T('nm180').test({ tower: { nm: 180 } }, P0) && !T('nm180').test({}, P0), 'nightmare sprint trophy');
   ok(!T('rush20').test({ chessRush: { best: 19 } }, P0) && T('rush20').test({ chessRush: { best: 20 } }, P0), 'puzzle machine trophy');
@@ -117,7 +118,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const st = {}; for (let i = 0; i < 11; i++) st[i] = 3;
   ok(N(Object.assign({ hi: { stack: 1 }, chessOpen: { stars: st } }, done), {}, today, gs).game === 'stack', 'far medal as fallback');
   ok(N(Object.assign({ chessOpen: { stars: st } }, done), {}, today, gs).game === 'snake', 'untried game last');
-  const allGold = { snake: 3, stack: 3 }; ok(N(Object.assign({ hi: { snake: 1e6, stack: 1e6 }, chessOpen: { stars: st }, stats: { plays: { snake: 1, stack: 1, chessday: 1, bosstower: 1, chessopen: 1 } } }, done), { medals: allGold }, today, gs) === null, 'nothing left gives null'); }
+  const allGold = { snake: 3, stack: 3 }; ok(N(Object.assign({ hi: { snake: 1e6, stack: 1e6 }, chessOpen: { stars: st }, stats: { plays: { snake: 1, stack: 1, chessday: 1, bosstower: 1, chessopen: 1 }, sprint40: 100 } }, done), { medals: allGold }, today, gs) === null, 'nothing left gives null'); }
 // v5.56 Up next: Marathon Hard (unlocked, never played) and Puzzle Rush (never played or best under 10) come after Daily and Nightmare
 { const N = R.pickNext, today = '2026-12-09', done = { chessDay: { last: today, streak: 1 } };
   const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bosstower', name: 'Boss Tower' }, { id: 'chessrush', name: 'Puzzle Rush' }, { id: 'snake', name: 'Snake' }];
@@ -139,5 +140,13 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(!D({ backupSnooze: '2026-12-16' }, today, true) && D({ backupSnooze: '2026-12-09' }, today, true), 'snooze hides it until the date');
   ok(D({ lastBackup: '2026-11-28' }, '2027-01-02', true) && R.addDays('2026-12-28', 7) === '2027-01-04', 'across the new year');
   ok(!R.realProgress({}, { lvl: 2 }) && R.realProgress({}, { lvl: 3 }) && R.realProgress({ tower: { top: 1 } }, {}) && R.realProgress({ chessR: { games: 1 } }, {}), 'what counts as real progress');
+}
+// v5.60 Sprint step in Up next
+{ const N = R.pickNext, today = '2026-12-09', done = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'chessrush', name: 'Puzzle Rush' }, { id: 'stack', name: 'Block Stack' }, { id: 'snake', name: 'Snake' }];
+  const st = (o) => Object.assign({}, done, { stats: Object.assign({ plays: { chessrush: 3 } }, o) });
+  ok(N(st({ plays: { chessrush: 3, stack: 2 } }), {}, today, gs).title === 'Sprint 40', 'sprint suggested after playing block stack');
+  ok(N(st({ plays: { chessrush: 3 } }), {}, today, gs).game !== 'stack' || N(st({ plays: { chessrush: 3 } }), {}, today, gs).title !== 'Sprint 40', 'not before block stack was played');
+  ok(N(st({ plays: { chessrush: 3, stack: 2 }, sprint40: 150 }), {}, today, gs).title !== 'Sprint 40', 'not once a sprint is finished');
 }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
