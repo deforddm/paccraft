@@ -71,7 +71,7 @@ var PCQuest = (function () {
     { id: 'tourguide', name: 'Tour Guide', desc: "Finish the 8x8 FULL BOARD in Knight's Tour", xp: 400, test: function (s) { return !!(s.stats && s.stats.knight && s.stats.knight.stars && s.stats.knight.stars[8]); } },   // v5.98
     { id: 'tourmaster', name: 'Tour Master', desc: "Every Knight's Tour board at 3 stars", xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCKnight ? window.PCKnight.LEVELS.length : 10, st = (s.stats && s.stats.knight && s.stats.knight.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.98
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
-    { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
+    { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 17, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
   // award any trophies newly earned; returns the list (callers add their XP)
@@ -600,7 +600,7 @@ var PCQuest = (function () {
     });
     if (best && best.r <= 0.5) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: 'Only ' + best.need + ' more points!' };
     if (has.chessopen) {
-      var stars = (s.chessOpen && s.chessOpen.stars) || {}, n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11;
+      var stars = (s.chessOpen && s.chessOpen.stars) || {}, n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 17;
       for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
     }
     if (has.chessend) {   // v5.66 Endgame School, after the openings

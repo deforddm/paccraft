@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.6.0';
+  var VERSION = '6.7.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -349,13 +349,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '6.4', WHATS_NEW = [
+  var WN_KEY = '6.7', WHATS_NEW = [
+    ['♟', 'Opening School', '6 NEW openings - English, Kings Gambit, Evans, Dragon, Slav, Nimzo', 'chessopen'],
     ['🎯', 'Block Darts CRICKET', 'NEW! Close 15 to 20 and the bull before Rumble - tap GAME to switch', 'darts'],
     ['👑', 'Boss Tower ENDLESS', 'NEW! Beat the Nightmare to unlock - how many bosses can you beat?', 'bosstower'],
     ['♟', "Rumble's Chess Challenge", '5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
     ['♞', "Knight's Tour", 'Jump a chess knight to every square - 10 boards', 'knight'],
     ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
-    ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
   ];
   var wnTries = 0;
   function whatsNew() {
