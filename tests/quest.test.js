@@ -84,6 +84,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(R.beatTarget(1000) === 1100 && R.beatTarget(400) === 450 && R.beatTarget(20000) === 21000, 'beat target rounding'); }
 // v5.43 expert trophies
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(T('rush10') && !T('rush10').test({ chessRush: { best: 9 } }, P0) && T('rush10').test({ chessRush: { best: 10 } }, P0) && !T('rush10').test({}, P0), 'rush trophy');
   ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => T(id)), 'expert trophies exist');
   ok(!T('nightmare').test({ tower: { nmWins: 0 } }, P0) && T('nightmare').test({ tower: { nmWins: 1 } }, P0), 'nightmare trophy');
   ok(!T('chess1200').test({ chessR: { r: 1100, best: 1150 } }, P0) && T('chess1200').test({ chessR: { r: 1000, best: 1210 } }, P0), 'chess 1200 trophy uses best');

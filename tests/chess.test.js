@@ -98,4 +98,11 @@ ok(DY.solve(sv, '2027-01-01') === 1 && DY.solve(sv, '2027-01-02') === 2, 'streak
   ok(E.hanging(pos('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1'), 31) === null, 'safe queen');
   ok(E.hanging(pos('4k3/8/3p4/4P3/8/8/8/4K3 b - - 0 1'), 28) === null, 'pawns are not coached');
 }
+// v5.49 Puzzle Rush
+require('../src/games/pack-v549.js');
+var RU = window.PCRush, ord = RU.order(E.puzzles, (function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; })());
+ok(ord.length === E.puzzles.length && new Set(ord).size === ord.length, 'rush order uses every puzzle once');
+ok(ord.every(function (p, i) { return !i || E.puzzles[ord[i - 1]][1] <= E.puzzles[p][1]; }), 'rush goes mate in 1, then 2, then 3');
+var rs = {}; ok(RU.finish(rs, 4) && rs.chessRush.best === 4 && !RU.finish(rs, 3) && rs.chessRush.best === 4 && rs.chessRush.runs === 2 && rs.chessRush.total === 7, 'rush best and run counts');
+ok(RU.clock(180) === '3:00' && RU.clock(65.2) === '1:06' && RU.clock(0) === '0:00' && RU.clock(-2) === '0:00', 'rush clock text');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
