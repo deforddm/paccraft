@@ -35,7 +35,7 @@
       function point(who, why) {
         score[who]++; c.add(100, W / 2, H / 2 - 40, COLS[who]); c.fx('crystal'); c.buzz([25, 30, 25]);
         c.say(NAMES[who] + (why === 'lava' ? ' SCORES - LAVA!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
-        if (score[who] >= WIN) { c.fx('extralife'); c.end(true, NAMES[who] + ' WINS ' + score[who] + ' - ' + score[1 - who] + '!'); return; }
+        if (score[who] >= WIN) { c.fx('extralife'); c.end(true, NAMES[who] + ' WINS ' + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
         respawn(K[0]); respawn(K[1]); wait = 1.1;
       }
       // each player owns one half of the screen: every tap flaps; while the finger is down, its spot in that half steers

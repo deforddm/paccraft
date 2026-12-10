@@ -30,7 +30,7 @@
         turn = -who; legal = moves(b, turn);
         if (!legal.length) {
           done = true; c.add(300, W / 2, H / 2, '#ffe680'); c.fx('extralife');
-          c.end(true, name(who) + ' WINS!');
+          c.end(true, name(who) + ' WINS!', null, { winner: who > 0 ? 0 : 1 });
         }
       }
       return {

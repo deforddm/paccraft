@@ -21,7 +21,7 @@
       function point(who) {
         if (who === 1) s1++; else s2++; best = Math.max(best, rally);
         c.fx('crystal'); c.buzz([25, 30, 25]); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
-        if (s1 >= WIN || s2 >= WIN) { c.fx('extralife'); c.end(true, (s1 > s2 ? 'GOLD' : 'BLUE') + ' WINS ' + Math.max(s1, s2) + ' - ' + Math.min(s1, s2) + '!'); return; }
+        if (s1 >= WIN || s2 >= WIN) { c.fx('extralife'); c.end(true, (s1 > s2 ? 'GOLD' : 'BLUE') + ' WINS ' + Math.max(s1, s2) + ' - ' + Math.min(s1, s2) + '!', null, { winner: s1 > s2 ? 0 : 1 }); return; }
         serve(who === 1 ? -1 : 1);
       }
       serve(1);
