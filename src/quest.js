@@ -49,6 +49,10 @@ var PCQuest = (function () {
     { id: 'puzzles', name: 'Mate Master', desc: 'Solve every Mate Puzzle', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCChess && window.PCChess.puzzles ? window.PCChess.puzzles.length : 41; return !!(s.chessPuz && s.chessPuz.solved >= n); } },
     { id: 'daily10', name: 'Puzzle Habit', desc: '10-day Daily Puzzle streak', xp: 400, test: function (s) { return !!(s.chessDay && (s.chessDay.best || 0) >= 10); } },
     { id: 'rush10', name: 'Rush Hour', desc: '10 puzzles in one Puzzle Rush', xp: 400, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 10); } },
+    { id: 'marhard500', name: 'Marathon Master', desc: 'Score 500 in Marathon Hard', xp: 500, test: function (s, P) { return ((P && P.marHardBest) || 0) >= 500; } },   // v5.55
+    { id: 'nm180', name: 'Nightmare Sprinter', desc: 'Clear the Nightmare Rush in 3:00 or less', xp: 600, test: function (s) { var t = s.tower && s.tower.nm; return t > 0 && t <= 180; } },
+    { id: 'rush20', name: 'Puzzle Machine', desc: '20 puzzles in one Puzzle Rush', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 20); } },
+    { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
