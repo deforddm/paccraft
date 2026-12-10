@@ -10846,7 +10846,13 @@ var PCMini = (function () {
   }
   // v5.27 mate puzzles, easiest first: [position, mate in N]. Every one is checked by tests/chess.test.js.
   var PUZZLES = [["k7/2Q5/1K6/8/8/8/8/8 w - -", 1], ["k7/7R/8/8/8/8/8/6RK w - -", 1], ["7k/6pp/8/8/8/8/1B6/3Q2K1 w - -", 1], ["6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -", 1], ["6rk/6pp/8/6N1/8/8/8/6K1 w - -", 1], ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -", 1], ["8/3p4/7R/8/K7/8/2R5/k7 w - -", 1], ["8/8/8/2p5/2p1r3/4QN2/3K4/7k w - -", 1], ["8/7K/R7/6pk/8/8/8/6R1 w - -", 1], ["5N2/8/8/5Q2/3p1K1k/3p2r1/8/8 w - -", 1], ["7k/4R3/8/3p4/8/8/R4K2/8 w - -", 1], ["6k1/4Q3/5K2/8/2p1p3/8/8/8 w - -", 1], ["1Q6/8/7k/5K1p/8/4p3/8/8 w - -", 1], ["7k/8/8/5R2/1p6/6R1/8/6K1 w - -", 1], ["6k1/8/3p2K1/1r6/8/7Q/p7/5N2 w - -", 1], ["4k3/1R6/8/8/8/3K4/3p4/2R5 w - -", 1], ["k7/8/2K5/8/8/8/8/7R w - -", 2], ["2Q5/2n5/1K6/pRp5/8/8/8/k7 w - -", 2], ["8/1K6/1Bp5/8/2p4k/5Q2/8/4r3 w - -", 2], ["1R6/8/8/8/p7/8/4R3/k2K4 w - -", 2], ["6k1/8/8/R7/7K/1p6/3R4/8 w - -", 2], ["8/8/5K2/6p1/8/7k/R7/4R3 w - -", 2], ["8/3K1k2/R2p4/6R1/8/8/8/8 w - -", 2], ["8/6k1/2R5/8/2p5/8/6K1/1R6 w - -", 2], ["4R1K1/p4Q2/8/8/5p2/k4n2/8/8 w - -", 2], ["8/4R3/8/8/8/4p3/3R4/3K3k w - -", 2], ["1k6/4B3/2KR4/8/p7/8/8/8 w - -", 2], ["k7/7p/8/5Q2/rBp5/8/5K2/8 w - -", 2], ["3R4/1Q6/K7/5p2/k7/3n4/7p/8 w - -", 2], ["8/2K5/k7/8/5p2/5RR1/8/8 w - -", 2], ["8/1R6/8/5B2/7k/3p1K2/8/8 w - -", 2], ["8/8/8/2Kp4/8/8/6Q1/k7 w - -", 3], ["8/7R/4k3/8/2R5/4K3/8/8 w - -", 3], ["3K4/1k6/8/8/8/Q7/8/8 w - -", 3], ["8/8/3R4/R7/8/6k1/8/5K2 w - -", 3], ["8/2R2pR1/8/6p1/3K4/8/8/k7 w - -", 3], ["7N/3p4/8/8/8/7k/8/2Q1K3 w - -", 3], ["8/p7/8/8/2p2R2/6k1/4K3/2R5 w - -", 3], ["2k5/8/8/8/1K6/8/6R1/1R6 w - -", 3], ["8/8/3R4/8/3p4/k2Kp3/8/2R5 w - -", 3], ["8/8/8/7k/8/5K1p/8/6Q1 w - -", 3]];
-  var engine = { puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  // v5.29 chess rating (Elo): Rumble's levels have fixed ratings; new players move faster (K 40 for the first 10 games, then 24)
+  var RUMBLE_R = [600, 900, 1200, 1500];
+  function rate(r, opp, score, games) {
+    var expect = 1 / (1 + Math.pow(10, (opp - r) / 400)), k = games < 10 ? 40 : 24;
+    return Math.max(100, Math.round(r + k * (score - expect)));
+  }
+  var engine = { RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -10890,6 +10896,17 @@ var PCMini = (function () {
       var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
       var me = DM && DM.hard.chessSide === 'b' ? 'b' : 'w';       // v5.26: the side the player takes against Rumble
       var think = 0, played = 0, caps = [0, 0], over = false, hist = [], promoPick = null;
+      var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
+      var CR = SV.chessR = SV.chessR || { r: 800, games: 0, streak: 0, streakLv: -1, best: 800, wins: [0, 0, 0, 0] };   // v5.29 rating record
+      function rated(score) {        // after a 1-player game: update the rating and the win streak, return lines for the result card
+        if (mode !== 1) return [];
+        var old = CR.r; CR.r = E.rate(CR.r, E.RUMBLE_R[lv], score, CR.games); CR.games++; CR.best = Math.max(CR.best, CR.r);
+        if (score === 1) { CR.wins[lv] = (CR.wins[lv] || 0) + 1; CR.streak = CR.streakLv === lv ? CR.streak + 1 : 1; CR.streakLv = lv; } else { CR.streak = 0; CR.streakLv = -1; }
+        if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        var out = [['Chess rating', old + ' to ' + CR.r + ' (' + (CR.r >= old ? '+' : '') + (CR.r - old) + ')']];
+        if (CR.streak >= 2 && lv < 3) out.push(['Next', '2 wins in a row - try ' + LV[lv + 1] + '!']);
+        return out;
+      }
       var flip = function () { return mode === 1 && me === 'b'; };   // the player's pieces are always at the bottom
       function vs(s) { return flip() ? 63 - s : s; }                 // board square <-> screen square
       function name(sd) { return mode === 1 ? (sd === me ? 'YOU' : 'RUMBLE') : (sd === 'w' ? 'GOLD' : 'PURPLE'); }
@@ -10901,10 +10918,10 @@ var PCMini = (function () {
         if (res === 'mate') {
           c.fx(youWin || mode === 2 ? 'extralife' : 'death');
           if (youWin) { c.add(500 * (lv + 1), W / 2, H / 2, '#ffe680'); c.ore('diamond', W / 2, H / 2 - 30); }
-          c.end(mode === 1 ? youWin : true, 'CHECKMATE! ' + name(winner) + (youWin ? ' WIN!' : ' WINS!'), [['Level', mode === 1 ? LV[lv] + (me === 'b' ? ' AS PURPLE' : '') : '2 players']], { winner: winner === 'w' ? 0 : 1 });
+          c.end(mode === 1 ? youWin : true, 'CHECKMATE! ' + name(winner) + (youWin ? ' WIN!' : ' WINS!'), [['Level', mode === 1 ? LV[lv] + (me === 'b' ? ' AS PURPLE' : '') : '2 players']].concat(rated(youWin ? 1 : 0)), { winner: winner === 'w' ? 0 : 1 });
         } else {
           if (mode === 1) c.add(150 * (lv + 1), W / 2, H / 2, '#7ec8ff');
-          c.end(false, 'DRAW - ' + ({ stalemate: 'STALEMATE', fifty: '50 MOVE RULE', material: 'NOT ENOUGH PIECES' })[res], [['Level', mode === 1 ? LV[lv] : '2 players']]);
+          c.end(false, 'DRAW - ' + ({ stalemate: 'STALEMATE', fifty: '50 MOVE RULE', material: 'NOT ENOUGH PIECES' })[res], [['Level', mode === 1 ? LV[lv] : '2 players']].concat(rated(0.5)));
         }
       }
       function play(m) {
@@ -10978,8 +10995,10 @@ var PCMini = (function () {
         draw: function (g) {
           g.fillStyle = '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
           if (!mode) {
-            c.ctext(g, 'BLOCK CHESS', W / 2, 40, 3, '#ffe680'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 72, 2, '#fff');
+            c.ctext(g, 'BLOCK CHESS', W / 2, 28, 3, '#ffe680'); c.ctext(g, 'YOUR CHESS RATING ' + CR.r + (CR.games ? '' : ' - NEW'), W / 2, 56, 1, '#9fd4ff'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 72, 2, '#fff');
+            var sug = CR.streak >= 2 && CR.streakLv < 3 ? CR.streakLv + 1 : -1;
             btns().forEach(function (b) { g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, 40); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, 34); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + 29, W - 54, 8); c.ctext(g, b.t, W / 2, b.y + 7, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 26, 1, '#1a1420'); });
+            btns().forEach(function (b) { if (b.m === 1 && b.lv === sug) { g.fillStyle = '#1a1420'; g.fillRect(W - 84, b.y - 8, 56, 18); g.fillStyle = '#fff'; g.fillRect(W - 82, b.y - 6, 52, 14); c.ctext(g, 'NEXT!', W - 56, b.y - 3, 1, '#c0302a'); } });   // suggested level after 2 wins in a row
             g.fillStyle = '#2a2236'; g.fillRect(24, 352, W - 48, 32);
             c.ctext(g, 'VS RUMBLE YOU PLAY: ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 2, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
             c.ctext(g, 'TAP TO SWAP', W / 2, 372, 1, '#888');
@@ -11990,7 +12009,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.28.0';
+  var VERSION = '5.29.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -13370,7 +13389,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     var total = 0; Object.keys(s.secs || {}).forEach(function (k) { total += s.secs[k]; });
     var cp = save.chessPuz || { solved: 0, stars: {} }, pzTotal = window.PCChess && PCChess.puzzles ? PCChess.puzzles.length : 0, pzStars = 0;
     Object.keys(cp.stars || {}).forEach(function (k) { pzStars += cp.stars[k]; });
-    var chessRuns = (s.log || []).filter(function (r) { return r[0] === 'chess'; }), chess = { games: (s.plays || {}).chess || 0, recent: chessRuns.length, wins: chessRuns.filter(function (r) { return r[2]; }).length, puzzles: cp.solved || 0, pzTotal: pzTotal, pzStars: pzStars };
+    var chessRuns = (s.log || []).filter(function (r) { return r[0] === 'chess'; }), cr = save.chessR || null, chess = { rating: cr ? cr.r : 0, ratedGames: cr ? cr.games : 0, bestRating: cr ? cr.best : 0, winsByLevel: cr ? cr.wins : [0, 0, 0, 0], games: (s.plays || {}).chess || 0, recent: chessRuns.length, wins: chessRuns.filter(function (r) { return r[2]; }).length, puzzles: cp.solved || 0, pzTotal: pzTotal, pzStars: pzStars };
     return { chess: chess, names: names, rows: rows, tiers: tiers, tw: tw, nb: nb, days: days, total: total, P: P, log: s.log || [], trophies: Object.keys(P.trophies || {}).length, trophyMax: PCQuest.TROPHIES ? PCQuest.TROPHIES.length : 0 };
   }
   var TIER_NAME = ['-', 'bronze', 'silver', 'gold'];
@@ -13379,6 +13398,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0));
+    L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3);
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
     L.push('Games (plays / best / medal / time / bronze-silver-gold targets):');
@@ -13399,7 +13419,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
-    h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div></div></div>';
+    h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div></div></div>';
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
