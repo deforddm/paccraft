@@ -188,6 +188,9 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const r1 = N(Object.assign({ stats: { plays: { defense: 2 }, defBest: { 0: 9 } } }, base), {}, today, gs);
   ok(r1 && r1.game === 'defense' && /wave 9/.test(r1.sub), 'defense step shows the best wave');
   ok(N(Object.assign({ stats: { plays: { defense: 2, snake: 1 }, defBest: { 0: 15 } } }, base), {}, today, gs) === null, 'no defense step once wave 15 is reached'); }
+// v5.77 Turkey trophy
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(T('turkey').test({ stats: { bowl: { run: 3 } } }, P0) && !T('turkey').test({ stats: { bowl: { run: 2 } } }, P0) && !T('turkey').test({}, P0), 'turkey trophy'); }
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');
