@@ -61,4 +61,16 @@ OP.OPEN.forEach(o => {
   ok(((n - 1) % 2 === 0) === (o[1] === 'w'), o[0] + ' ends on the learner\'s move');
   ok(/^[A-Z0-9 .:!?\/-]+$/.test(o[0] + o[3]) && o[3].length <= 50, o[0] + ' text fits the pixel font');
 });
+// v5.32 Daily Puzzle: the pick is stable for a date, always a real mate in 2 or 3, and the streak counts days in a row
+require('../src/games/pack-v532.js');
+const DY = window.PCDaily;
+ok(DY.pick(E, '2026-12-09') === DY.pick(E, '2026-12-09'), 'daily pick is stable for a date');
+const picks = new Set();
+for (let i = 0; i < 60; i++) { const d = new Date(2026, 11, 1 + i), k = DY.key(d), ix = DY.pick(E, k); picks.add(ix); const pz = E.puzzles[ix]; ok(pz && pz[1] >= 2 && E.mateNMoves(E.fromFen(pz[0]), pz[1]).length > 0, 'daily ' + k + ' is a valid mate'); }
+ok(picks.size >= 15, 'daily picks vary (' + picks.size + ' different in 60 days)');
+const sv = {};
+ok(DY.solve(sv, '2026-12-09') === 1 && DY.solve(sv, '2026-12-09') === 1, 'same day does not add to the streak');
+ok(DY.solve(sv, '2026-12-10') === 2 && DY.solve(sv, '2026-12-11') === 3, 'days in a row grow the streak');
+ok(DY.solve(sv, '2026-12-14') === 1 && sv.chessDay.best === 3 && sv.chessDay.solved === 4, 'a missed day resets the streak, best kept');
+ok(DY.solve(sv, '2027-01-01') === 1 && DY.solve(sv, '2027-01-02') === 2, 'streak across a new year');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
