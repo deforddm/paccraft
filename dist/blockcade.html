@@ -4014,7 +4014,7 @@ var PCCab = (function () {
     if (earned && earned.level) api.celebrate(earned);
   }
   function restart() { if (!cur) return; var id = cur.def.id; if (cur.over && cur.marNext) id = api.marathonNext() || id; start(id); }
-  function quit() { tally = null; stop(); api.A.stopMusic(); api.back(); }
+  function quit() { tally = null; if (window.PCDuelMode) window.PCDuelMode.last = {}; stop(); api.A.stopMusic(); api.back(); }
 
   function init() {
     cv = $('cab-canvas'); g = cv.getContext('2d');
@@ -10055,8 +10055,10 @@ var PCMini = (function () {
   var R = PCMini.reg;
   // v5.20 shared "1 PLAYER vs RUMBLE / 2 PLAYERS" chooser shown at the start of a duel match
   window.PCDuelMode = {
+    last: {},     // v5.21: the choice per game is kept for Play Again and cleared when you go back to the arcade (cab.js quit)
+    start: function (id) { return this.last[id] || 0; },
     btns: function (W, H) { return [{ y: H / 2 - 74, h: 58, t: '1 PLAYER', s: 'VS RUMBLE', m: 1, col: '#f7c936' }, { y: H / 2 + 12, h: 58, t: '2 PLAYERS', s: 'ON ONE PHONE', m: 2, col: '#7ec8ff' }]; },
-    pick: function (c, x, y) { var m = 0; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) m = b.m; }); if (m) c.fx('click'); return m; },
+    pick: function (c, x, y, id) { var m = 0; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) m = b.m; }); if (m) { c.fx('click'); if (id) this.last[id] = m; } return m; },
     draw: function (c, g) {
       var W = c.W, H = c.H; g.fillStyle = 'rgba(10,6,16,0.72)'; g.fillRect(0, 0, W, H);
       c.ctext(g, 'WHO IS PLAYING?', W / 2, H / 2 - 110, 2, '#fff');
@@ -10080,7 +10082,7 @@ var PCMini = (function () {
     },
     make: function (c) {
       var W = c.W, H = c.H, T = c.T, WIN = 7, PW = 60;
-      var p1 = W / 2, p2 = W / 2, s1 = 0, s2 = 0, hits = 0, rally = 0, best = 0, wait = 1.2, fingers = {}, mode = 0, aiErr = 0;   // mode 1 = vs Rumble, 2 = two players
+      var p1 = W / 2, p2 = W / 2, s1 = 0, s2 = 0, hits = 0, rally = 0, best = 0, wait = 1.2, fingers = {}, mode = PCDuelMode.start('duel'), aiErr = 0;   // mode 1 = vs Rumble, 2 = two players
       var b = { x: W / 2, y: H / 2, vx: 0, vy: 0 }, Y1 = H - 40, Y2 = 52;
       function serve(dir) { var a = c.rnd(-0.5, 0.5), s = 190; b.x = W / 2; b.y = H / 2; b.vx = Math.sin(a) * s; b.vy = dir * Math.cos(a) * s; wait = 1; rally = 0; aiErr = c.rnd(-22, 22); }
       function blueName() { return mode === 1 ? 'RUMBLE' : 'BLUE'; }
@@ -10093,12 +10095,12 @@ var PCMini = (function () {
       serve(1);
       function steer(x, y) { if (y > H / 2) p1 = x; else p2 = x; }
       return {
-        multi: function (id, phase, x, y) { if (!mode) { if (phase === 'down') mode = PCDuelMode.pick(c, x, y); return; } if (phase === 'up') { delete fingers[id]; return; } if (phase === 'down') fingers[id] = (y > H / 2 || mode === 1) ? 1 : 2; if (fingers[id] === 1) p1 = x; else if (fingers[id] === 2) p2 = x; },
+        multi: function (id, phase, x, y) { if (!mode) { if (phase === 'down') mode = PCDuelMode.pick(c, x, y, 'duel'); return; } if (phase === 'up') { delete fingers[id]; return; } if (phase === 'down') fingers[id] = (y > H / 2 || mode === 1) ? 1 : 2; if (fingers[id] === 1) p1 = x; else if (fingers[id] === 2) p2 = x; },
         lines: function () { return [[mode === 1 ? 'You' : 'Gold player', s1], [mode === 1 ? 'Rumble' : 'Blue player', s2], ['Longest rally', best]]; },
         label: function () { return s1 + ' - ' + s2; },
         update: function (dt) {
           if (c.dir === 1) p1 -= 260 * dt; if (c.dir === 3) p1 += 260 * dt;     // keyboard moves the gold (bottom) plank
-          if (!mode) { if (c.a) mode = 1; return; }
+          if (!mode) { if (c.a) mode = PCDuelMode.last.duel = 1; return; }
           if (mode === 1) {     // Rumble follows the ball on its way up, with a little wobble so it can be beaten
             var tgt = b.vy < 0 ? b.x + aiErr : W / 2, sp = 150 + Math.min(80, (s1 + s2) * 8);
             p2 += c.clamp(tgt - p2, -sp * dt, sp * dt);
@@ -10216,7 +10218,7 @@ var PCMini = (function () {
   var R = PCMini.reg;
   R({
     id: 'joust2', name: 'Joust Duel', cat: 'action', twoP: true, medals: [300, 600, 900], music: 'lava', lives: 0, noLevel: true,
-    blurb: '2 PLAYERS on one phone! Tap your half of the screen to flap, slide your finger to steer. Bump the other knight from ABOVE. First to 5!',
+    blurb: 'Play a friend on one phone, or Rumble by yourself! Tap to flap, slide your finger to steer. Bump the other knight from ABOVE. First to 5!',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -10230,7 +10232,7 @@ var PCMini = (function () {
       var W = c.W, H = c.H, T = c.T, LAVA = H - 24, G = 420, WIN = 5;
       var PLAT = [[20, 330, 90], [210, 330, 90], [115, 240, 90], [10, 150, 70], [240, 150, 70], [120, 80, 80]];
       var START = [[45, 150], [275, 150]], NAMES = ['GOLD', 'BLUE'], COLS = ['#f7c936', '#7ec8ff'];
-      var K = [mk(0), mk(1)], fingers = {}, score = [0, 0], wait = 1.2, bumps = 0;
+      var K = [mk(0), mk(1)], fingers = {}, score = [0, 0], wait = 1.2, bumps = 0, mode = PCDuelMode.start('joust2'), aiT = 0;   // v5.21 mode 1 = vs Rumble
       function mk(i) { return { i: i, x: START[i][0], y: START[i][1], vx: 0, vy: 0, w: 14, h: 16, ground: false, face: i ? -1 : 1, flap: 0, flapT: 0, inv: 1.5, hold: false, steer: 0 }; }
       function respawn(k) { var hold = k.hold, steer = k.steer, n = mk(k.i); Object.keys(n).forEach(function (key) { k[key] = n[key]; }); k.hold = hold; k.steer = steer; }
       function physics(o, dt) {
@@ -10244,28 +10246,41 @@ var PCMini = (function () {
         });
       }
       function flap(o, power) { o.vy = Math.max(-240, o.vy - power); o.flap = 0.18; }
+      function nm(i) { return i ? (mode === 1 ? 'RUMBLE' : 'BLUE') : (mode === 1 ? 'YOU' : 'GOLD'); }
+      // Rumble's knight tries to get above you and drop on you, and flaps away from the lava
+      function think(dt) {
+        var me = K[1], you = K[0], dx = you.x - me.x; if (Math.abs(dx) > W / 2) dx = -dx;
+        var above = me.y < you.y - 10, ty = you.y - (above ? 6 : 40);
+        me.steer = Math.abs(dx) < 10 ? 0 : dx > 0 ? 1 : -1;
+        if (!above && Math.abs(dx) < 40 && me.y < you.y + 30) me.steer = dx > 0 ? -1 : 1;    // too low and close: back off and climb
+        aiT -= dt;
+        if (aiT <= 0 && ((me.y > ty && me.vy > -40) || me.y > LAVA - 60)) { flap(me, 190); aiT = 0.26 - Math.min(0.08, score[0] * 0.02) + Math.random() * 0.12; }
+      }
       function point(who, why) {
-        score[who]++; c.add(100, W / 2, H / 2 - 40, COLS[who]); c.fx('crystal'); c.buzz([25, 30, 25]);
-        c.say(NAMES[who] + (why === 'lava' ? ' SCORES - LAVA!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
-        if (score[who] >= WIN) { c.fx('extralife'); c.end(true, NAMES[who] + ' WINS ' + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
+        score[who]++; if (who === 0 || mode === 2) c.add(100, W / 2, H / 2 - 40, COLS[who]);   // Rumble's points don't count toward your score c.fx('crystal'); c.buzz([25, 30, 25]);
+        c.say(nm(who) + (who === 0 && mode === 1 ? ' SCORE' : ' SCORES') + (why === 'lava' ? ' - LAVA!' : '!'), score[0] + ' - ' + score[1], 1.1);
+        if (score[who] >= WIN) { c.fx('extralife'); c.end(mode === 1 ? who === 0 : true, nm(who) + (who === 0 && mode === 1 ? ' WIN ' : ' WINS ') + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
         respawn(K[0]); respawn(K[1]); wait = 1.1;
       }
       // each player owns one half of the screen: every tap flaps; while the finger is down, its spot in that half steers
       function setFinger(f, x) {
         var k = K[f.who], local = x - (f.who ? W / 2 : 0);
-        k.steer = local < W / 6 ? -1 : local > W / 3 ? 1 : 0;
+        k.steer = mode === 1 ? (x < W / 3 ? -1 : x > W * 2 / 3 ? 1 : 0) : (local < W / 6 ? -1 : local > W / 3 ? 1 : 0);
       }
       return {
         multi: function (id, phase, x, y) {
+          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y, 'joust2'); if (mode) wait = 1; } return; }
           if (phase === 'up') { var f0 = fingers[id]; delete fingers[id]; if (f0) { K[f0.who].hold = Object.keys(fingers).some(function (k) { return fingers[k].who === f0.who; }); if (!K[f0.who].hold) K[f0.who].steer = 0; } return; }
-          if (phase === 'down') { fingers[id] = { who: x < W / 2 ? 0 : 1 }; var k = K[fingers[id].who]; k.hold = true; if (wait <= 0) { flap(k, 190); c.fx('hop'); } k.flapT = 0.22; }
+          if (phase === 'down') { fingers[id] = { who: mode === 1 || x < W / 2 ? 0 : 1 }; var k = K[fingers[id].who]; k.hold = true; if (wait <= 0) { flap(k, 190); c.fx('hop'); } k.flapT = 0.22; }
           if (fingers[id]) setFinger(fingers[id], x);
         },
-        lines: function () { return [['Gold player', score[0]], ['Blue player', score[1]], ['Bumps', bumps]]; },
+        lines: function () { return [[mode === 1 ? 'You' : 'Gold player', score[0]], [mode === 1 ? 'Rumble' : 'Blue player', score[1]], ['Bumps', bumps]]; },
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
           if (c.dir === 1 || c.dir === 3) K[0].steer = c.dir === 1 ? -1 : 1;           // keyboard drives gold
+          if (!mode) { if (c.a) { mode = PCDuelMode.last.joust2 = 1; wait = 1; } return; }
           if (wait > 0) { wait -= dt; return; }
+          if (mode === 1) think(dt);
           for (var i = 0; i < 2; i++) {
             var k = K[i];
             if (k.steer) k.face = k.steer;
@@ -10294,12 +10309,13 @@ var PCMini = (function () {
             if (k.inv > 0 && Math.floor(c.time * 12) % 2) return;
             var wy = k.flap > 0 ? -7 : 0; g.fillStyle = '#e8e8ee'; g.fillRect(Math.round(k.x - 17), Math.round(k.y - 12 + wy), 9, 4); g.fillRect(Math.round(k.x + 8), Math.round(k.y - 12 + wy), 9, 4);
             if (k.i === 0) c.hero(g, k.x - 8, k.y - 16, 16, k.face > 0 ? 'right' : 'left', k.ground && Math.abs(k.vx) > 20 ? 1 + Math.floor(c.time * 8) % 2 : 0);
-            else c.mon(g, 'frost', k.x - 8, k.y - 16, 16, k.face > 0 ? 3 : 1);
+            else c.mon(g, mode === 1 ? 'rumble' : 'frost', k.x - 8, k.y - 16, 16, k.face > 0 ? 3 : 1);
             g.fillStyle = COLS[k.i]; g.fillRect(Math.round(k.x - 6), Math.round(k.y - 22), 12, 3);
           });
-          c.text(g, 'GOLD ' + score[0], 8, 30, 2, COLS[0]);
-          var bs = 'BLUE ' + score[1]; c.text(g, bs, W - 8 - PCTex.textWidth(bs, 2), 30, 2, COLS[1]);
-          c.ctext(g, 'TAP YOUR HALF TO FLAP - SLIDE TO STEER', W / 2, H - 14, 1, '#ddd');
+          if (!mode) { PCDuelMode.draw(c, g); return; }
+          c.text(g, nm(0) + ' ' + score[0], 8, 30, 2, COLS[0]);
+          var bs = nm(1) + ' ' + score[1]; c.text(g, bs, W - 8 - PCTex.textWidth(bs, 2), 30, 2, COLS[1]);
+          c.ctext(g, mode === 1 ? 'TAP TO FLAP - HOLD A SIDE TO STEER' : 'TAP YOUR HALF TO FLAP - SLIDE TO STEER', W / 2, H - 14, 1, '#ddd');
         }
       };
     }
@@ -10354,7 +10370,7 @@ var PCMini = (function () {
       var W = c.W, H = c.H, T = c.T, WIN = 5, SPEED = 70, SHOT = 170, RAD = 7;
       var COLS2 = ['#f7c936', '#7ec8ff'], NAMES = ['GOLD', 'BLUE'];
       var START = [[2.5 * CELL, TOP + 16.5 * CELL, -Math.PI / 2], [13.5 * CELL, TOP + 2.5 * CELL, Math.PI / 2]];
-      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0, mode = 0, ai = { t: 0, wander: 0, lastX: 0, lastY: 0, stuck: 0 };   // v5.20 mode 1 = vs Rumble, 2 = two players
+      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0, mode = PCDuelMode.start('tankduel'), ai = { t: 0, wander: 0, lastX: 0, lastY: 0, stuck: 0 };   // v5.20 mode 1 = vs Rumble, 2 = two players
       var layer = document.createElement('canvas'); layer.width = W; layer.height = H;
       (function () {
         var g = layer.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -10394,7 +10410,7 @@ var PCMini = (function () {
       }
       function name(i) { return i ? (mode === 1 ? 'RUMBLE' : 'BLUE') : (mode === 1 ? 'YOU' : 'GOLD'); }
       function point(who, x, y) {
-        score[who]++; hitsTotal++; c.add(100, W / 2, H / 2, COLS2[who]); c.fx('boom'); c.buzz([40, 30, 60]); c.K.burst(x, y, '#ff8a1f', 18, 200); c.shake = 0.3;
+        score[who]++; hitsTotal++; if (who === 0 || mode === 2) c.add(100, W / 2, H / 2, COLS2[who]);   // Rumble's points don't count toward your score c.fx('boom'); c.buzz([40, 30, 60]); c.K.burst(x, y, '#ff8a1f', 18, 200); c.shake = 0.3;
         c.say(name(who) + (who === 0 && mode === 1 ? ' SCORE!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
         if (score[who] >= WIN) { c.fx('extralife'); c.end(mode === 1 ? who === 0 : true, name(who) + (who === 0 && mode === 1 ? ' WIN ' : ' WINS ') + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
         reset(); wait = 1.2;
@@ -10403,7 +10419,7 @@ var PCMini = (function () {
       function owner(y) { return mode === 1 || y > TOP + ROWS * CELL / 2 ? 0 : 1; }
       return {
         multi: function (id, phase, x, y) {
-          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y); if (mode) wait = 1; } return; }
+          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y, 'tankduel'); if (mode) wait = 1; } return; }
           if (phase === 'down') { fingers[id] = { who: owner(y), sx: x, sy: y, moved: false }; return; }
           var f = fingers[id]; if (!f) return;
           var t = tanks[f.who];
@@ -10411,7 +10427,7 @@ var PCMini = (function () {
           var dx = x - f.sx, dy = y - f.sy;
           if (Math.hypot(dx, dy) > 10) { f.moved = true; t.drive = id; t.want = Math.atan2(dy, dx); }
         },
-        a: function () { if (!mode) { mode = 1; wait = 1; return; } fire(tanks[0]); },
+        a: function () { if (!mode) { mode = PCDuelMode.last.tankduel = 1; wait = 1; return; } fire(tanks[0]); },
         lines: function () { return [[mode === 1 ? 'You' : 'Gold player', score[0]], [mode === 1 ? 'Rumble' : 'Blue player', score[1]], ['Shots fired', fired]]; },
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
@@ -11325,7 +11341,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.20.0';
+  var VERSION = '5.21.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
