@@ -200,7 +200,7 @@
 
   var COL = ['#ffffff', '#f2c81e', '#2f5fd0', '#d8322b', '#7a3fc0', '#f07a1e', '#2f9a44', '#8a2a1a', '#111111'];
   PCMini.reg({
-    id: 'pool', name: 'Block Pool', cat: 'skill', medals: [400, 900, 1500], music: 'meadow', lives: 0, noLevel: true,
+    id: 'pool', name: 'Block Pool', cat: 'skill', medals: [500, 1200, 2000], music: 'meadow', lives: 0, noLevel: true,
     w: 320, h: 420,
     blurb: '8-ball against Rumble! Put your finger down anywhere, pull back and let go to shoot - the line shows what you will hit. The first ball you pot picks your group: solids or stripes. Pot them all, then the 8 to win. Pot the 8 early and you lose!',
     controls: { dpad: false, a: null, b: null },
