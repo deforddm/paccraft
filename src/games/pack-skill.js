@@ -232,7 +232,7 @@
         lines: function () { return [['Targets hit', total]]; },
         update: function (dt) {
           sp -= dt;
-          if (sp <= 0) { sp = Math.max(0.4, 1.05 - c.level * 0.06); var row = c.ri(ROWS.length), dir = row % 2 ? -1 : 1, r = Math.random(); tg.push({ x: dir > 0 ? -16 : W + 16, y: ROWS[row], vx: dir * (58 + c.level * 9 + row * 10), kind: r < 0.07 ? 'ore' : r < 0.18 ? 'tnt' : c.pick(['sly', 'frost', 'mudge', 'rumble']), ore: c.oreRoll() }); }
+          if (sp <= 0) { sp = Math.max(c.level >= 11 ? 0.34 : 0.4, 1.05 - c.level * 0.06); var row = c.ri(ROWS.length), dir = row % 2 ? -1 : 1, r = Math.random(); tg.push({ x: dir > 0 ? -16 : W + 16, y: ROWS[row], vx: dir * (58 + c.level * 9 + row * 10), kind: r < 0.07 ? 'ore' : r < 0.18 ? 'tnt' : c.pick(['sly', 'frost', 'mudge', 'rumble']), ore: c.oreRoll() }); }
           tg.forEach(function (t) { t.x += t.vx * dt; }); tg = tg.filter(function (t) { return !t.dead && t.x > -30 && t.x < W + 30; });
           arrows.forEach(function (a) {
             a.t += dt; if (a.t < a.dur) return; a.dead = true; var hit = null;
@@ -284,7 +284,7 @@
         lines: function () { return [['Notes hit', hitN], ['Best combo', best]]; },
         update: function (dt) {
           var v = 150 + c.level * 20;
-          sp -= dt; if (sp <= 0) { sp = Math.max(0.26, 0.62 - c.level * 0.04) * c.pick([1, 1, 1, 0.5, 2]); notes.push({ lane: c.ri(4), y: 18 }); if (c.level > 3 && Math.random() < 0.15) notes.push({ lane: c.ri(4), y: 18 }); }
+          sp -= dt; if (sp <= 0) { sp = Math.max(c.level >= 10 ? 0.22 : 0.26, 0.62 - c.level * 0.04) * c.pick([1, 1, 1, 0.5, 2]); notes.push({ lane: c.ri(4), y: 18 }); if (c.level > 3 && Math.random() < 0.15) notes.push({ lane: c.ri(4), y: 18 }); }
           notes.forEach(function (n) { n.y += v * dt; if (!n.dead && n.y > LINE + 40) { n.dead = true; combo = 0; c.hit(LX + n.lane * LW + LW / 2, LINE + 20); } });
           notes = notes.filter(function (n) { return !n.dead; });
           for (var i = 0; i < 4; i++) if (flash[i] > 0) flash[i] -= dt;
