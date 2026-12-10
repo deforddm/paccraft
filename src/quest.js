@@ -75,6 +75,7 @@ var PCQuest = (function () {
   function dayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function rng(seed) { var s = seed >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function beatTarget(best) { var t = Math.round(best * 105) / 100, s = t >= 1000 ? 100 : 50; return Math.ceil(t / s) * s; }   // v5.42: a little over his best
   function nice(n) { return n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 50) * 50; }
 
   /* Three quests for a day: try a game, hit a score in another, and one "any game" goal.
@@ -88,12 +89,23 @@ var PCQuest = (function () {
     var g2 = rest[Math.floor(r() * rest.length)] || g1;
     var m = MEDALS[g2.id] || [500, 2000, 5000], best = hi[g2.id] || 0;
     var target = best >= m[0] * 2 ? Math.min(m[2], Math.max(m[0], nice(best * 0.5))) : m[0];
+    if (best >= m[2]) target = Math.max(m[2], nice(best * 0.85));   // v5.42: already Gold here - aim close to his own best
     var third = [
       { t: 'ores', n: 3 + Math.floor(r() * 4), text: 'Find {n} ores in any games' },
       { t: 'variety', n: 3, text: 'Play 3 different games' },
       { t: 'xp', n: 150, text: 'Earn 150 XP today' }
     ][Math.floor(r() * 3)];
     third.text = third.text.replace('{n}', third.n);
+    // v5.42: once he has Gold somewhere, a third of days swap the third quest for "beat your best" on one of those games
+    var golds = games.filter(function (g) { return g.id !== g2.id && MEDALS[g.id] && (hi[g.id] || 0) >= MEDALS[g.id][2]; });
+    if (golds.length && r() < 0.34) {
+      var g3 = golds[Math.floor(r() * golds.length)], bn = beatTarget(hi[g3.id]);
+      return [
+        { t: 'play', game: g1.id, n: 1, text: 'Play ' + g1.name, xp: 30, ore: { coal: 2 }, done: false },
+        { t: 'score', game: g2.id, n: target, text: 'Score ' + target + ' in ' + g2.name, xp: 60, ore: { gold: 1 }, done: false },
+        { t: 'score', game: g3.id, n: bn, beat: true, text: 'Beat your best: ' + bn + ' in ' + g3.name, xp: 90, ore: { diamond: 1 }, done: false }
+      ];
+    }
     return [
       { t: 'play', game: g1.id, n: 1, text: 'Play ' + g1.name, xp: 30, ore: { coal: 2 }, done: false },
       { t: 'score', game: g2.id, n: target, text: 'Score ' + target + ' in ' + g2.name, xp: 60, ore: { gold: 1 }, done: false },
@@ -408,7 +420,7 @@ var PCQuest = (function () {
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget }
+    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
