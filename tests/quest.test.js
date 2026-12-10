@@ -207,7 +207,12 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(p1 && p1.game === 'pool' && /won 2 in a row/.test(p1.sub), 'pool step shows the current streak');
   const p2 = N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 2 }, pool: { games: 4, wins: 2, streak: 0, best: 2, potted: 14 } }, done) }, base), {}, today, gp);
   ok(p2 && p2.game === 'pool' && /best streak is 2/.test(p2.sub), 'pool step shows the best streak');
-  ok(N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 5 }, pool: { games: 5, wins: 3, streak: 3, best: 3, potted: 21 } }, done) }, base), {}, today, gp) === null, 'no pool step after Pool Shark'); }
+  ok(N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 5 }, pool: { games: 5, wins: 3, streak: 3, best: 3, potted: 21 } }, done) }, base), {}, today, gp) === null, 'no pool step after Pool Shark');
+  // v5.87 air hockey step comes first, until a HARD win
+  const gh = gp.concat([{ id: 'hockey', name: 'Air Hockey' }]), done2 = Object.assign({ pool: { games: 5, wins: 3, streak: 3, best: 3, potted: 21 } }, done);
+  const h1 = N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 5, hockey: 2 }, hockey: { games: 2, wins: 1, hardWins: 0, bestMargin: 3, bestRunHard: 1 } }, done2) }, base), {}, today, gh);
+  ok(h1 && h1.game === 'hockey' && /1 win on Easy/.test(h1.sub), 'hockey step until a HARD win');
+  ok(N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 5, hockey: 3 }, hockey: { games: 3, wins: 2, hardWins: 1, bestMargin: 3, bestRunHard: 2 } }, done2) }, base), {}, today, gh) === null, 'no hockey step after a HARD win'); }
 // v5.77 Turkey trophy
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('turkey').test({ stats: { bowl: { run: 3 } } }, P0) && !T('turkey').test({ stats: { bowl: { run: 2 } } }, P0) && !T('turkey').test({}, P0), 'turkey trophy');
@@ -215,7 +220,8 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(T('golfpro').test({ stats: { golf: { best: 26 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 27 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 0 } } }, P0) && T('golfpro').test({ stats: { golfB: { best: 20 } } }, P0) && !T('golfpro').test({ stats: { golfB: { best: 26 } } }, P0), 'golf pro trophy');
   ok(T('poolshark').test({ stats: { pool: { best: 3 } } }, P0) && !T('poolshark').test({ stats: { pool: { best: 2 } } }, P0) && !T('poolshark').test({}, P0), 'pool shark trophy');
   const st8 = {}; for (let k = 0; k < 8; k++) st8[k] = 3;
-  ok(T('trickshot').test({ stats: { poolTricks: { stars: st8 } } }, P0) && !T('trickshot').test({ stats: { poolTricks: { stars: Object.assign({}, st8, { 5: 2 }) } } }, P0) && !T('trickshot').test({}, P0), 'trick shot trophy'); }
+  ok(T('trickshot').test({ stats: { poolTricks: { stars: st8 } } }, P0) && !T('trickshot').test({ stats: { poolTricks: { stars: Object.assign({}, st8, { 5: 2 }) } } }, P0) && !T('trickshot').test({}, P0), 'trick shot trophy');
+  ok(T('hattrick').test({ stats: { hockey: { bestRunHard: 3 } } }, P0) && !T('hattrick').test({ stats: { hockey: { bestRunHard: 2 } } }, P0) && !T('hattrick').test({}, P0), 'hat trick trophy'); }
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');

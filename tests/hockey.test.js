@@ -47,4 +47,9 @@ ok(blocked !== 0 && run(Ii, 3) === 0, 'Rumble guards his goal; an idle Rumble le
 var Jj = K.makeState(); Jj.puck.x = 90; Jj.puck.y = K.Y0 + K.PR + 1; Jj.m[1].x = 200; Jj.m[1].y = 120; var freed = false;
 for (var q = 0; q < 240 * 4 && !freed; q++) { K.ai(Jj, true, function () { return 0.5; }); K.step(Jj, K.STEP); if (Jj.puck.y > K.Y0 + 60 || Jj.goal !== null) freed = true; }
 ok(freed, 'Rumble knocks a puck off his end wall');
+// v5.87 records
+var st = {}; K.record(st, { done: true, hard: false, my: 7, their: 4, run: 2 }); K.record(st, { done: true, hard: true, my: 5, their: 7, run: 3 }); K.record(st, { done: true, hard: true, my: 7, their: 1, run: 2 });
+ok(st.hockey.games === 3 && st.hockey.wins === 2 && st.hockey.hardWins === 1 && st.hockey.bestMargin === 6 && st.hockey.bestRunHard === 3, 'records: games, wins, hard wins, best margin, best hard run');
+K.record(st, { hard: true, run: 4 }); ok(st.hockey.games === 3 && st.hockey.bestRunHard === 4, 'a hat trick mid-game is saved without counting a game');
+K.record(st, { done: true, hard: false, my: 7, their: 0, run: 7 }); ok(st.hockey.bestRunHard === 4, 'easy runs do not count for the hat trick');
 console.log(fails ? fails + ' hockey failures' : 'air hockey tests passed (hard ' + sc.join('-') + ' in ' + t0.toFixed(0) + ' s, easy ' + sc2.join('-') + ' in ' + t1.toFixed(0) + ' s)'); process.exit(fails ? 1 : 0);
