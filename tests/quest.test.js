@@ -160,6 +160,16 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(mk({}, null), {}, today, gs).game !== 'crate', 'not before crate push was played');
   ok(N(mk({ crate: 2, snake: 1 }, { solved: 18, stars: {} }), {}, today, gs) === null, 'not once every level is solved');
 }
+// v5.66 Endgame School: trophy and Up next step
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank(), all = { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 };
+  ok(T('endgame3').test({ chessEnd: { stars: all } }, P0) && !T('endgame3').test({ chessEnd: { stars: Object.assign({}, all, { 5: 2 }) } }, P0) && !T('endgame3').test({}, P0), 'endgame expert trophy');
+  const N = R.pickNext, today = '2026-12-09', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'chessend', name: 'Endgame School' }, { id: 'snake', name: 'Snake' }];
+  const r1 = N(Object.assign({ chessEnd: { stars: { 0: 3, 1: 2 } } }, base), {}, today, gs);
+  ok(r1.game === 'chessend' && /3 stars/.test(r1.sub), 'endgame step points at the first drill under 3 stars');
+  ok(N(Object.assign({}, base), {}, today, gs).game === 'chessend', 'endgame suggested before it is played');
+  ok(N(Object.assign({ chessEnd: { stars: all }, stats: { plays: { snake: 1 } } }, base), {}, today, gs) === null, 'not once every drill has 3 stars, and never in the untried list');
+}
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');
