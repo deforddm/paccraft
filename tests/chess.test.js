@@ -98,6 +98,14 @@ ok(DY.solve(sv, '2027-01-01') === 1 && DY.solve(sv, '2027-01-02') === 2, 'streak
   ok(E.hanging(pos('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1'), 31) === null, 'safe queen');
   ok(E.hanging(pos('4k3/8/3p4/4P3/8/8/8/4K3 b - - 0 1'), 28) === null, 'pawns are not coached');
 }
+// v5.52 clocks
+ok(E.flagResult(E.start(), 'w') === 'loss' && E.flagResult(E.start(), 'b') === 'loss', 'flag with full armies is a loss');
+ok(E.flagResult(E.fromFen('4k3/8/8/8/8/8/8/R3K3 w - -'), 'w') === 'draw', 'flag when the other side has a bare king is a draw');
+ok(E.flagResult(E.fromFen('4k3/8/8/8/8/8/8/R3K3 w - -'), 'b') === 'loss', 'black flagged against a rook is a loss');
+ok(E.flagResult(E.fromFen('4k3/8/8/8/8/8/8/2N1K3 w - -'), 'b') === 'draw', 'K+N cannot mate a bare king: draw');
+ok(E.flagResult(E.fromFen('4k3/4p3/8/8/8/8/8/2N1K3 w - -'), 'b') === 'loss', 'K+N vs K+P can mate: loss');
+ok(E.clockText(300) === '5:00' && E.clockText(9.2) === '0:10' && E.clockText(-1) === '0:00', 'clock text');
+ok(E.CLOCKS.join() === '0,5,10', 'clock choices');
 // v5.49 Puzzle Rush
 require('../src/games/pack-v549.js');
 var RU = window.PCRush, ord = RU.order(E.puzzles, (function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; })());
