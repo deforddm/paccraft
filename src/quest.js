@@ -61,6 +61,7 @@ var PCQuest = (function () {
     { id: 'poolshark', name: 'Pool Shark', desc: 'Win 3 Block Pool games in a row', xp: 400, test: function (s) { return !!(s.stats && s.stats.pool && s.stats.pool.best >= 3); } },   // v5.81
     { id: 'trickshot', name: 'Trick Shot Pro', desc: 'All 8 Block Pool trick shots at 3 stars', xp: 500, test: function (s) { var t = s.stats && s.stats.poolTricks && s.stats.poolTricks.stars, n = 0; if (!t) return false; for (var k in t) if (t[k] >= 3) n++; return n >= 8; } },   // v5.84
     { id: 'hattrick', name: 'Hat Trick', desc: '3 goals in a row against HARD Rumble in Air Hockey', xp: 500, test: function (s) { return !!(s.stats && s.stats.hockey && s.stats.hockey.bestRunHard >= 3); } },   // v5.87
+    { id: 'sportsfan', name: 'Sports Fan', desc: 'Win 3 Sports Weeks', xp: 500, test: function (s, P) { return (P.sportsWon || 0) >= 3; } },   // v5.91
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
@@ -425,7 +426,7 @@ var PCQuest = (function () {
         '<div class="quest' + (SP.done ? ' done' : '') + '"><span class="q-check">' + (SP.done ? '✔' : '🏅') + '</span><span class="q-mid"><b>' + sd.text + '</b>' +
         '<small class="q-rew">+' + SPORTS_XP + ' XP ' + oreRow(SPORTS_ORE) + '</small></span>' +
         (!SP.done ? '<button class="btn btn-sm btn-gold q-go" data-go="' + sd.game + '">GO</button>' : '') + '</div>' +
-        '<div class="hint">' + (SP.done ? 'Sports star of the week! A new one starts Monday.' : 'One sports goal a week - only this week\'s games count.') + '</div></div>';
+        '<div class="hint">' + (SP.done ? 'Sports star of the week! A new one starts Monday.' : 'One sports goal a week - only this week\'s games count.') + ' Weeks won: ' + (P.sportsWon || 0) + ((P.sportsWon || 0) < 3 ? ' - win 3 for the Sports Fan trophy.' : '.') + '</div></div>';
     }
     h += '<div class="panel"><h3>Today\'s Quests</h3>';
     P.quests.forEach(function (q, i) {
