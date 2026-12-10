@@ -273,7 +273,20 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const h1 = N(Object.assign({ stats: { plays: { hockey: 2 }, hockey: { games: 2, wins: 0, hardWins: 0 } } }, base), { medals: {} }, today, gs);
   ok(h1 && h1.game === 'hockey', 'up next: hockey step shows even though hockey is filtered out of the list');
   const SPd = R.SPORTS.find(d => d.id === 'dartsHard');
-  ok(SPd && SPd.game === 'darts' && SPd.count({ stats: { darts: { hardWins: 3 } } }) === 3 && SPd.count({}) === 0, 'sports week: darts goal'); }
+  ok(SPd && SPd.game === 'darts' && SPd.count({ stats: { darts: { hardWins: 3 } } }) === 3 && SPd.count({}) === 0, 'sports week: darts goal');
+  // v6.5 Darts CRICKET step, trophy and sports goal
+  const c1 = N(Object.assign({ stats: { darts: { games: 0, wins: 0, hardWins: 0, cricket: { games: 2, wins: 1, hardWins: 0 } } } }, base), { medals: {} }, today, gs);
+  ok(c1 && c1.game === 'darts' && c1.title === 'Darts CRICKET' && /1 win on Easy/.test(c1.sub), 'up next: cricket until a HARD cricket win');
+  const c0 = N(Object.assign({ stats: { darts: { cricket: { games: 1, wins: 0, hardWins: 0 } } } }, base), { medals: {} }, today, gs);
+  ok(c0 && c0.title === 'Darts CRICKET' && /close 15 to 20/.test(c0.sub), 'up next: cricket before any win');
+  const c2 = N(Object.assign({ stats: { darts: { cricket: { games: 3, wins: 2, hardWins: 1 } } } }, base), { medals: {} }, today, gs);
+  ok(!c2 || c2.title !== 'Darts CRICKET', 'up next: cricket gone after a HARD cricket win');
+  const c3 = N(Object.assign({ stats: { darts: { games: 1, wins: 0, hardWins: 0, cricket: { games: 1, wins: 0, hardWins: 0 } } } }, base), { medals: {} }, today, gs);
+  ok(c3 && c3.title === 'Block Darts', 'up next: the 301 step comes first');
+  const CC = Q.TROPHIES.find(t => t.id === 'cricketchamp');
+  ok(CC && CC.test({ stats: { darts: { cricket: { hardWins: 1 } } } }, {}) && !CC.test({ stats: { darts: { cricket: { hardWins: 0, wins: 4 } } } }, {}) && !CC.test({ stats: { darts: { hardWins: 3 } } }, {}) && !CC.test({}, {}), 'cricket champ trophy');
+  const SPc = R.SPORTS.find(d => d.id === 'cricketHard');
+  ok(SPc && SPc.game === 'darts' && SPc.count({ stats: { darts: { hardWins: 5, cricket: { hardWins: 2 } } } }) === 2 && SPc.count({ stats: { darts: { hardWins: 5 } } }) === 0 && SPc.count({}) === 0, 'sports week: cricket goal counts cricket HARD wins only'); }
 { const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'hockey', name: 'Air Hockey' }, { id: 'snake', name: 'Snake' }];
   const r = N(base, { medals: {}, sports: { id: 'hockeyHard', done: false } }, today, gs);
   ok(r && r.title === 'Sports Week' && r.game === 'hockey', 'up next: sports week goal');
