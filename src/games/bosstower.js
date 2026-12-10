@@ -10,6 +10,8 @@
  * picked under the floor list, and the Boss Rush (all ten bosses in a row, opens after floor 10)
  * wins the Ember Sword. */
 var PCBoss = (function () {
+  // v5.30 Nightmare Rush (opens after the first Boss Rush win): tougher, quicker bosses, 2 hearts, 1 heart back between bosses
+  var NIGHTMARE = { hp: 1.5, agg: 1.25, hearts: 2, heal: 1 };
   'use strict';
   var queued = null;                         // floor to jump straight into (Next Boss / Try Again); null = floor picker
   var AX0 = 10, AY0 = 46, AX1 = 310, AY1 = 412;   // the arena, inside its wall
@@ -61,6 +63,9 @@ var PCBoss = (function () {
     if (typeof t.rushWins !== 'number') t.rushWins = 0;        // Boss Rush clears
     if (typeof t.rushFar !== 'number') t.rushFar = 0;          // most bosses beaten in one rush
     if (!Array.isArray(t.seen)) t.seen = ['pick'];             // weapons already looked at (the rest blink NEW)
+    if (typeof t.nm !== 'number') t.nm = 0;                    // v5.30 best Nightmare Rush time (seconds, 0 = never cleared)
+    if (typeof t.nmWins !== 'number') t.nmWins = 0;
+    if (typeof t.nmFar !== 'number') t.nmFar = 0;
     return t;
   }
 
@@ -173,29 +178,32 @@ var PCBoss = (function () {
     c.lives = G.hearts;
     c.level = 1;
 
-    if (queued === 'rush') { queued = null; startRush(true); }
+    if (queued === 'rush' || queued === 'nm') { var qn = queued === 'nm'; queued = null; startRush(true, qn); }
     else if (queued) { floor = queued; queued = null; begin(floor); }
 
     function unlocked(f) { return f <= TW.top + 1; }
     function begin(f) {
       floor = Math.max(1, Math.min(BOSSES.length, f)); c.level = floor;
       var d = BOSSES[floor - 1];
-      B = { d: d, x: W / 2, y: 140, hp: d.hp, max: d.hp, r: d.r, state: 'intro', t: 0, next: null, i: 0, flash: 0, angry: false, face: 2, vx: 0, vy: 0, alpha: 1,
+      var bhp = Math.round(d.hp * (rush && rush.nm ? NIGHTMARE.hp : 1));
+      B = { d: d, x: W / 2, y: 140, hp: bhp, max: bhp, r: d.r, state: 'intro', t: 0, next: null, i: 0, flash: 0, angry: false, face: 2, vx: 0, vy: 0, alpha: 1,
         tgx: 0, tgy: 0, cdx: 0, cdy: 0, wp: null, last: null, z: 0, spin: 0, swing: 0 };
       bg = null; mode = 'intro'; fightT = 0; hitsTaken = 0; dealt = 0; tipT = rush || TW.wins[floor - 1] ? 0 : 6;
       P.x = W / 2; P.y = AY1 - 46; P.face = 0; P.inv = 0; P.dash = 0; P.shield = G.shield;
       shots = []; rings = []; zones = []; mins = []; drops = []; puddles = []; orbs = []; tnts = []; arrows = []; booms = [];
       if (pet.on) pet.reset(P.x - 24, P.y + 6, 0);
-      c.say(d.name, rush ? 'BOSS ' + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
+      c.say(d.name, rush ? (rush.nm ? 'NIGHTMARE ' : 'BOSS ') + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
       ctx.fx('ready');
       if (d.music && ctx.A && ctx.A.startMusic) ctx.A.startMusic(d.music);
     }
 
-    function startRush(quiet) {
+    function startRush(quiet, nm) {
       if (TW.top < BOSSES.length) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + BOSSES.length + ' FIRST', 1.4); return; }
+      if (nm && !TW.rushWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE BOSS RUSH FIRST', 1.4); return; }
       if (!quiet) ctx.fx('click');
-      rush = { t: 0 }; c.lives = G.hearts; begin(1);
+      rush = { t: 0, nm: !!nm }; c.lives = maxLives(); begin(1);
     }
+    function maxLives() { return rush && rush.nm ? Math.min(G.hearts, NIGHTMARE.hearts) : G.hearts; }
     function mmss(n) { n = Math.max(0, Math.round(n)); var m = Math.floor(n / 60), x = n % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
 
     // ---------- arena background, drawn once per fight ----------
@@ -226,7 +234,7 @@ var PCBoss = (function () {
       var a = Math.atan2(P.y - y, P.x - x); P.x += Math.cos(a) * 14; P.y += Math.sin(a) * 14; inArena(P, 10);
     }
     function phase() { return B.angry ? 1 : 0; }
-    function agg() { return 1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0); }   // bosses higher up (and angry ones) move and shoot quicker
+    function agg() { return (1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0)) * (rush && rush.nm ? NIGHTMARE.agg : 1); }   // bosses higher up (and angry ones) move and shoot quicker
     function shoot(x, y, ang, sp, kind, r) { shots.push({ x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: r || 5, kind: kind || B.d.shot, t: 0 }); }
     function toHero(x, y) { return Math.atan2(P.y - 8 - y, P.x - x); }
 
@@ -450,15 +458,24 @@ var PCBoss = (function () {
       if (c.done) return;
       var first = !rush && floor > TW.top, secs = Math.round(fightT), lines;
       if (rush) {
-        TW.rushFar = Math.max(TW.rushFar || 0, floor);
-        c.add(500 * floor + (hitsTaken === 0 ? 1000 : 0));
+        if (rush.nm) TW.nmFar = Math.max(TW.nmFar || 0, floor); else TW.rushFar = Math.max(TW.rushFar || 0, floor);
+        c.add((500 * floor + (hitsTaken === 0 ? 1000 : 0)) * (rush.nm ? 2 : 1));
         if (floor < BOSSES.length) {            // on to the next boss, with up to 2 hearts back
-          var heal = Math.min(2, G.hearts - c.lives);
+          var heal = Math.min(rush.nm ? NIGHTMARE.heal : 2, maxLives() - c.lives);
           if (heal > 0) { c.lives += heal; K.pop(P.x, P.y - 30, '+' + heal + ' HEART' + (heal > 1 ? 'S' : ''), '#ff7a6a'); ctx.fx('extralife'); }
           begin(floor + 1);
           return;
         }
-        var rs = Math.round(rush.t), firstR = !TW.rushWins, best = !TW.rush || rs < TW.rush, ch2 = chest(BOSSES.length), got2 = [];
+        var rs = Math.round(rush.t), ch2 = chest(BOSSES.length), got2 = [];
+        if (rush.nm) {      // v5.30 Nightmare Rush cleared: double prizes, its own best time
+          var nbest = !TW.nm || rs < TW.nm, firstN = !TW.nmWins; TW.nmWins = (TW.nmWins || 0) + 1; if (nbest) TW.nm = rs;
+          c.add(15000 + Math.max(0, 1200 - rs) * 20);
+          Object.keys(ch2).forEach(function (k) { ctx.addOre(k, ch2[k] * 2); got2.push(ch2[k] * 2 + ' ' + k); });
+          queued = null;
+          c.end(true, 'NIGHTMARE RUSH CLEARED!', [['Time', mmss(rs) + (nbest ? ' (best!)' : '')], ['Hearts left', c.lives], ['Nightmare chest', got2.join(', ')]], { boss: { rush: true, nm: true, win: true, first: firstN, floor: BOSSES.length }, again: 'Back to the Tower' });
+          return;
+        }
+        var firstR = !TW.rushWins, best = !TW.rush || rs < TW.rush;
         TW.rushWins = (TW.rushWins || 0) + 1; if (best) TW.rush = rs;
         c.add(5000 + Math.max(0, 900 - rs) * 10);
         Object.keys(ch2).forEach(function (k) { ctx.addOre(k, ch2[k]); got2.push(ch2[k] + ' ' + k); });
@@ -489,6 +506,7 @@ var PCBoss = (function () {
       });
     }
     function lose() {
+      if (rush && rush.nm) { TW.nmFar = Math.max(TW.nmFar || 0, floor - 1); queued = 'nm'; return { boss: { floor: floor, win: false, rush: true, nm: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       if (rush) { TW.rushFar = Math.max(TW.rushFar || 0, floor - 1); queued = 'rush'; return { boss: { floor: floor, win: false, rush: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       queued = floor;
       return { boss: { floor: floor, win: false }, again: 'Try Again', title: B.d.name + ' WINS!' };
@@ -559,7 +577,7 @@ var PCBoss = (function () {
         if (dd2 < G.magnet + 30 && dd2 > 1) { var pull = G.magnet > 20 ? 160 : 60; d2.x += (P.x - d2.x) / dd2 * pull * dt; d2.y += (P.y - 6 - d2.y) / dd2 * pull * dt; }
         if (dd2 < 14) {
           d2.dead = true;
-          if (d2.k === 'heart') { if (c.lives < G.hearts) { c.lives++; K.pop(P.x, P.y - 28, '+1 HEART', '#ff7a6a'); ctx.fx('extralife'); } else { c.add(100, P.x, P.y - 24); ctx.fx('gem'); } }
+          if (d2.k === 'heart') { if (c.lives < maxLives()) { c.lives++; K.pop(P.x, P.y - 28, '+1 HEART', '#ff7a6a'); ctx.fx('extralife'); } else { c.add(100, P.x, P.y - 24); ctx.fx('gem'); } }
           else c.ore(d2.k, P.x, P.y - 24);
         }
         if (d2.t > 12) d2.dead = true;
@@ -627,7 +645,7 @@ var PCBoss = (function () {
         var sub, name;
         if (isRush) {
           name = 'BOSS RUSH';
-          sub = done ? 'CLEARED x' + TW.rushWins + ' - BEST ' + mmss(TW.rush) : open ? (TW.rushFar ? 'ALL 10 IN A ROW - BEST ' + TW.rushFar + '/10' : 'ALL 10 BOSSES IN A ROW') : 'BEAT FLOOR 10 TO OPEN';
+          sub = done ? 'CLEARED x' + TW.rushWins + ' - ' + mmss(TW.rush) : open ? (TW.rushFar ? 'ALL 10 IN A ROW - BEST ' + TW.rushFar + '/10' : 'ALL 10 BOSSES IN A ROW') : 'BEAT FLOOR 10 TO OPEN';
           if (open) { drawBossArt(g, tex, T, BOSSES[0], 28, y0 + 22, 16, c.time, 2); drawBossArt(g, tex, T, BOSSES[BOSSES.length - 1], 58, y0 + 22, 14, c.time + 3, 2); }
           else { g.fillStyle = '#000'; g.fillRect(48, y0 + 3, 20, 19); c.ctext(g, '?', 58, y0 + 6, 2, '#6a6274'); }
         } else {
@@ -639,7 +657,11 @@ var PCBoss = (function () {
         }
         c.text(g, name, 80, y0 + 4, 1, open ? (isRush ? '#ffb13b' : '#fff') : '#6a6274');
         c.text(g, sub, 80, y0 + 14, 1, done ? '#7dff8a' : open ? '#ffe680' : '#6a6274');
-        if (done) trophy(g, W - 36, y0 + 4, 1);
+        if (isRush && TW.rushWins > 0) {      // v5.30 Nightmare chip on the Boss Rush row
+          g.fillStyle = '#1a0a10'; g.fillRect(W - 104, y0 + 2, 88, ROW - 7); g.fillStyle = blink ? '#a3122a' : '#7a0e20'; g.fillRect(W - 102, y0 + 4, 84, ROW - 11);
+          c.ctext(g, 'NIGHTMARE', W - 60, y0 + 5, 1, '#fff'); c.ctext(g, TW.nm ? 'BEST ' + mmss(TW.nm) : TW.nmFar ? TW.nmFar + '/10' : 'TAP HERE', W - 60, y0 + 13, 1, '#ffb0b8');
+        }
+        else if (done) trophy(g, W - 36, y0 + 4, 1);
         else if (open && blink) c.text(g, 'GO!', W - 44, y0 + 6, 2, '#ffe680');
       }
       // weapons
@@ -790,7 +812,7 @@ var PCBoss = (function () {
         if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : []);
         return [['Floor', floor], ['Damage dealt', dealt]];
       },
-      label: function () { return mode === 'pick' ? 'TOWER' : rush ? 'RUSH ' + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
+      label: function () { return mode === 'pick' ? 'TOWER' : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
       over: function (won) { return won || mode === 'pick' ? null : lose(); },
       update: update,
       draw: function (g) { if (mode === 'pick') drawPicker(g); else drawFight(g); },
@@ -806,11 +828,11 @@ var PCBoss = (function () {
       tap: function (x, y) {
         if (mode !== 'pick') return;
         if (y >= SLOT_Y && y < SLOT_Y + SLOT_H) { for (var i = 0; i < WEAPONS.length; i++) if (x >= slotX(i) && x < slotX(i) + SLOT_W) { pickWeapon(WEAPONS[i]); return; } return; }
-        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; startFloor(f); return; } }
+        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; if (f === RUSH && TW.rushWins > 0 && x > W - 108) { startRush(false, true); return; } startFloor(f); return; } }
       },
       _s: function () { return { mode: mode, P: P, B: B, shots: shots, rings: rings, zones: zones, mins: mins, tnts: tnts, puddles: puddles, orbs: orbs, drops: drops, arrows: arrows, G: G, WS: WS, WPN: WPN, rush: rush, floor: floor, fightT: fightT, AX0: AX0, AY0: AY0, AX1: AX1, AY1: AY1, orbPos: orbPos }; },
       _begin: begin,
-      _rush: function () { startRush(true); },
+      _rush: function (nm) { startRush(true, nm); },
       _pick: function (id) { pickWeapon(wdef(id)); }
     };
   }
@@ -839,7 +861,7 @@ var PCBoss = (function () {
   }
 
   return {
-    DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
+    NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
     open: function () { queued = null; PCCab.start('bosstower'); },
     floor: function (save) { return tower(save).top; },
     _queue: function (f) { queued = f; }
