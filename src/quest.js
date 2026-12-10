@@ -56,6 +56,7 @@ var PCQuest = (function () {
     { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
     { id: 'endgame3', name: 'Endgame Expert', desc: 'Every Endgame School mate at 3 stars', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS.length : 8, st = (s.chessEnd && s.chessEnd.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.66
+    { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
@@ -482,6 +483,8 @@ var PCQuest = (function () {
     if (has.stack && pl0.stack > 0 && !(s.stats && s.stats.sprint40)) return { game: 'stack', title: 'Sprint 40', sub: 'Clear 40 lines - beat the clock!' };   // v5.60
     var crN = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, crS = (s.cratePush && s.cratePush.solved) || 0;
     if (has.crate && pl0.crate > 0 && crS < crN) return { game: 'crate', title: 'Crate Push', sub: 'Level ' + (crS + 1) + ' is waiting' };   // v5.62
+    var dB = (s.stats && s.stats.defBest) || {}, dTop = Math.max.apply(null, [0].concat(Object.keys(dB).map(function (k) { return dB[k] || 0; })));
+    if (has.defense && pl0.defense > 0 && dTop < 15) return { game: 'defense', title: 'Creeper Defense', sub: 'Reach wave 15' + (dTop ? ' - your best is wave ' + dTop : '') };   // v5.75
     var best = null;
     games.forEach(function (g) {
       var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
