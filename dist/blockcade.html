@@ -3416,7 +3416,14 @@ var PCQuest = (function () {
     { id: 'tower', name: 'Tower Champion', desc: 'Beat all 10 Boss Tower floors', xp: 300, test: function (s) { return !!(s.tower && window.PCBoss && s.tower.top >= window.PCBoss.BOSSES.length); } },
     { id: 'weekly1', name: 'Weekly Winner', desc: 'Beat a Weekly Challenge', xp: 150, test: function (s, P) { return (P.weeksWon || 0) >= 1; } },
     { id: 'weekly4', name: 'Month of Glory', desc: 'Beat 4 Weekly Challenges', xp: 400, test: function (s, P) { return (P.weeksWon || 0) >= 4; } },
-    { id: 'rush', name: 'Rush Winner', desc: 'Clear the Boss Rush', xp: 500, test: function (s) { return !!(s.tower && s.tower.rushWins > 0); } }
+    { id: 'rush', name: 'Rush Winner', desc: 'Clear the Boss Rush', xp: 500, test: function (s) { return !!(s.tower && s.tower.rushWins > 0); } },
+    // v5.43 expert tier for a strong player
+    { id: 'nightmare', name: 'Nightmare Slayer', desc: 'Clear the Nightmare Rush', xp: 800, test: function (s) { return !!(s.tower && s.tower.nmWins > 0); } },
+    { id: 'chess1200', name: 'Chess Knight', desc: 'Reach a chess rating of 1200', xp: 400, test: function (s) { return !!(s.chessR && Math.max(s.chessR.r || 0, s.chessR.best || 0) >= 1200); } },
+    { id: 'puzzles', name: 'Mate Master', desc: 'Solve every Mate Puzzle', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCChess && window.PCChess.puzzles ? window.PCChess.puzzles.length : 41; return !!(s.chessPuz && s.chessPuz.solved >= n); } },
+    { id: 'daily10', name: 'Puzzle Habit', desc: '10-day Daily Puzzle streak', xp: 400, test: function (s) { return !!(s.chessDay && (s.chessDay.best || 0) >= 10); } },
+    { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
+    { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
   // award any trophies newly earned; returns the list (callers add their XP)
   function checkTrophies() {
@@ -12507,7 +12514,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.42.0';
+  var VERSION = '5.43.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
