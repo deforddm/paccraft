@@ -206,6 +206,17 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const B = R.SPORTS.find(d => d.id === 'bowl170'), T3 = R.SPORTS.find(d => d.id === 'trick3');
   ok(B.count({}) === 0 && T3.count(s0) === 1 && R.SPORTS.every(d => /^[A-Z]/.test(d.text)), 'goal counters read save.stats safely'); }
 // v5.80 Up next for Block Bowling and Block Golf
+{ const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'snake', name: 'Snake' }];
+  const d1 = N(Object.assign({ stats: { darts: { games: 2, wins: 1, hardWins: 0 } } }, base), { medals: {} }, today, gs);
+  ok(d1 && d1.game === 'darts' && /1 win on Easy/.test(d1.sub), 'up next: darts until a HARD win (2P game not in the list)');
+  const d2 = N(Object.assign({ stats: { darts: { games: 2, wins: 1, hardWins: 1 } } }, base), { medals: {} }, today, gs);
+  ok(!d2 || d2.game !== 'darts', 'up next: darts gone after a HARD win');
+  const d3 = N(Object.assign({ stats: { darts: { atc: 40, atcRuns: 1 } } }, base), { medals: {} }, today, gs);
+  ok(!d3 || d3.game !== 'darts', 'up next: around the clock alone does not count as a darts game');
+  const h1 = N(Object.assign({ stats: { plays: { hockey: 2 }, hockey: { games: 2, wins: 0, hardWins: 0 } } }, base), { medals: {} }, today, gs);
+  ok(h1 && h1.game === 'hockey', 'up next: hockey step shows even though hockey is filtered out of the list');
+  const SPd = R.SPORTS.find(d => d.id === 'dartsHard');
+  ok(SPd && SPd.game === 'darts' && SPd.count({ stats: { darts: { hardWins: 3 } } }) === 3 && SPd.count({}) === 0, 'sports week: darts goal'); }
 { const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'hockey', name: 'Air Hockey' }, { id: 'snake', name: 'Snake' }];
   const r = N(base, { medals: {}, sports: { id: 'hockeyHard', done: false } }, today, gs);
   ok(r && r.title === 'Sports Week' && r.game === 'hockey', 'up next: sports week goal');

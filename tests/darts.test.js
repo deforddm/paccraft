@@ -63,5 +63,22 @@ D.record(st, { done: true, win: false, hard: false, start: 301, darts: 30, bestT
 D.record(st, { done: true, win: true, hard: true, start: 301, darts: 21, bestTurn: 100 });
 D.record(st, { done: true, win: true, hard: false, start: 501, darts: 15, bestTurn: 60 });
 ok(st.darts.games === 3 && st.darts.wins === 2 && st.darts.hardWins === 1 && st.darts.bestTurn === 100 && st.darts.fewest === 21, 'records');
+// v5.94 AROUND THE CLOCK
+var S1 = function (n, m) { return { n: n, mult: m || 1, pts: n * (m || 1) }; };
+ok(D.atcHit(1, S1(1)) === 2 && D.atcHit(1, S1(1, 3)) === 2 && D.atcHit(1, S1(1, 2)) === 2, 'any ring of the target counts');
+ok(D.atcHit(1, S1(20, 3)) === 1 && D.atcHit(5, S1(0)) === 5, 'other numbers and misses do not');
+ok(D.atcHit(20, S1(20)) === 21 && D.atcHit(21, S1(20)) === 21 && D.atcHit(21, { n: 25 }) === 22 && D.atcHit(21, { n: 50 }) === 22 && D.atcHit(22, { n: 50 }) === 22, 'the bull finishes');
+ok(D.atcName(7) === '7' && D.atcName(21) === 'BULL' && D.atcName(22) === 'DONE', 'target names');
+// a perfect run is 21 darts; a seeded wobbly run always finishes inside the dart limit
+var pt = 1, pd = 0; while (pt < 22) { var q = pt <= 20 ? D.targetPoint(pt, 'S', R) : { x: 0, y: 0 }; pt = D.atcHit(pt, D.score(q.x, q.y, R)); pd++; }
+ok(pd === 21, 'perfect run is 21 darts');
+var rr = seeded(42), runs = [];
+for (var g2 = 0; g2 < 20; g2++) { var t2 = 1, n2 = 0; while (t2 < 22 && n2 < 400) { var q2 = t2 <= 20 ? D.targetPoint(t2, 'S', R) : { x: 0, y: 0 }, dr = D.drift(rr() * 100); t2 = D.atcHit(t2, D.score(q2.x + dr.x + D.gauss(rr) * 5, q2.y + dr.y + D.gauss(rr) * 5, R)); n2++; } runs.push(n2); }
+var avgRun = runs.reduce(function (a, b) { return a + b; }, 0) / runs.length;
+ok(avgRun > 21 && avgRun < D.ATC_MAX, 'a steady player gets round in ' + avgRun.toFixed(1) + ' darts on average');
+var sa = {};
+ok(D.recordAtc(sa, 40, true) === true && sa.darts.atc === 40 && D.recordAtc(sa, 45, true) === false && sa.darts.atc === 40 && D.recordAtc(sa, 33, true) === true && sa.darts.atc === 33, 'best around-the-clock keeps the fewest darts');
+ok(D.recordAtc(sa, 99, false) === false && sa.darts.atc === 33 && sa.darts.atcRuns === 4 && sa.darts.games === 0, 'an unfinished run counts as a run, not a game');
+ok(D.atcPoints(21, 30, true) === 21 * 50 + 300 && D.atcPoints(10, 99, false) === 500 && D.atcPoints(21, 80, true) === 1050, 'around-the-clock points');
 if (fails) { console.log(fails + ' darts test(s) failed'); process.exit(1); }
-console.log('darts tests passed (HARD ' + he.toFixed(1) + ' / EASY ' + ee.toFixed(1) + ' darts for 301, best HARD turn ' + hb + ', perfect worst ' + worst + ')');
+console.log('darts tests passed (around the clock ' + avgRun.toFixed(1) + ' darts, HARD ' + he.toFixed(1) + ' / EASY ' + ee.toFixed(1) + ' darts for 301, best HARD turn ' + hb + ', perfect worst ' + worst + ')');
