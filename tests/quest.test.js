@@ -188,6 +188,23 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const r1 = N(Object.assign({ stats: { plays: { defense: 2 }, defBest: { 0: 9 } } }, base), {}, today, gs);
   ok(r1 && r1.game === 'defense' && /wave 9/.test(r1.sub), 'defense step shows the best wave');
   ok(N(Object.assign({ stats: { plays: { defense: 2, snake: 1 }, defBest: { 0: 15 } } }, base), {}, today, gs) === null, 'no defense step once wave 15 is reached'); }
+// v5.90 Sports Week
+{ const RS = R.rollSports, HIT = R.sportsHit;
+  const s0 = { stats: { bowl: { big: 2 }, golf: { parRounds: 1 }, pool: { hardWins: 0 }, hockey: { hardWins: 3 }, poolTricks: { stars: { 0: 3 } } } };
+  const a = RS('2026-12-07', s0), b = RS('2026-12-07', s0), keys = new Set();
+  ok(a && b && a.id === b.id && a.base === b.base && !a.done, 'sports week pick is stable for the week');
+  for (let w = 0; w < 30; w++) { const d = new Date(2026, 0, 5 + w * 7); keys.add(RS(R.dayKey(d), s0).id); }
+  ok(keys.size >= 5, 'sports week rotates through the goals (' + keys.size + ' seen)');
+  const all8 = { stats: { poolTricks: { stars: { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 } } } }; let trick = 0;
+  for (let w = 0; w < 30; w++) if (RS(R.dayKey(new Date(2026, 0, 5 + w * 7)), all8).id === 'trick3') trick++;
+  ok(trick === 0, 'no trick-shot goal once all 8 are at 3 stars');
+  const SPd = R.SPORTS.find(d => d.id === 'hockeyHard'), SP = { key: 'k', id: 'hockeyHard', base: SPd.count(s0), done: false };
+  ok(SP.base === 3 && !HIT(SP, s0), 'old wins do not count');
+  const s1 = JSON.parse(JSON.stringify(s0)); s1.stats.hockey.hardWins = 4;
+  ok(HIT(SP, s1), 'a new HARD win this week completes it');
+  SP.done = true; ok(!HIT(SP, s1), 'it pays only once');
+  const B = R.SPORTS.find(d => d.id === 'bowl170'), T3 = R.SPORTS.find(d => d.id === 'trick3');
+  ok(B.count({}) === 0 && T3.count(s0) === 1 && R.SPORTS.every(d => /^[A-Z]/.test(d.text)), 'goal counters read save.stats safely'); }
 // v5.80 Up next for Block Bowling and Block Golf
 { const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
   const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bowling', name: 'Block Bowling' }, { id: 'golf', name: 'Block Golf' }];

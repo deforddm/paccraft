@@ -47,5 +47,6 @@ ok(B.strikeRun(rep(10, 12)) === 12 && B.strikeRun([10, 10, 10, 3, 4]) === 3 && B
 ok(B.strikeRun(rep(10, 9).concat([10, 10, 10])) === 12 && B.strikeRun(rep(0, 18).concat([10, 10, 10])) === 3, 'strike runs through the 10th frame');
 var so = {}; B.recordGame(so, rep(10, 12)); B.recordGame(so, rep(3, 20));
 ok(so.bowl.games === 2 && so.bowl.best === 300 && so.bowl.total === 360 && so.bowl.run === 12, 'games, best, total and longest run are saved');
+var big = {}; B.recordGame(big, rep(10, 12)); B.recordGame(big, rep(3, 20)); ok(big.bowl.big === 1, 'games of 170+ are counted for Sports Week');
 console.log(fails ? fails + ' bowling test(s) failed' : 'bowling tests passed (' + strikes + '/' + cnt + ' straight rolls struck)');
 process.exit(fails ? 1 : 0);

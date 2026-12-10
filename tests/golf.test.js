@@ -3,7 +3,10 @@
 global.window = {};
 require('../src/games/pack-v578.js');
 var G = window.PCGolf, fails = 0;
-function ok(c, m) { if (!c) { fails++; console.log('FAIL ' + m); } }
+function ok(c, m) { if (!c) { fails++; var pr = {}; G.recordRound(pr, [2, 3, 3, 3, 3, 3, 3, 3, 4]); G.recordRound(pr, [3, 3, 3, 3, 3, 3, 3, 3, 4]); G.recordRound(pr, [2, 2, 2], 'golf');
+ok(pr.golf.parRounds === 1, 'rounds at or under par are counted (' + pr.golf.parRounds + ')');
+var prb = {}; G.recordRound(prb, [3, 3, 2, 3, 2, 3, 4, 3, 3], 'golfB'); ok(prb.golfB.parRounds === 1, 'back nine at par counts');
+console.log('FAIL ' + m); } }
 var LINES = [
   [[4.7124,0.7]],
   [[5.6549,1],[1.6057,0.9]],
