@@ -119,7 +119,7 @@
     return own.length ? own : balls.filter(function (b) { return b.on && b.id === 8; });
   }
   // Rumble: try ghost-ball shots at every target and pocket, simulate the best-looking ones, keep the best result
-  function plan(game, balls, rnd) {
+  function plan(game, balls, rnd, keep) {   // keep: how many of the best-looking shots to simulate (16 easy, 24 hard)
     rnd = rnd || Math.random;
     var c = cue(balls), cands = [];
     targets(game, balls, game.turn).forEach(function (t) {
@@ -131,7 +131,7 @@
         cands.push({ a: Math.atan2(ay, ax), score: cut * 2 + (ad + pd) / 300 });
       });
     });
-    cands.sort(function (a, b) { return a.score - b.score; }); cands = cands.slice(0, 16);
+    cands.sort(function (a, b) { return a.score - b.score; }); cands = cands.slice(0, keep || 16);
     if (!cands.length) for (var k = 0; k < 8; k++) cands.push({ a: rnd() * Math.PI * 2, score: 9 });
     var best = null;
     cands.forEach(function (cd) {
@@ -161,9 +161,9 @@
     var tx = dx > 0 ? (X1 - R - c.x) / dx : dx < 0 ? (X0 + R - c.x) / dx : 1e9, ty = dy > 0 ? (Y1 - R - c.y) / dy : dy < 0 ? (Y0 + R - c.y) / dy : 1e9, tt = Math.min(tx, ty);
     return { t: tt, id: null, x: c.x + dx * tt, y: c.y + dy * tt };
   }
-  function recordGame(stats, won, potted) {   // save.stats.pool: games, wins, best streak, balls potted
-    var s = stats.pool = stats.pool || { games: 0, wins: 0, streak: 0, best: 0, potted: 0 };
-    s.games++; s.potted += potted; if (won) { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
+  function recordGame(stats, won, potted, hard) {   // save.stats.pool: games, wins, best streak, balls potted, wins vs HARD (1-player games only)
+    var s = stats.pool = stats.pool || { games: 0, wins: 0, streak: 0, best: 0, potted: 0 }; s.hardWins = s.hardWins || 0;
+    s.games++; s.potted += potted; if (won) { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); if (hard) s.hardWins++; } else s.streak = 0;
     return s;
   }
   var api = { STEP: STEP, R: R, X0: X0, X1: X1, Y0: Y0, Y1: Y1, POCKETS: POCKETS, HEAD: HEAD, group: group, rack: rack, clone: clone, cue: cue, shoot: shoot, step: step,
@@ -188,35 +188,52 @@
       var W = c.W, H = c.H, P = window.PCPool;
       var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
       var balls = P.rack(), game = P.newGame(), ev = null, aim = null, wait = 0.6, over = false, think = 0, myPots = 0, acc = 0, shotBy = 0;
-      c.say('BLOCK POOL', 'YOU BREAK', 1.6);
+      // v5.82 who is playing: 1 PLAYER EASY or HARD against Rumble, or 2 PLAYERS on one phone (GOLD breaks)
+      var DM = window.PCDuelMode || { last: {} }, inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('pool'));
+      var mode = inMar ? 'easy' : DM.last && DM.last.pool, picking = !mode, two = false, hard = false;
+      var NAMES = ['YOU', 'RUMBLE'];
+      function begin(m) {
+        mode = m; picking = false; two = m === 'two'; hard = m === 'hard'; if (DM.last && !inMar) DM.last.pool = m;
+        NAMES = two ? ['GOLD', 'BLUE'] : ['YOU', 'RUMBLE'];
+        c.say('BLOCK POOL', two ? 'GOLD BREAKS' : hard ? 'HARD RUMBLE - YOU BREAK' : 'YOU BREAK', 1.6); wait = 0.6;
+      }
+      if (mode) begin(mode);
+      function human() { return two || game.turn === 0; }
       function finishShot() {
         var r = P.judge(game, ev, balls);
         if (ev.scratch) P.respot(balls);
-        if (shotBy === 0 && !r.foul) { var mine = r.game.groups[0]; ev.potted.forEach(function (id) { if (mine && P.group(id) === mine) { myPots++; c.add(100); } }); }
+        if (shotBy === 0 && !two && !r.foul) { var mine = r.game.groups[0]; ev.potted.forEach(function (id) { if (mine && P.group(id) === mine) { myPots++; c.add(100); } }); }
         game = r.game; ev = null;
         if (game.over) { endGame(); return; }
-        var who = game.turn === 0 ? 'YOUR TURN' : 'RUMBLE\'S TURN';
-        if (r.msg) c.say((shotBy === 1 && r.msg ? 'RUMBLE: ' : '') + r.msg, r.foul ? (game.turn === 0 ? 'BALL IN HAND - TAP TO PLACE' : 'RUMBLE HAS BALL IN HAND') : r.cont ? 'GO AGAIN' : who, 1.4);
+        var who = two ? NAMES[game.turn] + '\'S TURN' : game.turn === 0 ? 'YOUR TURN' : 'RUMBLE\'S TURN';
+        if (r.msg) c.say((shotBy === 1 && !two && r.msg ? 'RUMBLE: ' : '') + r.msg, r.foul ? (human() ? (two ? NAMES[game.turn] + ' - BALL IN HAND' : 'BALL IN HAND - TAP TO PLACE') : 'RUMBLE HAS BALL IN HAND') : r.cont ? 'GO AGAIN' : who, 1.4);
         else c.say(who, null, 1);
         if (r.foul) c.fx('nope'); else if (r.cont) c.fx(shotBy === 0 ? 'coin' : 'click');
-        wait = 0.9; if (game.turn === 1) think = 1;
+        wait = 0.9; if (game.turn === 1 && !two) think = 1;
       }
       function endGame() {
-        over = true; var won = game.winner === 0, s = P.recordGame(SV.stats, won, myPots); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        over = true; var won = game.winner === 0;
+        if (two) {   // pass and play: no record, no points
+          var gw = NAMES[game.winner];
+          c.end(true, gw + ' WINS!', [['Winner', gw], ['Balls left', NAMES[0] + ' ' + (game.groups[0] ? P.left(balls, game.groups[0]) : 7) + ' - ' + NAMES[1] + ' ' + (game.groups[1] ? P.left(balls, game.groups[1]) : 7)]]);
+          return;
+        }
+        var s = P.recordGame(SV.stats, won, myPots, hard); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        if (won && hard) c.add(700);
         if (won) { c.add(800); c.ore(c.oreRoll(), W / 2, 200); c.buzz([30, 40, 80]); }
         var rl = game.groups[1] ? P.left(balls, game.groups[1]) : 7;
-        c.end(won, won ? 'YOU WIN! THE 8 IS IN!' : shotBy === 0 ? 'THE 8 WENT IN EARLY!' : 'RUMBLE WINS!', [['Your balls potted', String(myPots)], ['Rumble had left', String(rl)], ['Record', s.wins + (s.wins === 1 ? ' win' : ' wins') + ' in ' + s.games + (s.games === 1 ? ' game' : ' games')]]);
+        c.end(won, won ? 'YOU WIN! THE 8 IS IN!' : shotBy === 0 ? 'THE 8 WENT IN EARLY!' : 'RUMBLE WINS!', [['Your balls potted', String(myPots)], ['Rumble had left', String(rl)], ['Rumble', hard ? 'Hard' : 'Easy'], ['Record', s.wins + (s.wins === 1 ? ' win' : ' wins') + ' in ' + s.games + (s.games === 1 ? ' game' : ' games')]]);
       }
       function rumbleShot() {
         if (game.inHand) {   // Rumble places the cue ball where its best shot looks easiest
           var bestSpot = null;
           [[160, 340], [100, 300], [220, 300], [160, 240], [80, 180], [240, 180], [160, 120]].forEach(function (s) {
             if (!P.placeOk(balls, s[0], s[1])) return; var B = P.clone(balls), cb = P.cue(B); cb.on = true; cb.x = s[0]; cb.y = s[1];
-            var pl = P.plan(game, B); if (pl && (!bestSpot || pl.v > bestSpot.v)) bestSpot = { x: s[0], y: s[1], v: pl.v };
+            var pl = P.plan(game, B, null, hard ? 24 : 16); if (pl && (!bestSpot || pl.v > bestSpot.v)) bestSpot = { x: s[0], y: s[1], v: pl.v };
           });
           var cb0 = P.cue(balls); if (bestSpot) { cb0.x = bestSpot.x; cb0.y = bestSpot.y; } cb0.on = true;
         }
-        var pl2 = P.plan(game, balls), wob = (Math.random() + Math.random() - 1) * 0.045;   // Rumble's hand shakes a little
+        var pl2 = P.plan(game, balls, null, hard ? 24 : 16), wob = (Math.random() + Math.random() - 1) * (hard ? 0.02 : 0.045);   // Rumble's hand shakes a little (less on HARD)
         shotBy = 1; ev = P.shoot(balls, pl2.a + wob, pl2.power, game.breakShot); c.fx('bonk');
       }
       function drawBall(g, b) {
@@ -231,7 +248,9 @@
       }
       function groupWord(p) { var gr = game.groups[p]; return gr === 'solid' ? 'SOLIDS' : gr === 'stripe' ? 'STRIPES' : 'OPEN'; }
       return {
-        tap: function (x, y) { if (over || ev || wait > 0 || game.turn !== 0) return; aim = { x0: x, y0: y, x: x, y: y }; },
+        tap: function (x, y) {
+          if (picking) { [['easy', 112], ['hard', 192], ['two', 272]].forEach(function (b) { if (x > 30 && x < W - 30 && y > b[1] && y < b[1] + 66) { c.fx('click'); begin(b[0]); } }); return; }
+          if (over || ev || wait > 0 || !human()) return; aim = { x0: x, y0: y, x: x, y: y }; },
         drag: function (x, y) { if (aim) { aim.x = x; aim.y = y; } },
         up: function () {
           if (!aim) return; var s = P.aimFrom(aim.x - aim.x0, aim.y - aim.y0), a0 = aim; aim = null;
@@ -243,9 +262,11 @@
           shotBy = 0; ev = P.shoot(balls, s.angle, s.power, game.breakShot); game.inHand = false; c.fx(game.breakShot ? 'boom' : 'bonk');
         },
         lines: function () { return []; },
-        label: function () { return over ? 'GAME OVER' : (game.turn === 0 ? 'YOU - ' + groupWord(0) : 'RUMBLE - ' + groupWord(1)); },
+        a: function () { if (picking) begin('easy'); },
+        b: function () { if (picking) begin('hard'); },
+        label: function () { return picking ? 'WHO IS PLAYING?' : over ? 'GAME OVER' : NAMES[game.turn] + ' - ' + groupWord(game.turn); },
         update: function (dt) {
-          if (over) return;
+          if (over || picking) return;
           if (ev) {
             acc += Math.min(dt, 0.1); var n0 = ev.potted.length, c0 = ev.cushions;
             while (acc >= P.STEP && ev.moving) { P.step(balls, ev, P.STEP); acc -= P.STEP; }
@@ -254,10 +275,20 @@
             return;
           }
           if (wait > 0) { wait -= dt; return; }
-          if (game.turn === 1) { think -= dt; if (think <= 0) rumbleShot(); }
+          if (game.turn === 1 && !two) { think -= dt; if (think <= 0) rumbleShot(); }
         },
         draw: function (g) {
           g.fillStyle = '#20140c'; g.fillRect(0, 0, W, H);
+          if (picking) {
+            c.ctext(g, 'BLOCK POOL', W / 2, 60, 3, '#fff');
+            var ps = SV.stats.pool;
+            [['1 PLAYER EASY', 'VS A WOBBLY RUMBLE', '#3f9a4a', 112], ['1 PLAYER HARD', 'RUMBLE AIMS TRUE' + (ps && ps.hardWins ? ' - ' + ps.hardWins + (ps.hardWins === 1 ? ' WIN' : ' WINS') : ''), '#c08a1e', 192], ['2 PLAYERS', 'PASS THE PHONE - GOLD BREAKS', '#3f5fd0', 272]].forEach(function (b) {
+              g.fillStyle = b[2]; g.fillRect(30, b[3], W - 60, 66); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(30, b[3] + 60, W - 60, 6);
+              c.ctext(g, b[0], W / 2, b[3] + 12, 3, '#fff'); c.ctext(g, b[1], W / 2, b[3] + 42, 1, '#fff');
+            });
+            c.ctext(g, ps && ps.games ? 'RECORD ' + ps.wins + (ps.wins === 1 ? ' WIN' : ' WINS') + ' IN ' + ps.games + ' - BEST STREAK ' + ps.best : 'WIN 3 IN A ROW FOR POOL SHARK', W / 2, 356, 1, '#ffe680');
+            return;
+          }
           g.fillStyle = '#6a3a1a'; g.fillRect(P.X0 - 14, P.Y0 - 14, P.X1 - P.X0 + 28, P.Y1 - P.Y0 + 28);
           g.fillStyle = '#8a5028'; g.fillRect(P.X0 - 14, P.Y0 - 14, P.X1 - P.X0 + 28, 4);
           g.fillStyle = '#1f7a3a'; g.fillRect(P.X0, P.Y0, P.X1 - P.X0, P.Y1 - P.Y0);
@@ -288,10 +319,10 @@
             ids.forEach(function (id) { var b = balls.filter(function (q) { return q.id === id; })[0]; if (b.on) { drawBall(g, { id: id, x: x, y: y + 3 }); } else { g.fillStyle = '#3a2a20'; g.beginPath(); g.arc(x, y + 3, 3, 0, 7); g.fill(); } x += 15; });
             if (P.left(balls, gr) === 0) drawBall(g, { id: 8, x: x + 4, y: y + 3 });
           }
-          row(0, 30, 'YOU', '#fff'); row(1, 48, 'RUMBLE', '#c9a0ff');
-          if (game.turn === 1 && !over && !ev) c.mon(g, 'rumble', 286, 40, 22, 2);
-          if (game.turn === 0 && game.inHand && !ev && !over) c.ctext(g, 'TAP TO PLACE THE CUE BALL', W / 2, 66, 1, '#ffe680');
-          else if (game.turn === 0 && !ev && !aim && !over && wait <= 0) c.ctext(g, 'PULL BACK AND LET GO TO SHOOT', W / 2, 66, 1, '#bbb');
+          row(0, 30, NAMES[0], two ? '#ffd23a' : '#fff'); row(1, 48, NAMES[1], two ? '#8ab0ff' : '#c9a0ff');
+          if (game.turn === 1 && !two && !over && !ev) c.mon(g, 'rumble', 286, 40, 22, 2);
+          if (human() && game.inHand && !ev && !over) c.ctext(g, 'TAP TO PLACE THE CUE BALL', W / 2, 66, 1, '#ffe680');
+          else if (human() && !ev && !aim && !over && wait <= 0) c.ctext(g, two ? NAMES[game.turn] + ' - PULL BACK AND LET GO' : 'PULL BACK AND LET GO TO SHOOT', W / 2, 66, 1, two ? (game.turn ? '#8ab0ff' : '#ffd23a') : '#bbb');
         }
       };
     }
