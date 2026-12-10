@@ -30,7 +30,7 @@
   R({
     id: 'tankduel', name: 'Tank Duel', cat: 'action', twoP: true, medals: [300, 600, 900], music: 'lava', lives: 0, noLevel: true,
     w: 320, h: 420,
-    blurb: '2 PLAYERS on one phone! Drag in your half to drive your tank, tap to fire. Shots bounce off walls! First to 5 hits wins.',
+    blurb: 'Play a friend on one phone, or Rumble by yourself! Drag to drive your tank, tap to fire. Shots bounce off walls! First to 5 hits wins.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -45,7 +45,7 @@
       var W = c.W, H = c.H, T = c.T, WIN = 5, SPEED = 70, SHOT = 170, RAD = 7;
       var COLS2 = ['#f7c936', '#7ec8ff'], NAMES = ['GOLD', 'BLUE'];
       var START = [[2.5 * CELL, TOP + 16.5 * CELL, -Math.PI / 2], [13.5 * CELL, TOP + 2.5 * CELL, Math.PI / 2]];
-      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0;
+      var tanks, shots = [], score = [0, 0], wait = 1.2, fingers = {}, hitsTotal = 0, fired = 0, mode = 0, ai = { t: 0, wander: 0, lastX: 0, lastY: 0, stuck: 0 };   // v5.20 mode 1 = vs Rumble, 2 = two players
       var layer = document.createElement('canvas'); layer.width = W; layer.height = H;
       (function () {
         var g = layer.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -57,7 +57,7 @@
         g.fillStyle = 'rgba(247,201,54,0.07)'; g.fillRect(0, TOP + ROWS * CELL / 2, W, ROWS * CELL / 2);
         g.fillStyle = 'rgba(126,200,255,0.07)'; g.fillRect(0, TOP, W, ROWS * CELL / 2);
       })();
-      function reset() { tanks = START.map(function (s, i) { return { i: i, x: s[0], y: s[1], a: s[2], drive: null, inv: 1.2, cool: 0 }; }); shots = []; }
+      function reset() { tanks = START.map(function (s, i) { return { i: i, x: s[0], y: s[1], a: s[2], want: s[2], drive: null, inv: 1.2, cool: 0 }; }); shots = []; if (ai) { ai.wander = 0; ai.stuck = 0; } }
       reset();
       function fire(t) {
         if (wait > 0 || t.cool > 0 || shots.filter(function (s) { return s.who === t.i; }).length >= 2) return;
@@ -66,16 +66,35 @@
         shots.push({ who: t.i, x: sx, y: sy, vx: Math.cos(t.a) * SHOT, vy: Math.sin(t.a) * SHOT, life: 3, bounces: 0 });
         t.cool = 0.35; fired++; c.fx('hop');
       }
+      // clear straight line between two points (no wall in the way)
+      function sight(ax, ay, bx, by) { var n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (var i = 1; i < n; i++) if (wall(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; }
+      function think(dt) {      // Rumble drives the blue tank: aim and fire when it can see gold, otherwise roam toward gold
+        var me = tanks[1], you = tanks[0]; ai.t -= dt;
+        var see = sight(me.x, me.y, you.x, you.y), aim = Math.atan2(you.y - me.y, you.x - me.x);
+        if (see) {
+          me.want = aim; me.drive = Math.hypot(you.x - me.x, you.y - me.y) > 90 ? 'ai' : null;
+          var d = aim - me.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+          if (!me.drive) me.a += c.clamp(d, -5 * dt, 5 * dt);
+          if (Math.abs(d) < 0.12 && ai.t <= 0) { fire(me); ai.t = 0.9 - Math.min(0.4, score[0] * 0.08); }
+        } else {
+          if (ai.wander <= 0 || ai.stuck > 0.6) { me.want = aim + c.rnd(-1.4, 1.4); ai.wander = c.rnd(0.8, 1.6); ai.stuck = 0; }
+          ai.wander -= dt; me.drive = 'ai';
+          if (Math.hypot(me.x - ai.lastX, me.y - ai.lastY) < 0.5) ai.stuck += dt; else ai.stuck = 0;
+          ai.lastX = me.x; ai.lastY = me.y;
+        }
+      }
+      function name(i) { return i ? (mode === 1 ? 'RUMBLE' : 'BLUE') : (mode === 1 ? 'YOU' : 'GOLD'); }
       function point(who, x, y) {
         score[who]++; hitsTotal++; c.add(100, W / 2, H / 2, COLS2[who]); c.fx('boom'); c.buzz([40, 30, 60]); c.K.burst(x, y, '#ff8a1f', 18, 200); c.shake = 0.3;
-        c.say(NAMES[who] + ' SCORES!', score[0] + ' - ' + score[1], 1.1);
-        if (score[who] >= WIN) { c.fx('extralife'); c.end(true, NAMES[who] + ' WINS ' + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
+        c.say(name(who) + (who === 0 && mode === 1 ? ' SCORE!' : ' SCORES!'), score[0] + ' - ' + score[1], 1.1);
+        if (score[who] >= WIN) { c.fx('extralife'); c.end(mode === 1 ? who === 0 : true, name(who) + (who === 0 && mode === 1 ? ' WIN ' : ' WINS ') + score[who] + ' - ' + score[1 - who] + '!', null, { winner: who }); return; }
         reset(); wait = 1.2;
       }
       // a finger belongs to the tank whose half it went down in (bottom = gold, top = blue)
-      function owner(y) { return y > TOP + ROWS * CELL / 2 ? 0 : 1; }
+      function owner(y) { return mode === 1 || y > TOP + ROWS * CELL / 2 ? 0 : 1; }
       return {
         multi: function (id, phase, x, y) {
+          if (!mode) { if (phase === 'down') { mode = PCDuelMode.pick(c, x, y); if (mode) wait = 1; } return; }
           if (phase === 'down') { fingers[id] = { who: owner(y), sx: x, sy: y, moved: false }; return; }
           var f = fingers[id]; if (!f) return;
           var t = tanks[f.who];
@@ -83,12 +102,14 @@
           var dx = x - f.sx, dy = y - f.sy;
           if (Math.hypot(dx, dy) > 10) { f.moved = true; t.drive = id; t.want = Math.atan2(dy, dx); }
         },
-        a: function () { fire(tanks[0]); },
-        lines: function () { return [['Gold player', score[0]], ['Blue player', score[1]], ['Shots fired', fired]]; },
+        a: function () { if (!mode) { mode = 1; wait = 1; return; } fire(tanks[0]); },
+        lines: function () { return [[mode === 1 ? 'You' : 'Gold player', score[0]], [mode === 1 ? 'Rumble' : 'Blue player', score[1]], ['Shots fired', fired]]; },
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
           if (c.dir >= 0) { tanks[0].want = [-Math.PI / 2, Math.PI, Math.PI / 2, 0][c.dir]; tanks[0].drive = 'keys'; } else if (tanks[0].drive === 'keys') tanks[0].drive = null;
+          if (!mode) return;
           if (wait > 0) { wait -= dt; return; }
+          if (mode === 1) think(dt);
           tanks.forEach(function (t) {
             t.cool -= dt; if (t.inv > 0) t.inv -= dt;
             if (t.drive == null) return;
@@ -129,9 +150,11 @@
             g.fillStyle = '#2a2430'; g.fillRect(0, -2, 13, 4); g.fillStyle = '#c9ccd4'; g.fillRect(0, -1, 12, 2);
             g.restore();
           });
-          c.text(g, 'GOLD ' + score[0], 8, 24, 2, COLS2[0]);
-          var bs = 'BLUE ' + score[1]; c.text(g, bs, W - 8 - PCTex.textWidth(bs, 2), 24, 2, COLS2[1]);
-          if (c.time < 6) c.ctext(g, 'DRAG TO DRIVE - TAP TO FIRE', W / 2, H - 2 - 8, 1, '#ddd');
+          if (mode === 1) c.mon(g, 'rumble', tanks[1].x - 6, tanks[1].y - 6, 12, 2);
+          c.text(g, (mode === 1 ? 'YOU ' : 'GOLD ') + score[0], 8, 24, 2, COLS2[0]);
+          var bs = (mode === 1 ? 'RUMBLE ' : 'BLUE ') + score[1]; c.text(g, bs, W - 8 - PCTex.textWidth(bs, 2), 24, 2, COLS2[1]);
+          if (!mode) { PCDuelMode.draw(c, g); return; }
+          if (c.time < 8) c.ctext(g, 'DRAG TO DRIVE - TAP TO FIRE', W / 2, H - 2 - 8, 1, '#ddd');
         }
       };
     }
