@@ -234,7 +234,22 @@
     var expect = 1 / (1 + Math.pow(10, (opp - r) / 400)), k = games < 10 ? 40 : 24;
     return Math.max(100, Math.round(r + k * (score - expect)));
   }
-  var engine = { hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  // v5.52 chess clocks: what happens when `side` runs out of time. A loss, unless the other side can't possibly mate
+  // (it has only its king, or king and one knight or bishop while the flagged side has only its king): then a draw.
+  function flagResult(st, side) {
+    var other = { minor: 0, more: 0 }, mine = 0;
+    st.b.forEach(function (p) {
+      if (!p || p.toLowerCase() === 'k') return;
+      var white = p === p.toUpperCase(), isMine = (side === 'w') === white;
+      if (isMine) mine++; else if (p.toLowerCase() === 'n' || p.toLowerCase() === 'b') other.minor++; else other.more++;
+    });
+    if (!other.more && !other.minor) return 'draw';
+    if (!other.more && other.minor === 1 && !mine) return 'draw';
+    return 'loss';
+  }
+  function clockText(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+  var CLOCKS = [0, 5, 10];   // minutes; 0 = no clock
+  var engine = { flagResult: flagResult, clockText: clockText, CLOCKS: CLOCKS, hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -278,6 +293,7 @@
       var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess;
       var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
       var me = DM && DM.hard.chessSide === 'b' ? 'b' : 'w';       // v5.26: the side the player takes against Rumble
+      var clockMin = DM && CLOCKS.indexOf(+DM.hard.clock) >= 0 ? +DM.hard.clock : 0, clk = { w: 0, b: 0 };   // v5.52 clocks (seconds left)
       var think = 0, played = 0, caps = [0, 0], over = false, hist = [], mvs = [], promoPick = null, rev = null;   // v5.33 mvs = moves played, rev = loss review
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var CR = SV.chessR = SV.chessR || { r: 800, games: 0, streak: 0, streakLv: -1, best: 800, wins: [0, 0, 0, 0] };   // v5.29 rating record
@@ -293,7 +309,8 @@
       var flip = function () { return mode === 1 && me === 'b'; };   // the player's pieces are always at the bottom
       function vs(s) { return flip() ? 63 - s : s; }                 // board square <-> screen square
       function name(sd) { return mode === 1 ? (sd === me ? 'YOU' : 'RUMBLE') : (sd === 'w' ? 'GOLD' : 'PURPLE'); }
-      function begin() { if (mode === 1 && me === 'b') think = 0.6; }
+      function timed() { return mode === 1 && clockMin > 0; }
+      function begin() { clk.w = clk.b = clockMin * 60; if (mode === 1 && me === 'b') think = 0.6; }
       if (mode) begin();
       function finish(res, loser) {
         over = true;
@@ -315,6 +332,14 @@
           if (mode === 1) c.add(150 * (lv + 1), W / 2, H / 2, '#7ec8ff');
           c.end(false, 'DRAW - ' + ({ stalemate: 'STALEMATE', fifty: '50 MOVE RULE', material: 'NOT ENOUGH PIECES' })[res], [['Level', mode === 1 ? LV[lv] : '2 players']].concat(rated(0.5)));
         }
+      }
+      function flagged(side) {      // v5.52: a clock reached zero
+        over = true; clk[side] = 0; think = 0; promoPick = null;
+        var res = flagResult(st, side), youWin = side !== me, lvl = ['Level', LV[lv] + (me === 'b' ? ' AS PURPLE' : '') + ' - ' + clockMin + ' MIN'];
+        if (res === 'draw') { c.add(150 * (lv + 1), W / 2, H / 2, '#7ec8ff'); c.end(false, 'DRAW - OUT OF TIME', [lvl, ['Flag', name(side) + ' ran out but no mate was possible']].concat(rated(0.5))); return; }
+        if (youWin) { c.fx('extralife'); c.add(500 * (lv + 1), W / 2, H / 2, '#ffe680'); c.ore('diamond', W / 2, H / 2 - 30); }
+        else c.fx('death');
+        c.end(youWin, youWin ? 'RUMBLE RAN OUT OF TIME! YOU WIN!' : 'OUT OF TIME! RUMBLE WINS!', [lvl, ['Flag', youWin ? 'Rumble ran out of time' : 'your clock ran out']].concat(rated(youWin ? 1 : 0)));
       }
       function play(m) {
         hist.push(st); mvs.push(m);
@@ -399,7 +424,11 @@
         tap: function (x, y) {
           if (!mode) {
             if (chooseSide(y)) { me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return; }
-            if (y >= 388 && y <= 412) { if (DM) DM.hard.coach = !coachOn(); c.fx('click'); return; }
+            if (y >= 388 && y <= 412) {
+              if (x < W / 2) { if (DM) DM.hard.coach = !coachOn(); }
+              else { clockMin = CLOCKS[(CLOCKS.indexOf(clockMin) + 1) % CLOCKS.length]; if (DM) DM.hard.clock = clockMin; }   // v5.52
+              c.fx('click'); return;
+            }
             var hit = null; btns().forEach(function (b) { if (y >= b.y && y <= b.y + 40 && x > 24 && x < W - 24) hit = b; });
             if (hit) { mode = hit.m; lv = hit.lv; if (DM) { DM.last.chess = mode; DM.hard.chess = lv; DM.hard.chessSide = me; } c.fx('click'); begin(); }
             return;
@@ -410,11 +439,13 @@
         lines: function () { return [['Moves', played], [mode === 1 ? 'Pieces you took' : 'Gold took', caps[me === 'w' || mode === 2 ? 0 : 1]], [mode === 1 ? 'Pieces Rumble took' : 'Purple took', caps[me === 'w' || mode === 2 ? 1 : 0]]]; },
         label: function () { return mode === 1 ? 'VS ' + LV[lv] : mode === 2 ? '2 PLAYERS' : ''; },
         update: function (dt) {
-          if (!mode || over) return;
+          if (!mode || over || rev) return;
+          if (timed()) { clk[st.turn] -= dt; if (clk[st.turn] <= 0) { flagged(st.turn); return; } }
           if (think > 0) {
             think -= dt;
             if (think <= 0 && mode === 1 && st.turn !== me) {
-              var m = E.best(st, lv);
+              var t0 = Date.now(), m = E.best(st, lv);
+              if (timed()) { clk[st.turn] -= (Date.now() - t0) / 1000; if (clk[st.turn] <= 0) { flagged(st.turn); return; } }   // Rumble's thinking time comes off its clock
               if (m) { if (m.promo && m.promo.toLowerCase() !== 'q') m = moves.filter(function (x) { return x.from === m.from && x.to === m.to && x.promo && x.promo.toLowerCase() === 'q'; })[0] || m; play(m); }
             }
           }
@@ -430,7 +461,9 @@
             c.ctext(g, 'VS RUMBLE YOU PLAY: ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 2, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
             c.ctext(g, 'TAP TO SWAP', W / 2, 372, 1, '#888');
             g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 32, 356, 24, 24);
-            g.fillStyle = '#2a2236'; g.fillRect(24, 390, W - 48, 20); c.ctext(g, 'COACH TIPS ON EASY AND MEDIUM: ' + (coachOn() ? 'ON' : 'OFF'), W / 2, 396, 1, coachOn() ? '#7dff8a' : '#888');
+            g.fillStyle = '#2a2236'; g.fillRect(24, 390, W / 2 - 28, 20); g.fillRect(W / 2 + 4, 390, W / 2 - 28, 20);
+            c.ctext(g, 'COACH TIPS: ' + (coachOn() ? 'ON' : 'OFF'), W / 4 + 12, 396, 1, coachOn() ? '#7dff8a' : '#888');
+            c.ctext(g, 'CLOCK: ' + (clockMin ? clockMin + ' MIN' : 'OFF'), 3 * W / 4 - 12, 396, 1, clockMin ? '#ffe680' : '#888');
             return;
           }
           if (rev) { drawRev(g); return; }
@@ -457,6 +490,11 @@
           tk[topSide].forEach(function (p, k) { g.drawImage(sprite(p), 8 + k * 13, 46, 14, 14); });
           tk[botSide].forEach(function (p, k) { g.drawImage(sprite(p), 8 + k * 13, undoY + 2, 14, 14); });
           if (!tk[botSide].length) c.text(g, 'TAP A PIECE - THEN A GREEN SQUARE', 8, undoY + 6, 1, '#999');
+          if (timed()) {      // v5.52: Rumble's clock top right, yours bottom right
+            var op = me === 'w' ? 'b' : 'w', ct = function (sd) { return clk[sd] < 30 && st.turn === sd && !over ? (Math.floor(c.time * 4) % 2 ? '#ff5a5a' : '#fff') : st.turn === sd && !over ? '#fff' : '#777'; };
+            var t1 = clockText(clk[op]), t2 = clockText(clk[me]);
+            c.text(g, t1, W - 8 - PCTex.textWidth(t1, 2), 47, 2, ct(op)); c.text(g, t2, W - 8 - PCTex.textWidth(t2, 2), undoY + 24, 2, ct(me));
+          }
           if (mode === 1 && hist.length >= 2 && !over && st.turn === me) { g.fillStyle = '#3a2f48'; g.fillRect(W - 96, undoY - 2, 88, 22); c.ctext(g, 'UNDO', W - 52, undoY + 2, 2, '#fff'); }
           if (promoPick) {
             g.fillStyle = 'rgba(10,6,16,0.8)'; g.fillRect(0, H / 2 - 52, W, 104); c.ctext(g, 'PROMOTE TO', W / 2, H / 2 - 46, 2, '#fff');
