@@ -452,3 +452,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .vol-row input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }
 .vol-row .vol-num { width: 42px; text-align: right; font-family: var(--head); font-size: 12px; color: var(--muted); }
 .vol-row.off { opacity: 0.45; }
+.hub-search { display: block; width: 100%; margin: 10px 0 2px; padding: 10px 12px; font: 600 16px var(--body, sans-serif); color: #fff; background: #1b1622; border: 3px solid var(--line); border-radius: 8px; }
+.hub-search::placeholder { color: var(--muted); }
+.hub-tabs.dim { opacity: 0.4; }

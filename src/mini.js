@@ -92,6 +92,7 @@ var PCMini = (function () {
         if (e.type === 'dir') { c.dir = e.dir; c.dx = e.dx; c.dy = e.dy; if (e.dir >= 0 && game.dir && !c.done) game.dir(e.dir); }
         else if (e.type === 'a') { c.a = e.down; if (c.done) return; if (e.down && game.a) game.a(); if (!e.down && game.aUp) game.aUp(); }
         else if (e.type === 'b') { c.b = e.down; if (e.down && game.b && !c.done) game.b(); }
+        else if (e.type === 'multi') { if (game.multi && !c.done) game.multi(e.id, e.phase, e.x, e.y); }
         else if (e.type === 'touch') {
           if (e.phase === 'down') { c.touching = true; c.tx = e.x; c.ty = e.y; c.sx = e.x; c.sy = e.y; if (game.tap && !c.done) game.tap(e.x, e.y); }
           else if (e.phase === 'move') { var px = c.tx, py = c.ty; c.tx = e.x; c.ty = e.y; if (game.drag && !c.done) game.drag(e.x, e.y, px, py); }

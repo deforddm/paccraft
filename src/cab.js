@@ -91,6 +91,11 @@ var PCCab = (function () {
     // drag / tap on the stage (for paddle games and tap-to-jump)
     var st = $('cab-stage'), spid = null;
     function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * view.w, y: (e.clientY - r.top) / r.height * view.h }; }
+    // v5.14 every finger also reports as a 'multi' event, so two-player games can track both thumbs
+    function multi(e, phase) { if (!cur || !cur.inst.input) return; var p = pt(e); cur.inst.input({ type: 'multi', id: e.pointerId, phase: phase, x: p.x, y: p.y }); }
+    st.addEventListener('pointerdown', function (e) { multi(e, 'down'); });
+    st.addEventListener('pointermove', function (e) { multi(e, 'move'); });
+    st.addEventListener('pointerup', function (e) { multi(e, 'up'); }); st.addEventListener('pointercancel', function (e) { multi(e, 'up'); });
     st.addEventListener('pointerdown', function (e) { if (!cur) return; spid = e.pointerId; try { st.setPointerCapture(spid); } catch (x) { } var p = pt(e); if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'down', x: p.x, y: p.y }); });
     st.addEventListener('pointermove', function (e) { if (!cur || e.pointerId !== spid) return; var p = pt(e); if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'move', x: p.x, y: p.y }); });
     function sEnd(e) { if (!cur || e.pointerId !== spid) return; spid = null; if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'up' }); }

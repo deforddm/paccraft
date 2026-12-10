@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.13.0';
+  var VERSION = '5.14.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -325,6 +325,7 @@
       } }
   ];
   var thumbCache = {};
+  $('hub-search').addEventListener('input', function () { var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; });
   // v5.12 daily gift: a small ore chest on the first visit each day; a visit streak makes it bigger (tops out at day 7)
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function giftFor(day) { var c = { coal: 2 + day, iron: 1 + Math.floor(day / 2) }; if (day >= 3) c.gold = day >= 5 ? 2 : 1; if (day >= 7) c.diamond = 1; return c; }
@@ -424,11 +425,14 @@
       b.addEventListener('click', function () { A.play('click'); save.settings.hubTab = t[0]; persist(); var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; });
       tb.appendChild(b);
     });
-    var shown = all.filter(function (c) { return inTab(c, tab); });
+    var q = ($('hub-search').value || '').trim().toLowerCase();   // v5.14 search box: matches game names across every tab
+    var shown = all.filter(function (c) { return q ? c.name.toLowerCase().indexOf(q) >= 0 : inTab(c, tab); });
+    $('hub-tabs').classList.toggle('dim', !!q);
     if (tab === 'fav') shown.sort(function (a, b) { return save.faves.indexOf(a.id) - save.faves.indexOf(b.id); });
     if (tab === 'recent') shown.sort(function (a, b) { return recent.indexOf(a.id) - recent.indexOf(b.id); });
     shown.forEach(function (c) { box.appendChild(makeCard(c)); });
-    if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
+    if (!shown.length && q) { var nm = document.createElement('div'); nm.className = 'hub-empty'; nm.textContent = 'No games match "' + q + '".'; box.appendChild(nm); }
+    else if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
     dailyGift();
