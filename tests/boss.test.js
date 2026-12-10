@@ -204,6 +204,7 @@ for (const wid of ['sword', 'bow', 'hammer', 'ember']) {
     const { r, sv } = cleared;
     ok(sv.tower.rushWins === 1 && sv.tower.rush > 0 && r.info.boss.first && r.info.lines.some(l => l[0] === 'NEW WEAPON'), 'rush win is recorded and gives the Ember Sword');
     ok(PCBoss.hasWeapon(sv.tower, PCBoss.WEAPONS.find(w => w.id === 'ember')), 'Ember Sword owned after the rush');
+    ok(sv.tower.rushSplits.length === 10 && sv.tower.rushSplits.every((x, i, a) => !i || x >= a[i - 1]) && Math.abs(sv.tower.rushSplits[9] - sv.tower.rush) <= 1, 'a cleared rush saves 10 rising splits ending at the rush time');
     ok(sv.tower.top === 10 && (sv.tower.wins || []).every(x => !x), 'a rush does not change floor records');
   }
   const locked = newSave(GEARS.max); locked.tower = { top: 9, wins: [], fast: [] };
@@ -238,4 +239,9 @@ if (fails) { console.log(fails + ' boss test failures'); process.exit(1); }
   ok(got && got.nm && got.max === Math.round(PCBoss.BOSSES[0].hp * NM.hp) && got.lives === NM.hearts, 'nightmare boss health ' + (got && got.max) + ' and hearts ' + (got && got.lives));
   const sv3 = newSave(); PCBoss.tower(sv3); ok(sv3.tower.nm === 0 && sv3.tower.nmWins === 0, 'new tower saves get nightmare fields');
 }
+// v5.54 Boss Rush splits
+ok(PCBoss.splitDiff([30, 61.5], [32, 60], 0) === -2 && PCBoss.splitDiff([30, 61.5], [32, 60], 1) === 1.5 && PCBoss.splitDiff([30], [], 0) === null && PCBoss.splitDiff([], [30], 0) === null, 'split diff (negative = ahead)');
+ok(PCBoss.fmtDiff(-2) === '-2.0' && PCBoss.fmtDiff(1.5) === '+1.5' && PCBoss.fmtDiff(0) === '0.0' && PCBoss.fmtDiff(null) === '', 'split text');
+ok(PCBoss.keepSplits([], false) && PCBoss.keepSplits([1, 2], true) && !PCBoss.keepSplits([1, 2], false), 'splits kept for a new best or when none are saved');
+{ const sv4 = newSave(); PCBoss.tower(sv4); ok(Array.isArray(sv4.tower.rushSplits) && Array.isArray(sv4.tower.nmSplits), 'tower saves get split lists'); }
 console.log('boss tower tests passed');
