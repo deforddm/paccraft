@@ -51,6 +51,7 @@ var PCQuest = (function () {
     { id: 'rush10', name: 'Rush Hour', desc: '10 puzzles in one Puzzle Rush', xp: 400, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 10); } },
     { id: 'marhard500', name: 'Marathon Master', desc: 'Score 500 in Marathon Hard', xp: 500, test: function (s, P) { return ((P && P.marHardBest) || 0) >= 500; } },   // v5.55
     { id: 'nm180', name: 'Nightmare Sprinter', desc: 'Clear the Nightmare Rush in 3:00 or less', xp: 600, test: function (s) { var t = s.tower && s.tower.nm; return t > 0 && t <= 180; } },
+    { id: 'surv25', name: 'Survivor', desc: '25 puzzles in one Puzzle Rush Survival', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.survBest || 0) >= 25); } },   // v5.68
     { id: 'rush20', name: 'Puzzle Machine', desc: '20 puzzles in one Puzzle Rush', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 20); } },
     { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
