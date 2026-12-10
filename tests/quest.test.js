@@ -206,6 +206,17 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const B = R.SPORTS.find(d => d.id === 'bowl170'), T3 = R.SPORTS.find(d => d.id === 'trick3');
   ok(B.count({}) === 0 && T3.count(s0) === 1 && R.SPORTS.every(d => /^[A-Z]/.test(d.text)), 'goal counters read save.stats safely'); }
 // v5.80 Up next for Block Bowling and Block Golf
+{ const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'hockey', name: 'Air Hockey' }, { id: 'snake', name: 'Snake' }];
+  const r = N(base, { medals: {}, sports: { id: 'hockeyHard', done: false } }, today, gs);
+  ok(r && r.title === 'Sports Week' && r.game === 'hockey', 'up next: sports week goal');
+  const r2 = N(base, { medals: {}, sports: { id: 'hockeyHard', done: true } }, today, gs);
+  ok(!r2 || r2.title !== 'Sports Week', 'up next: sports week gone when done');
+  const r3 = N(base, { medals: {}, sports: { id: 'hockeyHard', done: false } }, today, [{ id: 'snake', name: 'Snake' }]);
+  ok(r3 && r3.game === 'hockey', 'up next: sports week even when the 2P game is filtered out');
+  const r5 = N(base, { medals: {}, sports: { id: 'nope', done: false } }, today, gs);
+  ok(!r5 || r5.title !== 'Sports Week', 'up next: unknown sports id ignored');
+  const r4 = N({ chessDay: { last: '2026-12-09' } }, { medals: {}, sports: { id: 'hockeyHard', done: false } }, today, [{ id: 'chessday', name: 'Daily Puzzle' }].concat(gs));
+  ok(r4 && r4.game === 'chessday', 'up next: daily puzzle still first'); }
 { const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
   const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'bowling', name: 'Block Bowling' }, { id: 'golf', name: 'Block Golf' }];
   const b1 = N(Object.assign({ stats: { plays: { bowling: 1, golf: 1 }, bowl: { games: 1, best: 147, total: 147, run: 2 }, golf: { rounds: 1, best: 31, aces: 0, holes: [] } } }, base), {}, today, gs);
