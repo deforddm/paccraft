@@ -5,15 +5,15 @@ require('../src/games/pack-v578.js');
 var G = window.PCGolf, fails = 0;
 function ok(c, m) { if (!c) { fails++; console.log('FAIL ' + m); } }
 var LINES = [
-  [[4.7124, 0.7]],
-  [[5.6549, 1], [1.6057, 0.9]],
-  [[5.7247, 1], [2.1642, 0.8]],
-  [[5.62, 1], [0.0349, 1]],
-  [[5.7247, 1], [4.2237, 0.5]],
-  [[3.4907, 1], [5.7945, 0.85]],
-  [[5.2709, 1], [0.8727, 0.85]],
-  [[5.7945, 1], [1.5708, 0.95]],
-  [[5.969, 1], [3.351, 1], [0.6283, 0.95]]
+  [[4.7124,0.7]],
+  [[5.6549,1],[1.6057,0.9]],
+  [[5.7247,1],[2.1642,0.8]],
+  [[5.62,1],[0.0349,1]],
+  [[5.7247,1],[4.2586,0.5]],
+  [[3.4907,1],[5.8294,0.75]],
+  [[5.2709,1],[0.7679,0.8]],
+  [[5.7945,1],[1.5708,0.9]],
+  [[5.8643,1],[3.3161,1],[0.6283,0.9]]
 ];
 ok(G.HOLES.length === 9 && LINES.length === 9, 'nine holes');
 G.HOLES.forEach(function (h, i) {
@@ -25,6 +25,34 @@ G.HOLES.forEach(function (h, i) {
   ok(/^[A-Z ]+$/.test(h.name) && h.name.length <= 20, 'hole ' + (i + 1) + ' name fits the font');
 });
 ok(G.PAR === 27, 'course par 27 (' + G.PAR + ')');
+// v5.79 back nine: lines found by qa/golf/search2.js, [angle, power, time hit]
+var BACK_LINES = [
+  [[3.7699,1,0],[1.5184,0.925,0]],
+  [[5.6025,1,0],[0,1,0]],
+  [[4.7124,0.7,0]],
+  [[3.5081,1,0],[4.7124,0.475,0]],
+  [[4.0317,1,0]],
+  [[5.1836,1,0],[0.5236,0.325,0]],
+  [[5.969,1,0],[3.5081,1,1.6],[0,0.4,0]],
+  [[5.5501,0.775,0],[4.3459,0.85,0]],
+  [[5.9167,0.925,0],[3.7176,0.7,1.6]]
+];
+ok(G.BACK.length === 9 && G.BACK_PAR === 26, 'back nine has 9 holes, par 26 (' + G.BACK_PAR + ')');
+G.BACK.forEach(function (h, i) {
+  var r = G.playLine(h, BACK_LINES[i]);
+  ok(r.sunk && r.strokes <= h.par, 'back hole ' + (i + 10) + ' makeable in par ' + h.par + ' (' + JSON.stringify(r) + ')');
+  ok(/^[A-Z ]+$/.test(h.name) && h.name.length <= 20, 'back hole ' + (i + 10) + ' name fits the font');
+  var hazards = G.blocks(h).concat(h.water);
+  ok(!hazards.some(function (b) { return G.inRect(h.tee[0], h.tee[1], b) || G.inRect(h.cup[0], h.cup[1], b); }), 'back hole ' + (i + 10) + ' tee and cup are clear');
+  ok(!h.bumpers.some(function (u) { return Math.hypot(u[0] - h.tee[0], u[1] - h.tee[1]) < u[2] + 8 || Math.hypot(u[0] - h.cup[0], u[1] - h.cup[1]) < u[2] + 8; }), 'back hole ' + (i + 10) + ' bumpers clear of tee and cup');
+  h.movers.forEach(function (m) { for (var t = 0; t < m.p; t += 0.05) { var mr = G.moverRect(m, t); ok(!G.inRect(h.tee[0], h.tee[1], mr) && !G.inRect(h.cup[0], h.cup[1], mr) && mr[0] >= G.X0 - 1 && mr[0] + mr[2] <= G.X1 + 1, 'back hole ' + (i + 10) + ' mover stays on the green and off tee and cup'); if (fails) break; } });
+});
+// a mover blocks or lets through depending on when you hit
+var WM = G.BACK[2], open1 = G.simShot(WM, WM.tee, -Math.PI / 2, 0.7, 0), shut = G.simShot(WM, WM.tee, -Math.PI / 2, 0.7, 0.5);
+ok(open1.sunk && !shut.sunk && shut.y > 230, 'the gate decides by timing');
+var BA = G.BACK[1], bump = G.simShot(BA, [160, 260], -Math.PI / 2, 0.3, 0);
+ok(bump.y > 200, 'a bumper kicks the ball back (' + bump.y.toFixed(1) + ')');
+var st2 = {}; G.recordRound(st2, [3, 2, 2, 3, 2, 3, 4, 3, 3], 'golfB'); ok(st2.golfB.best === 25 && !st2.golf, 'back nine saves to golfB');
 // physics
 var H1 = G.HOLES[0];
 var soft = G.simShot(H1, H1.tee, -Math.PI / 2, 0.2);
