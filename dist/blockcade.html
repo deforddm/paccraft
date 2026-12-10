@@ -3976,6 +3976,7 @@ var PCCab = (function () {
     api.persist(true);
     api.A.stopMusic();
     api.A.play(info.win ? 'clear' : 'over');
+    api.A.buzz(info.win ? [30, 40, 30, 40, 90] : [60, 40, 120]);   // v5.15 game-over buzz
     var save = api.save(), id = cur.def.id;
     save.stats.plays = save.stats.plays || {}; save.stats.plays[id] = (save.stats.plays[id] || 0) + 1;
     var h = '<div class="line"><span>Score</span><span>' + cur.score + '</span></div>';
@@ -7456,7 +7457,7 @@ var PCMini = (function () {
       if (c.lives <= 0) { c.end(false); return true; }
       return false;
     };
-    c.levelUp = function (quiet) { c.level++; ctx.addOre('coal', 1); if (!quiet) c.say('LEVEL ' + c.level); ctx.fx('extralife'); ctx.pet.hop(); };
+    c.levelUp = function (quiet) { c.level++; ctx.addOre('coal', 1); if (!quiet) c.say('LEVEL ' + c.level); ctx.fx('extralife'); ctx.buzz([20, 30, 20]); ctx.pet.hop(); };
     c.text = function (g, s, x, y, sz, col) { PCTex.drawText(g, String(s), Math.round(x), Math.round(y), sz || 1, col || '#fff', '#000'); };
     c.ctext = function (g, s, cx, y, sz, col) { s = String(s); c.text(g, s, cx - PCTex.textWidth(s, sz || 1) / 2, y, sz, col); };
     c.block = function (g, tile, x, y, s, h) { g.drawImage(tex.blocks[tile].top, 0, 0, 16, 16, Math.round(x), Math.round(y), s, h || s); };
@@ -9506,6 +9507,8 @@ var PCMini = (function () {
     }
   });
 
+  window.PCCheckers = { moves: moves, apply: apply, side: side, inB: inB };   // v5.15: shared with Checkers Duel
+
   // ---------- Sky Joust: flap above the bats to bonk them ----------
   R({
     id: 'joust', name: 'Sky Joust', cat: 'action', medals: [1500, 5000, 12000], music: 'lava', lives: 3,
@@ -10053,7 +10056,7 @@ var PCMini = (function () {
       function serve(dir) { var a = c.rnd(-0.5, 0.5), s = 190; b.x = W / 2; b.y = H / 2; b.vx = Math.sin(a) * s; b.vy = dir * Math.cos(a) * s; wait = 1; rally = 0; }
       function point(who) {
         if (who === 1) s1++; else s2++; best = Math.max(best, rally);
-        c.fx('crystal'); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
+        c.fx('crystal'); c.buzz([25, 30, 25]); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
         if (s1 >= WIN || s2 >= WIN) { c.fx('extralife'); c.end(true, (s1 > s2 ? 'GOLD' : 'BLUE') + ' WINS ' + Math.max(s1, s2) + ' - ' + Math.min(s1, s2) + '!'); return; }
         serve(who === 1 ? -1 : 1);
       }
@@ -10085,6 +10088,84 @@ var PCMini = (function () {
           c.block(g, T.PLANKS, p1 - PW / 2, Y1, PW, 10); g.fillStyle = 'rgba(247,201,54,0.35)'; g.fillRect(p1 - PW / 2, Y1, PW, 3);
           g.fillStyle = '#2f8a5a'; g.fillRect(b.x - 7, b.y - 7, 14, 14); g.fillStyle = '#5ef0a8'; g.fillRect(b.x - 6, b.y - 6, 12, 12); g.fillStyle = '#123'; g.fillRect(b.x - 4, b.y - 2, 2, 3); g.fillRect(b.x + 2, b.y - 2, 2, 3);
           if (wait > 0 && s1 + s2 === 0) { c.ctext(g, 'BLUE: DRAG UP HERE', W / 2, 90, 1, '#7ec8ff'); c.ctext(g, 'GOLD: DRAG DOWN HERE', W / 2, H - 70, 1, '#f7c936'); }
+        }
+      };
+    }
+  });
+})();
+
+
+/* Blockcade v5.15 — Checkers Duel: pass-and-play checkers for two players on one phone (gold vs red). */
+(function () {
+  'use strict';
+  var R = PCMini.reg, CK = window.PCCheckers;
+  if (!CK) return;
+  var moves = CK.moves, apply = CK.apply, side = CK.side, inB = CK.inB;
+  R({
+    id: 'checkers2', name: 'Checkers Duel', cat: 'brain', medals: [300, 700, 1200], music: 'meadow', lives: 0, noLevel: true,
+    blurb: '2 PLAYERS on one phone! Gold and red take turns. Jumps are a must. Take every cube to win.',
+    controls: { dpad: false, a: null, b: null },
+    pet: [18, 418],
+    thumb: function (g, w, h, tex, T) {
+      for (var y = 0; y < 4; y++) for (var x = 0; x < 6; x++) { g.fillStyle = (x + y) % 2 ? '#3b2a1d' : '#d9c39a'; g.fillRect(2 + x * 10, 4 + y * 10, 10, 10); }
+      [[1, 0], [3, 0], [5, 0], [0, 3], [2, 3], [4, 3]].forEach(function (p, i) { g.drawImage(tex.blocks[i < 3 ? T.MAGMA : T.GOLD].top, 0, 0, 16, 16, 3 + p[0] * 10, 5 + p[1] * 10, 8, 8); });
+      PCTex.drawText(g, '2P', 46, 2, 1, '#fff', '#000');
+    },
+    make: function (c) {
+      var W = c.W, H = c.H, T = c.T, CS = 38, OX = 8, OY = 78, b, legal, sel = null, turn = 1, flash = null, lastMove = null;
+      var capG = 0, capR = 0, done = false;
+      var RED = T.MAGMA;
+      b = []; for (var i = 0; i < 64; i++) { var x0 = i % 8, y0 = Math.floor(i / 8); b.push((x0 + y0) % 2 === 1 ? (y0 < 3 ? -1 : y0 > 4 ? 1 : 0) : 0); }
+      legal = moves(b, 1);
+      function name(s) { return s > 0 ? 'GOLD' : 'RED'; }
+      function finish(m) {
+        var who = turn, n = m.caps.length, z = m.path[m.path.length - 1];
+        b = apply(b, m); lastMove = m; sel = null;
+        m.caps.forEach(function (p) { c.K.burst(OX + p[0] * CS + 19, OY + p[1] * CS + 19, who > 0 ? '#ff7a3a' : '#ffe680', 10, 160); });
+        if (n) { if (who > 0) capG += n; else capR += n; c.add(50 * n, OX + z[0] * CS + 19, OY + z[1] * CS, who > 0 ? '#ffe680' : '#ff8a7a'); c.fx('bonk'); c.buzz(n >= 2 ? [20, 30, 20] : 15); if (n >= 2) c.say('DOUBLE JUMP!', null, 0.9); }
+        else c.fx('place');
+        turn = -who; legal = moves(b, turn);
+        if (!legal.length) {
+          done = true; c.add(300, W / 2, H / 2, '#ffe680'); c.fx('extralife');
+          c.end(true, name(who) + ' WINS!');
+        }
+      }
+      return {
+        tap: function (px, py) {
+          if (done) return;
+          var x = Math.floor((px - OX) / CS), y = Math.floor((py - OY) / CS); if (!inB(x, y)) return;
+          if (sel) {
+            var m = legal.filter(function (mv) { var a = mv.path[0], z = mv.path[mv.path.length - 1]; return a[0] === sel[0] && a[1] === sel[1] && z[0] === x && z[1] === y; })[0];
+            if (m) { finish(m); return; }
+          }
+          if (legal.some(function (mv) { return mv.path[0][0] === x && mv.path[0][1] === y; })) { sel = [x, y]; c.fx('click'); }
+          else if (side(b[y * 8 + x]) === turn) { c.fx('nope'); flash = { t: 0.8 }; sel = null; }
+          else sel = null;
+        },
+        lines: function () { return [['Gold jumped', capG], ['Red jumped', capR]]; },
+        label: function () { return name(turn) + ' TURN'; },
+        update: function (dt) { if (flash && (flash.t -= dt) <= 0) flash = null; },
+        draw: function (g) {
+          g.fillStyle = turn > 0 ? '#1d1a10' : '#24110f'; g.fillRect(0, 0, W, H);
+          for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#3b2a1d' : '#d9c39a'; g.fillRect(OX + x * CS, OY + y * CS, CS, CS); }
+          if (lastMove) lastMove.path.forEach(function (p) { g.fillStyle = 'rgba(255,230,128,0.18)'; g.fillRect(OX + p[0] * CS, OY + p[1] * CS, CS, CS); });
+          var mustJump = legal.length && legal[0].caps.length;
+          if (!done && (flash || mustJump)) legal.forEach(function (m) { var a = m.path[0]; g.strokeStyle = 'rgba(125,255,138,' + (0.5 + Math.sin(c.time * 8) * 0.3) + ')'; g.lineWidth = 2; g.strokeRect(OX + a[0] * CS + 2, OY + a[1] * CS + 2, CS - 4, CS - 4); });
+          if (sel) {
+            g.strokeStyle = '#ffe680'; g.lineWidth = 3; g.strokeRect(OX + sel[0] * CS + 1.5, OY + sel[1] * CS + 1.5, CS - 3, CS - 3);
+            legal.forEach(function (m) { var a = m.path[0], z = m.path[m.path.length - 1]; if (a[0] === sel[0] && a[1] === sel[1]) { g.fillStyle = 'rgba(125,255,138,0.45)'; g.fillRect(OX + z[0] * CS + 12, OY + z[1] * CS + 12, CS - 24, CS - 24); } });
+          }
+          for (var i = 0; i < 64; i++) {
+            var v = b[i]; if (!v) continue;
+            var cx = OX + (i % 8) * CS, cy = OY + Math.floor(i / 8) * CS;
+            g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(cx + 6, cy + 30, CS - 12, 4);
+            if (v > 0) c.gold(g, cx + 5, cy + 4, CS - 10); else c.block(g, RED, cx + 5, cy + 4, CS - 10);
+            if (Math.abs(v) === 2) { g.fillStyle = '#ffe680'; g.fillRect(cx + 10, cy + 1, 18, 4); g.fillRect(cx + 10, cy - 2, 4, 3); g.fillRect(cx + 17, cy - 2, 4, 3); g.fillRect(cx + 24, cy - 2, 4, 3); }
+          }
+          var col = turn > 0 ? '#ffe680' : '#ff8a7a';
+          c.text(g, name(turn) + (mustJump ? ' MUST JUMP!' : ' - YOUR MOVE'), 8, 36, 2, col);
+          c.text(g, 'RED STARTS AT THE TOP - GOLD AT THE BOTTOM', 8, H - 40, 1, '#bbb');
+          c.text(g, 'TAP A CUBE THEN WHERE TO GO', 8, H - 28, 1, '#bbb');
         }
       };
     }
@@ -10946,7 +11027,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.14.0';
+  var VERSION = '5.15.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -12288,7 +12369,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 
   // ================= settings =================
   var SETTINGS = [
-    { k: 'sfx', t: 'Sound effects' }, { k: 'music', t: 'Music' }, { k: 'haptics', t: 'Vibration', d: 'Buzz on digging and bonks (Android)' },
+    { k: 'sfx', t: 'Sound effects' }, { k: 'music', t: 'Music' }, { k: 'haptics', t: 'Vibration', d: 'Buzz on digging, hits, ores, levels and game over (Android)' },
     { k: 'dpad', t: 'Joystick', d: 'Off = swipe on the maze to move' }, { k: 'lefty', t: 'Left-handed', d: 'Swap joystick and buttons' },
     { k: 'pushDig', t: 'Dig by pushing', d: 'Push into a wall to mine it' }
   ];
