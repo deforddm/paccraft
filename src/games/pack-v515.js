@@ -5,7 +5,7 @@
   if (!CK) return;
   var moves = CK.moves, apply = CK.apply, side = CK.side, inB = CK.inB;
   R({
-    id: 'checkers2', name: 'Checkers Duel', cat: 'brain', medals: [300, 700, 1200], music: 'meadow', lives: 0, noLevel: true,
+    id: 'checkers2', name: 'Checkers Duel', cat: 'brain', twoP: true, medals: [300, 700, 1200], music: 'meadow', lives: 0, noLevel: true,
     blurb: '2 PLAYERS on one phone! Gold and red take turns. Jumps are a must. Take every cube to win.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],

@@ -3,7 +3,7 @@
   'use strict';
   var R = PCMini.reg;
   R({
-    id: 'duel', name: 'Pong Duel', cat: 'action', medals: [150, 400, 900], music: 'meadow', lives: 0, noLevel: true,
+    id: 'duel', name: 'Pong Duel', cat: 'action', twoP: true, medals: [150, 400, 900], music: 'meadow', lives: 0, noLevel: true,
     blurb: '2 PLAYERS on one phone! Each player drags a plank at their end of the screen. First to 7 points wins.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 232],
