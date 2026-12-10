@@ -41,7 +41,8 @@ function fight(save, floor, skill, maxSecs, opts) {
   const inst = defs.bosstower.create(ctx);
   const game = inst.game, c = inst.S;
   inst.start();
-  if (opts.rush) game._rush(); else game._begin(floor);
+  if (opts.rush) game._rush(!!opts.nightmare); else game._begin(floor);
+  if (opts.peek) { opts.peek(game._s(), c); return { win: false, secs: 0, info: null }; }
   const dt = 1 / 60;
   let t = 0, react = skill.react, dashCd = 0, aim = { x: 0, y: 0 }, think = 0, mv = [0, 0];
   while (!info && t < maxSecs) {
@@ -225,4 +226,16 @@ if (report) {
   rows.forEach(r => console.log(String(r[0]).padEnd(7) + r[1].padEnd(21) + Object.values(r[2]).map(v => (Math.round(v.win * 100) + '% ' + v.secs + 's').padEnd(14)).join('')));
 }
 if (fails) { console.log(fails + ' boss test failures'); process.exit(1); }
+// v5.30 Nightmare Rush: locked until a Boss Rush win, then bosses have 1.5x health, 2 hearts, quicker attacks
+{
+  const NM = PCBoss.NIGHTMARE;
+  ok(NM.hp > 1 && NM.agg > 1 && NM.hearts <= 3, 'nightmare is tougher');
+  const sv = newSave({ hearts: 2 }); sv.tower = { top: 10, wins: [], fast: [], rushWins: 0 };
+  let seen = null; fight(sv, 1, GOOD, 1, { rush: true, nightmare: true, peek: (s, c) => { seen = { mode: s.mode, rush: s.rush }; } });
+  ok(seen && !seen.rush, 'nightmare is locked before the first Boss Rush win');
+  const sv2 = newSave({ hearts: 2 }); sv2.tower = { top: 10, wins: [], fast: [], rushWins: 1 };
+  let got = null; fight(sv2, 1, GOOD, 1, { rush: true, nightmare: true, peek: (s, c) => { got = { max: s.B.max, lives: c.lives, nm: s.rush && s.rush.nm }; } });
+  ok(got && got.nm && got.max === Math.round(PCBoss.BOSSES[0].hp * NM.hp) && got.lives === NM.hearts, 'nightmare boss health ' + (got && got.max) + ' and hearts ' + (got && got.lives));
+  const sv3 = newSave(); PCBoss.tower(sv3); ok(sv3.tower.nm === 0 && sv3.tower.nmWins === 0, 'new tower saves get nightmare fields');
+}
 console.log('boss tower tests passed');
