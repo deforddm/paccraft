@@ -54,7 +54,7 @@ var PCQuest = (function () {
     { id: 'rush20', name: 'Puzzle Machine', desc: '20 puzzles in one Puzzle Rush', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 20); } },
     { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
-    { id: 'endgame3', name: 'Endgame Expert', desc: 'Every Endgame School mate at 3 stars', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS.length : 6, st = (s.chessEnd && s.chessEnd.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.66
+    { id: 'endgame3', name: 'Endgame Expert', desc: 'Every Endgame School mate at 3 stars', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS.length : 8, st = (s.chessEnd && s.chessEnd.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.66
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
@@ -480,7 +480,7 @@ var PCQuest = (function () {
       for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
     }
     if (has.chessend) {   // v5.66 Endgame School, after the openings
-      var es = (s.chessEnd && s.chessEnd.stars) || {}, ED = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS : null, en = ED ? ED.length : 6;
+      var es = (s.chessEnd && s.chessEnd.stars) || {}, ED = typeof window !== 'undefined' && window.PCEndgame ? window.PCEndgame.DRILLS : null, en = ED ? ED.length : 8;
       for (var j = 0; j < en; j++) if ((es[j] || 0) < 3) return { game: 'chessend', title: 'Endgame School', sub: (es[j] ? 'Get 3 stars on ' : 'Learn the ') + (ED ? ED[j][0] : 'next') + ' mate' };
     }
     if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
