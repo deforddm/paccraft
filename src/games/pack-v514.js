@@ -20,7 +20,7 @@
       function serve(dir) { var a = c.rnd(-0.5, 0.5), s = 190; b.x = W / 2; b.y = H / 2; b.vx = Math.sin(a) * s; b.vy = dir * Math.cos(a) * s; wait = 1; rally = 0; }
       function point(who) {
         if (who === 1) s1++; else s2++; best = Math.max(best, rally);
-        c.fx('crystal'); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
+        c.fx('crystal'); c.buzz([25, 30, 25]); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
         if (s1 >= WIN || s2 >= WIN) { c.fx('extralife'); c.end(true, (s1 > s2 ? 'GOLD' : 'BLUE') + ' WINS ' + Math.max(s1, s2) + ' - ' + Math.min(s1, s2) + '!'); return; }
         serve(who === 1 ? -1 : 1);
       }

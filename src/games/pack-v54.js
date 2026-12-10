@@ -128,6 +128,8 @@
     }
   });
 
+  window.PCCheckers = { moves: moves, apply: apply, side: side, inB: inB };   // v5.15: shared with Checkers Duel
+
   // ---------- Sky Joust: flap above the bats to bonk them ----------
   R({
     id: 'joust', name: 'Sky Joust', cat: 'action', medals: [1500, 5000, 12000], music: 'lava', lives: 3,
