@@ -5113,10 +5113,10 @@ PCCab.register((function () {
     var tex = ctx.tex, T = window.PCWorld.TILE, hero = PCTex.hero(ctx.look);
     var S = {}, bg = null;
 
-    function reset() { S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = null; S.shake = 0; newWave(); }
+    function reset() { S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = null; S.shake = 0; newWave(); }
     function newWave() {
       S.mons = []; S.arrows = []; S.bombs = []; S.drops = []; S.ufo = null; S.ufoT = 6 + Math.random() * 6;
-      S.dir = 1; S.stepT = 0; S.stepGap = Math.max(0.16, 0.7 - S.wave * 0.05); S.anim = 0; S.bombT = 1.5;
+      S.dir = 1; S.stepT = 0; S.stepGap = Math.max(S.wave >= 12 ? 0.13 : 0.16, 0.7 - S.wave * 0.05); S.anim = 0; S.bombT = 1.5;
       var oreCarriers = 1 + Math.floor(S.wave / 2);
       for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) S.mons.push({ c: c, r: r, x: GX + c * (MW + 12), y: GY + r * (MH + 8) + Math.min(60, (S.wave - 1) * 8), kind: ROWKIND[r], pts: ROWPTS[r], ore: null, dead: false });
       for (var i = 0; i < oreCarriers; i++) { var m = S.mons[Math.floor(Math.random() * S.mons.length)]; m.ore = ORES[Math.min(ORES.length - 1, Math.floor(Math.random() * (2 + S.wave)))]; }
@@ -5181,10 +5181,14 @@ PCCab.register((function () {
         // lowest monster in a random column
         var col = alive[Math.floor(Math.random() * alive.length)].c, low = null;
         alive.forEach(function (m) { if (m.c === col && (!low || m.y > low.y)) low = m; });
-        if (low) S.bombs.push({ x: low.x + MW / 2, y: low.y + MH, vy: 110 + S.wave * 10 });
+        if (low) {
+          var aim = S.wave >= 8 && Math.random() < 0.35 && S.hero ? Math.max(-60, Math.min(60, (S.hero.x - (low.x + MW / 2)) * 0.4)) : 0;   // v5.38: from wave 8 some bombs lean toward you
+          S.bombs.push({ x: low.x + MW / 2, y: low.y + MH, vy: 110 + Math.min(S.wave, 14) * 10, vx: aim });
+          if (S.wave >= 10 && Math.random() < 0.25) S.bombs.push({ x: low.x + MW / 2, y: low.y + MH - 14, vy: 120 + Math.min(S.wave, 14) * 10, vx: -aim * 0.5 });   // and from wave 10 a few come in pairs
+        }
       }
       S.bombs.slice().forEach(function (b) {
-        b.y += b.vy * dt;
+        b.y += b.vy * dt; if (b.vx) b.x += b.vx * dt;
         if (hitShield(b.x, b.y)) { S.bombs.splice(S.bombs.indexOf(b), 1); return; }
         if (b.y > HERO_Y - 20 && b.y < HERO_Y + 4 && Math.abs(b.x - h.x) < 11) { S.bombs.splice(S.bombs.indexOf(b), 1); heroHit(); return; }
         if (b.y > H) S.bombs.splice(S.bombs.indexOf(b), 1);
@@ -5262,7 +5266,7 @@ PCCab.register((function () {
       S.pops.forEach(function (p) { g.globalAlpha = 1 - p.t; PCTex.drawText(g, p.text, p.x - PCTex.textWidth(p.text, 1) / 2, p.y - p.t * 24, 1, p.col, '#000'); }); g.globalAlpha = 1;
       // hud
       for (var i = 0; i < S.lives; i++) g.drawImage(tex.heart[1], 6 + i * 16, 4, 14, 13);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 6, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 6, 2, '#ffe680', '#000');
       if (S.msg) { var s = 3, tw = PCTex.textWidth(S.msg.text, s); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(W / 2 - tw / 2 - 10, H / 2 - 20, tw + 20, 36); PCTex.drawText(g, S.msg.text, W / 2 - tw / 2, H / 2 - 10, s, '#ffe680', '#000'); }
       g.restore();
     }
@@ -6645,7 +6649,8 @@ PCCab.register((function () {
     function cyp(y) { return OY + y * CS + CS / 2; }
 
     function reset() {
-      S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null;
+      S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3;   // v5.38: ?qaLevel on localhost only
+ S.score = 0; S.time = 0; S.msg = null;
       S.hp = new Uint8Array(COLS * ROWS); S.ore = {};
       var r = Wd.rng(4242);
       for (var i = 0; i < 38; i++) { var x = Math.floor(r() * COLS), y = 1 + Math.floor(r() * (ZONE - 1)); S.hp[idx(x, y)] = HP; if (r() < 0.16) S.ore[idx(x, y)] = pickOre(); }
@@ -6654,11 +6659,13 @@ PCCab.register((function () {
     }
     function pickOre() { return ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'][Math.min(6, Math.floor(Math.random() * (2.5 + S.wave * 0.6)))]; }
     function newWave(count) {
-      var n = count || Math.min(18, 9 + S.wave);
+      var n = count || Math.min(18, 9 + S.wave), twin = !count && S.wave >= 10;   // v5.38: from wave 10 two worms come in from both sides
       S.segs = [];
-      for (var i = 0; i < n; i++) S.segs.push({ x: n - 1 - i, y: 0, px: n - 1 - i, py: 0, dir: 1, vdir: 1, head: i === 0 });
-      S.stepGap = Math.max(0.045, 0.1 - S.wave * 0.006); S.stepT = 0;
-      if (!count) { S.msg = { text: 'WAVE ' + S.wave, t: 1.5 }; ctx.A.play('ready'); }
+      var n1 = twin ? Math.ceil(n / 2) : n;
+      for (var i = 0; i < n1; i++) S.segs.push({ x: n1 - 1 - i, y: 0, px: n1 - 1 - i, py: 0, dir: 1, vdir: 1, head: i === 0 });
+      if (twin) { var n2 = n - n1; for (var j = 0; j < n2; j++) S.segs.push({ x: COLS - n2 + j, y: 0, px: COLS - n2 + j, py: 0, dir: -1, vdir: 1, head: j === 0 }); }
+      S.stepGap = Math.max(S.wave >= 10 ? 0.038 : 0.045, 0.1 - S.wave * 0.006); S.stepT = 0;
+      if (!count) { S.msg = { text: 'WAVE ' + S.wave, sub: twin ? 'TWO WORMS!' : null, t: 1.5 }; ctx.A.play('ready'); }
     }
     function spawnHero() { S.p = { x: W / 2, y: cyp(ROWS - 2), dead: 0, anim: 0 }; S.shot = null; S.spider = null; S.spiderT = 5; S.safeT = 1.5; ctx.pet.reset(S.p.x - 20, S.p.y, 3); }
 
@@ -6802,7 +6809,7 @@ PCCab.register((function () {
       // hud
       g.fillStyle = '#120e18'; g.fillRect(0, 0, W, OY);
       K.hearts(g, tex, S.lives, 6, 5);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 6, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 6, 2, '#ffe680', '#000');
       PCTex.drawText(g, 'WORM ' + S.segs.length, 110, 6, 2, '#e87aa0', '#000');
       K.banner(g, W, H, S.msg);
     }
@@ -6848,7 +6855,7 @@ PCCab.register((function () {
     var S = {}, bg = null;
     function addScore(n) { S.score += n; ctx.score(S.score); }
     function reset() {
-      S.wave = 1; S.score = 0; S.time = 0; S.msg = null;
+      S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.score = 0; S.time = 0; S.msg = null;
       S.houses = HOUSES.map(function (x) { return { x: x, alive: true }; });
       S.cross = { x: W / 2, y: 200 };
       newWave();
@@ -6971,7 +6978,7 @@ PCCab.register((function () {
       g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 0, W, 22);
       var hs = S.houses.filter(function (h) { return h.alive; }).length;
       PCTex.drawText(g, 'HOUSES ' + hs, 6, 6, 1.5, '#fff', '#000');
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 5, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 5, 2, '#ffe680', '#000');
       K.banner(g, W, H, S.msg, 160);
     }
     function input(e) {
@@ -7011,11 +7018,11 @@ PCCab.register((function () {
     var S = {};
     function addScore(n) { S.score += n; ctx.score(S.score); }
     function wrap(o) { if (o.x < -20) o.x += W + 40; if (o.x > W + 20) o.x -= W + 40; if (o.y < TOP - 20) o.y += H - TOP + 40; if (o.y > H + 20) o.y -= H - TOP + 40; }
-    function reset() { S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null; S.chunks = []; newWave(); spawnShip(); S.hintT = 1.8; }
+    function reset() { S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null; S.chunks = []; newWave(); spawnShip(); S.hintT = 1.8; }
     function oreKind() { return ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'][Math.min(6, Math.floor(Math.random() * (2.5 + S.wave * 0.6)))]; }
     function newWave() {
       S.rocks = []; S.ufo = null; S.ufoT = 14 + Math.random() * 8; S.ubul = []; K.clear();
-      var n = Math.min(8, 3 + S.wave);
+      var n = Math.min(S.wave >= 8 ? 10 : 8, 3 + S.wave);   // v5.38: up to 10 rocks from wave 8
       for (var i = 0; i < n; i++) {
         var edge = Math.random() < 0.5, x = edge ? (Math.random() < 0.5 ? 0 : W) : Math.random() * W, y = edge ? TOP + Math.random() * (H - TOP) : (Math.random() < 0.5 ? TOP : H);
         addRock(x, y, 3, Math.random() < 0.3 ? oreKind() : null);
@@ -7086,7 +7093,7 @@ PCCab.register((function () {
       if (!S.ufo) { if (S.wave >= 2) { S.ufoT -= dt; if (S.ufoT <= 0) { var fromL = Math.random() < 0.5; S.ufo = { x: fromL ? -16 : W + 16, y: TOP + 40 + Math.random() * (H - TOP - 80), vx: fromL ? 60 : -60, t: 0, shoot: 1.2 }; ctx.fx('foodspawn'); } } }
       else {
         var u = S.ufo; u.t += dt; u.x += u.vx * dt; u.y += Math.sin(u.t * 2) * 30 * dt;
-        u.shoot -= dt; if (u.shoot <= 0 && s.dead <= 0) { u.shoot = 1.6; var a = Math.atan2(s.y - u.y, s.x - u.x) + (Math.random() - 0.5) * 0.4; S.ubul.push({ x: u.x, y: u.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, t: 2.2 }); ctx.fx('nope'); }
+        u.shoot -= dt; if (u.shoot <= 0 && s.dead <= 0) { u.shoot = S.wave >= 8 ? 1.1 : 1.6; var a = Math.atan2(s.y - u.y, s.x - u.x) + (Math.random() - 0.5) * (S.wave >= 8 ? 0.25 : 0.4), bs = S.wave >= 8 ? 175 : 150; S.ubul.push({ x: u.x, y: u.y, vx: Math.cos(a) * bs, vy: Math.sin(a) * bs, t: 2.2 }); ctx.fx('nope'); }
         if (u.x < -30 || u.x > W + 30) { S.ufo = null; S.ufoT = 15 + Math.random() * 10; }
         else if (s.dead <= 0 && Math.hypot(u.x - s.x, u.y - s.y) < 16) crash();
       }
@@ -7120,7 +7127,7 @@ PCCab.register((function () {
       // hud
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, W, TOP);
       K.hearts(g, tex, S.lives, 6, 4);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 5, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 5, 2, '#ffe680', '#000');
       K.banner(g, W, H, S.msg);
     }
     function input(e) {
@@ -12473,7 +12480,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.37.0';
+  var VERSION = '5.38.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
