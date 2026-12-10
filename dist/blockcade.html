@@ -529,6 +529,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tdir.down { color: #ff7a6a; }
 .tdir.flat { color: #9fd4ff; }
 
+/* v5.83 how-to cards keep the controls on their own line */
+#modal-text { white-space: pre-line; }
+
 </style>
 </head>
 <body>
@@ -4083,7 +4086,7 @@ var PCCab = (function () {
     if (c.dpad === 'lr') bits.push('Joystick: left and right'); else if (c.dpad) bits.push('Joystick: move');
     if (c.a) bits.push('Green button: ' + c.a); if (c.b) bits.push('Blue button: ' + c.b);
     if (!c.dpad && !c.a && !c.b) bits.push('Tap and swipe on the game');
-    return def.blurb + '  ·  ' + bits.join('  ·  ');
+    return def.blurb + '\n\n🎮 ' + bits.join('  ·  ');   // v5.83 controls on their own line
   }
   function start(id, ready) {
     var def = games[id]; if (!def) return;
@@ -14731,7 +14734,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.82.0';
+  var VERSION = '5.83.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
