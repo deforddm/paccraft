@@ -176,6 +176,9 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   [1, 2, 3].forEach(i => R.chessWeekSolve(CW, i)); ok(!R.chessWeekPay(CW), 'chess week: 4 of 5 pays nothing');
   R.chessWeekSolve(CW, 4); ok(R.chessWeekNext(CW) === -1 && R.chessWeekPay(CW) && !R.chessWeekPay(CW), 'chess week: all 5 pays once');
   ok(R.chessWeekPick('2026-12-07', []).length === 0 && R.chessWeekPick('x', null).length === 0, 'chess week: no puzzles, no list'); }
+// v6.2 Endless Hero
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(T('endless15').test({ tower: { endBest: 15 } }, P0) && !T('endless15').test({ tower: { endBest: 14 } }, P0) && !T('endless15').test({}, P0), 'endless hero trophy'); }
 // v6.0 Chess Challenge: Up next step and Chess Champ
 { const T = id => Q.TROPHIES.find(t => t.id === id), N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'chessweek', name: 'Chess Challenge' }, { id: 'snake', name: 'Snake' }];
   const cw = (done, key) => ({ medals: {}, chessWeek: { key: key || '2026-12-07', list: [1, 2, 3, 4, 5], done: done, paid: false } });

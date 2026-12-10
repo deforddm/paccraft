@@ -41,7 +41,7 @@ function fight(save, floor, skill, maxSecs, opts) {
   const inst = defs.bosstower.create(ctx);
   const game = inst.game, c = inst.S;
   inst.start();
-  if (opts.rush) game._rush(!!opts.nightmare); else game._begin(floor);
+  if (opts.rush) game._rush(opts.nightmare === 'end' ? 'end' : !!opts.nightmare); else game._begin(floor);
   if (opts.peek) { opts.peek(game._s(), c); return { win: false, secs: 0, info: null }; }
   const dt = 1 / 60;
   let t = 0, react = skill.react, dashCd = 0, aim = { x: 0, y: 0 }, think = 0, mv = [0, 0];
@@ -244,4 +244,25 @@ ok(PCBoss.splitDiff([30, 61.5], [32, 60], 0) === -2 && PCBoss.splitDiff([30, 61.
 ok(PCBoss.fmtDiff(-2) === '-2.0' && PCBoss.fmtDiff(1.5) === '+1.5' && PCBoss.fmtDiff(0) === '0.0' && PCBoss.fmtDiff(null) === '', 'split text');
 ok(PCBoss.keepSplits([], false) && PCBoss.keepSplits([1, 2], true) && !PCBoss.keepSplits([1, 2], false), 'splits kept for a new best or when none are saved');
 { const sv4 = newSave(); PCBoss.tower(sv4); ok(Array.isArray(sv4.tower.rushSplits) && Array.isArray(sv4.tower.nmSplits), 'tower saves get split lists'); }
-console.log('boss tower tests passed');
+// v6.2 Endless
+var ENDLESS_N = 0;
+{ const o = PCBoss.endOrder(12345, 0), o2 = PCBoss.endOrder(12345, 0), o3 = PCBoss.endOrder(12345, 1);
+  ok(o.slice().sort((a, b) => a - b).join() === '0,1,2,3,4,5,6,7,8,9' && o.join() === o2.join(), 'endless order is a stable shuffle of all 10 bosses');
+  ok(o.join() !== o3.join() || PCBoss.endOrder(12345, 2).join() !== o.join(), 'endless order changes between loops');
+  let allLoops = true; for (let loop = 0; loop < 4; loop++) { const seen = new Set(); for (let i = 0; i < 10; i++) seen.add(PCBoss.endBoss(777, loop * 10 + i)); if (seen.size !== 10) allLoops = false; }
+  ok(allLoops, 'every loop meets every boss once');
+  const e0 = PCBoss.endScale(0), e2 = PCBoss.endScale(2);
+  ok(Math.abs(e0.hp - 1.2) < 1e-9 && Math.abs(e0.agg - 1.15) < 1e-9 && Math.abs(e2.hp - 2.16) < 1e-9 && Math.abs(e2.agg - 1.495) < 1e-9, 'endless loops get tougher (+40% health, +15% speed a loop)');
+  const sv5 = newSave(); PCBoss.tower(sv5); ok(sv5.tower.endBest === 0 && sv5.tower.endRuns === 0, 'tower saves get endless fields');
+  const sv6 = newSave(); sv6.tower = { top: 10, wins: [], fast: [], rushWins: 1, nmWins: 0 };
+  let g6 = 'x'; fight(sv6, 1, GOOD, 1, { rush: true, nightmare: 'end', peek: s => { g6 = s.rush; } });
+  ok(!g6, 'endless is locked before the Nightmare is cleared');
+  const sv7 = newSave(); sv7.tower = { top: 10, wins: [], fast: [], rushWins: 1, nmWins: 1 };
+  let g7 = null; fight(sv7, 1, GOOD, 1, { rush: true, nightmare: 'end', peek: (s, c) => { g7 = { end: s.rush && s.rush.end, max: s.B.max, floor: s.floor, lives: c.lives, G: s.G.hearts, seed: s.rush && s.rush.seed }; } });
+  ok(g7 && g7.end && g7.floor === PCBoss.endBoss(g7.seed, 0) + 1 && g7.max === Math.round(PCBoss.BOSSES[g7.floor - 1].hp * 1.2) && g7.lives === g7.G, 'endless starts with a shuffled boss at 1.2x health and full hearts');
+  let sv8 = null, r8 = null;
+  for (let tr = 0; tr < 4 && !(sv8 && sv8.tower.endBest >= 2); tr++) { sv8 = newSave(GEARS.max); sv8.tower = { top: 10, wins: [], fast: [], rushWins: 1, nmWins: 1 }; r8 = fight(sv8, 1, GOOD, 5000, { rush: true, nightmare: 'end', weapon: 'sword' }); }
+  ok(r8.info && /WINS!/.test(r8.info.title) && sv8.tower.endRuns === 1 && sv8.tower.endBest >= 2 && r8.info.boss && r8.info.boss.end && r8.info.boss.n === sv8.tower.endBest, 'an endless run counts bosses and ends with a loss (beat ' + sv8.tower.endBest + ')');
+  ENDLESS_N = sv8.tower.endBest;
+}
+console.log('boss tower tests passed (endless bot beat ' + ENDLESS_N + ' bosses)');
