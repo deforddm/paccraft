@@ -160,4 +160,10 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(mk({}, null), {}, today, gs).game !== 'crate', 'not before crate push was played');
   ok(N(mk({ crate: 2, snake: 1 }, { solved: 18, stars: {} }), {}, today, gs) === null, 'not once every level is solved');
 }
+// v5.63 What's new pop-up
+{ const D = R.whatsNewDue;
+  ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');
+  ok(D({}, '5.63', false) === 'silent', 'a fresh save is just marked seen');
+  ok(D({ seenVersion: '5.63' }, '5.63', true) === null && D(undefined, '5.63', false) === 'silent', 'not shown again');
+}
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
