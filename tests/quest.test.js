@@ -180,6 +180,14 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(T([100, 100, 100, 200, 220, 210]).dir === 'up' && T([300, 320, 310, 100, 90, 120]).dir === 'down' && T([100, 104, 98, 101, 99, 103]).dir === 'flat', 'trend up, down and flat');
   const t = T([10, 30, 20]); ok(t.last === 20 && t.best === 30 && t.avg === 20, 'last, best and average');
   ok(T([0, 0, 0, 1, 1, 1]).dir === 'flat', 'tiny scores do not flip-flop'); }
+// v5.75 Defender trophy and Creeper Defense step
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(T('defender').test({ stats: { defBest: { 1: 15 } } }, P0) && !T('defender').test({ stats: { defBest: { 0: 14, 1: 3 } } }, P0) && !T('defender').test({}, P0), 'defender trophy');
+  const N = R.pickNext, today = '2026-12-09', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'defense', name: 'Creeper Defense' }, { id: 'snake', name: 'Snake' }];
+  const r1 = N(Object.assign({ stats: { plays: { defense: 2 }, defBest: { 0: 9 } } }, base), {}, today, gs);
+  ok(r1 && r1.game === 'defense' && /wave 9/.test(r1.sub), 'defense step shows the best wave');
+  ok(N(Object.assign({ stats: { plays: { defense: 2, snake: 1 }, defBest: { 0: 15 } } }, base), {}, today, gs) === null, 'no defense step once wave 15 is reached'); }
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');

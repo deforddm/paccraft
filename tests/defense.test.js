@@ -28,5 +28,16 @@ var order = ['arrow', 'arrow', 'frost', 'tnt'], k = 0;
 var keepBuilding = function (st) { spots.forEach(function (sp) { var ty = order[k % 4]; if (!D.towerAt(st, sp[0], sp[1]) && st.gold >= D.TYPES[ty].cost) { D.place(st, sp[0], sp[1], ty); k++; } }); st.towers.forEach(function (t) { while (D.upgrade(st, t.x, t.y)); }); };
 var g = D.makeState(); keepBuilding(g); var end = play(g, 60, keepBuilding);
 ok(end >= 15 && end <= 50, 'a busy builder lasts past wave 15 but not forever (lost at wave ' + end + ')');
+// v5.75 second map, selling, best wave
+var M2 = D.MAPS[1], q0 = M2.posAt(0), qE = M2.posAt(M2.len);
+ok(D.MAPS.length === 2 && M2.len === 30 && q0[0] === -1 && qE[1] === 11, 'map 2 path runs from the left edge to the bottom (' + M2.len + ')');
+ok(!M2.buildable(3, 5) && M2.buildable(2, 5) && M2.buildable(3, 1), 'map 2 build rules');
+var t2 = D.makeState(1); ok(t2.map === 1 && !D.place(t2, 3, 5, 'arrow') && D.place(t2, 4, 5, 'arrow') && D.place(t2, 7, 7, 'arrow'), 'map 2 placing');
+var lost2 = play(t2, 3); ok(lost2 === 0 && t2.lives === 10, 'two arrows hold map 2 waves 1-3 without a leak (lost at ' + lost2 + ', lives ' + t2.lives + ')');
+ok(play(D.makeState(1), 4) === 2, 'map 2 with nothing built is lost at wave 2');
+var sl = D.makeState(); sl.gold = 500; D.place(sl, 3, 2, 'tnt'); D.upgrade(sl, 3, 2);
+ok(D.sellValue(D.towerAt(sl, 3, 2)) === 72 && D.sell(sl, 3, 2) === 72 && !D.towerAt(sl, 3, 2) && sl.gold === 500 - 80 - 64 + 72 && D.sell(sl, 3, 2) === 0, 'selling gives back half of what was spent');
+ok(D.place(sl, 3, 2, 'arrow'), 'the square can be built on again after selling');
+var bs = {}; ok(D.recordBest(bs, 0, 7) && !D.recordBest(bs, 0, 5) && D.recordBest(bs, 1, 9) && bs.defBest[0] === 7 && D.bestWave(bs) === 9 && D.bestWave({}) === 0, 'best wave per map');
 console.log(fails ? fails + ' defense test(s) failed' : 'creeper defense tests passed (builder reached wave ' + end + ')');
 process.exit(fails ? 1 : 0);
