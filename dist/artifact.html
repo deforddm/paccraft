@@ -9984,7 +9984,29 @@ var PCMini = (function () {
     }
     return { gold: gold, got: got };
   }
-  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold };
+  // v5.47 home-made stages: 16 rows of 16 tiles from . # = H - $ P E; one hero, 0-4 Mudges, 1+ gold, all gold reachable without digging
+  var TILES = '.#=H-$PE';
+  function checkStage(rows) {
+    if (!Array.isArray(rows) || rows.length !== 16 || !rows.every(function (r) { return typeof r === 'string' && r.length === 16; })) return { ok: false, why: 'BAD SIZE' };
+    var heroes = 0, mudges = 0, gold = 0, start = null;
+    for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
+      var ch = rows[y][x]; if (TILES.indexOf(ch) < 0) return { ok: false, why: 'BAD TILE' };
+      if (ch === 'P') { heroes++; start = [x, y]; } if (ch === 'E') mudges++; if (ch === '$') gold++;
+    }
+    if (heroes !== 1) return { ok: false, why: heroes ? 'ONLY ONE HERO' : 'PLACE THE HERO' };
+    if (mudges > 4) return { ok: false, why: 'MAX 4 MUDGES' };
+    if (!gold) return { ok: false, why: 'ADD SOME GOLD' };
+    var Rr = rules(rows), seen = {}, q = [start], got = 0;
+    while (q.length) {
+      var p = q.shift(), k = p[0] + ',' + p[1]; if (seen[k] || p[1] >= 16) continue; seen[k] = 1; if (rows[p[1]][p[0]] === '$') got++;
+      if (!Rr.support(p[0], p[1])) { q.push([p[0], p[1] + 1]); continue; }
+      [0, 1, 2, 3].forEach(function (d) { if (Rr.can(p[0], p[1], d)) q.push([p[0] + [0, -1, 0, 1][d], p[1] + [-1, 0, 1, 0][d]]); });
+    }
+    if (got < gold) return { ok: false, why: (gold - got) + ' GOLD OUT OF REACH', gold: gold, got: got };
+    return { ok: true, gold: gold, got: got, mudges: mudges };
+  }
+  function blankStage() { var r = []; for (var i = 0; i < 15; i++) r.push('................'); r.push('================'); r[14] = '.P............$.'; return r; }
+  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold, checkStage: checkStage, blankStage: blankStage, custom: null };
 
   R({
     id: 'goldgrab', name: 'Gold Grab', cat: 'action', medals: [2000, 8000, 20000], music: 'forest', lives: 3,
@@ -10001,9 +10023,10 @@ var PCMini = (function () {
     make: function (c) {
       var W = c.W, H = c.H, T = c.T, TS = 20, OY = 44, Wc = 16;
       var grid, Rr, Rh, holes, hero, mons, spawn, goldLeft, lvlIdx = 0, grabbed = 0, trapped = 0, digCd = 0;
+      var custom = window.PCGoldGrab.custom; window.PCGoldGrab.custom = null;   // v5.47: his own stages play first
       function at(e) { return [Math.round(e.x), Math.round(e.y)]; }
       function setup() {
-        var rows = levelRows(lvlIdx); grid = rows.map(function (r) { return r.split(''); });
+        var rows = custom && lvlIdx < custom.length ? custom[lvlIdx].slice() : levelRows(custom ? lvlIdx - custom.length : lvlIdx); grid = rows.map(function (r) { return r.split(''); });
         holes = {}; Rr = rules(grid, holes); Rh = rules(grid, null); /* the hero runs over open holes; Mudges fall in */ mons = []; goldLeft = 0; spawn = { mons: [] };
         grid.forEach(function (r, y) { r.forEach(function (ch, x) {
           if (ch === 'P') { spawn.hero = [x, y]; r[x] = '.'; }
@@ -10016,7 +10039,7 @@ var PCMini = (function () {
       function place() {
         hero = ent(spawn.hero, 5.2); hero.inv = 1.2;
         mons = spawn.mons.map(function (p) { return ent(p, Math.min(4.4, 2.6 + lvlIdx * 0.3)); });
-        if (lvlIdx >= 2) { var extra = ent([spawn.mons[0][0] === 7 ? 12 : 7, 1], Math.min(4.4, 2.6 + lvlIdx * 0.3)); mons.push(extra); }
+        if (lvlIdx >= 2 && spawn.mons.length && !(custom && lvlIdx < custom.length)) { var extra = ent([spawn.mons[0][0] === 7 ? 12 : 7, 1], Math.min(4.4, 2.6 + lvlIdx * 0.3)); mons.push(extra); }
       }
       function occByMon(x, y) { return mons.some(function (m) { return m.trapped && Math.round(m.x) === x && Math.round(m.y) === y; }); }
       function aligned(e) { return e.x === e.tx && e.y === e.ty; }
@@ -10042,7 +10065,7 @@ var PCMini = (function () {
         a: function () { dig(1); }, b: function () { dig(-1); },
         tap: function (px, py) { var hx = OXp(hero.x) + 10, hy = OY + hero.y * TS + 10; if (Math.abs(py - hy) < 30 && Math.abs(px - hx) < 50 && Math.abs(px - hx) > 8) dig(px > hx ? 1 : -1); },
         lines: function () { return [['Gold grabbed', grabbed], ['Mudges trapped', trapped]]; },
-        label: function () { return 'STAGE ' + (lvlIdx + 1); },
+        label: function () { return custom && lvlIdx < custom.length ? 'MY STAGE ' + (lvlIdx + 1) : 'STAGE ' + (lvlIdx + 1); },
         update: function (dt) {
           if (digCd > 0) digCd -= dt; if (hero.inv > 0) hero.inv -= dt;
           // holes refill
@@ -10096,6 +10119,92 @@ var PCMini = (function () {
           mons.forEach(function (m) { c.mon(g, 'mudge', OXp(m.x) + 1, OY + m.y * TS + 1, 18, hero.x < m.x ? 1 : 3); if (m.trapped) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(OXp(m.x), OY + m.y * TS + 12, TS, 8); } });
           if (!(hero.inv > 0 && Math.floor(c.time * 12) % 2)) c.hero(g, OXp(hero.x) + 1, OY + hero.y * TS + 1, 18, Rr.tile(Math.round(hero.x), Math.round(hero.y)) === 'H' && !aligned(hero) && hero.ty !== hero.y ? 'up' : hero.face > 0 ? 'right' : 'left', aligned(hero) ? 0 : 1 + Math.floor(c.time * 8) % 2);
           c.text(g, 'GOLD ' + goldLeft, 8, 27, 2, '#ffe680'); c.text(g, 'DIG: A OR TAP BESIDE YOU', 150, 30, 1, '#bbb');
+        }
+      };
+    }
+  });
+
+  // ---------- v5.47 Gold Grab Builder: paint your own stage, check it, save it, play it ----------
+  R({
+    id: 'ggbuild', name: 'Gold Grab Builder', cat: 'puzzle', lives: 0, noLevel: true, music: 'forest',
+    blurb: 'Build your own Gold Grab stages! Paint bricks, ladders and gold, place the hero and Mudges, then CHECK, SAVE and PLAY them.',
+    controls: { dpad: false, a: null, b: null },
+    pet: [302, 418],
+    thumb: function (g, w, h, tex, T) {
+      g.fillStyle = '#16122a'; g.fillRect(0, 0, w, h);
+      for (var x = 0; x < 8; x++) g.drawImage(tex.blocks[T.CLAY].top, 0, 0, 16, 16, x * 8, 36, 8, 8);
+      g.fillStyle = '#8a6a3a'; g.fillRect(44, 16, 2, 20); g.fillRect(50, 16, 2, 20);
+      g.fillStyle = '#f7c936'; g.fillRect(14, 26, 6, 6);
+      g.fillStyle = '#7dff8a'; g.fillRect(2, 2, 18, 10); PCTex.drawText(g, '+', 8, 3, 1, '#16122a');
+    },
+    make: function (c) {
+      var W = c.W, T = c.T, TS = 20, OY = 42, G = window.PCGoldGrab;
+      var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
+      var store = SV.ggStages = Array.isArray(SV.ggStages) ? SV.ggStages : [];
+      var SLOTS = 5, slot = 0, rows, tool = '#', msg = 'PAINT - THEN CHECK', msgCol = '#bbb', dirty = false;
+      var TOOLS = [['#', 'BRICK'], ['=', 'STONE'], ['H', 'LADDER'], ['-', 'BAR'], ['$', 'GOLD'], ['P', 'HERO'], ['E', 'MUDGE'], ['.', 'ERASE']];
+      function load(i) { slot = i; rows = (store[i] ? store[i] : G.blankStage()).map(function (r) { return r.split(''); }); dirty = false; msg = store[i] ? 'STAGE ' + (i + 1) + ' LOADED' : 'NEW STAGE ' + (i + 1); msgCol = '#bbb'; }
+      function str() { return rows.map(function (r) { return r.join(''); }); }
+      function paint(x, y) {
+        if (x < 0 || y < 0 || x > 15 || y > 15 || rows[y][x] === tool) return;
+        if (tool === 'P') rows.forEach(function (r) { for (var i = 0; i < 16; i++) if (r[i] === 'P') r[i] = '.'; });
+        rows[y][x] = tool; dirty = true; c.fx('place');
+      }
+      function check() { var r = G.checkStage(str()); msg = r.ok ? 'GOOD STAGE - ' + r.gold + ' GOLD' : r.why; msgCol = r.ok ? '#7dff8a' : '#ff7a6a'; c.fx(r.ok ? 'gem' : 'nope'); return r.ok; }
+      function save() { if (!check()) return false; store[slot] = str(); dirty = false; if (window.PacCraft && PacCraft.persist) PacCraft.persist(true); msg = 'SAVED AS STAGE ' + (slot + 1); return true; }
+      function play() {
+        if (dirty || !store[slot]) { if (!save()) return; }
+        var list = store.slice(slot).concat(store.slice(0, slot)).filter(function (r) { return r && G.checkStage(r).ok; });
+        G.custom = list; c.fx('ready');
+        setTimeout(function () { if (window.PCCab) PCCab.start('goldgrab', true); }, 0);
+      }
+      load(0);
+      var BY = 24, BW = 80, PY = OY + 16 * TS + 4, PW = 40;
+      return {
+        tap: function (px, py) {
+          if (py >= BY && py < BY + 16) {
+            var b = Math.floor(px / BW);
+            if (b === 0) { load((slot + 1) % SLOTS); c.fx('click'); } else if (b === 1) check(); else if (b === 2) save(); else play();
+            return;
+          }
+          if (py >= PY && py < PY + 36) { var t = Math.floor(px / PW); if (t >= 0 && t < TOOLS.length) { tool = TOOLS[t][0]; c.fx('click'); } return; }
+          paint(Math.floor(px / TS), Math.floor((py - OY) / TS));
+        },
+        drag: function (px, py) { if (py >= OY && py < OY + 16 * TS && tool !== 'P') paint(Math.floor(px / TS), Math.floor((py - OY) / TS)); },
+        lines: function () { return [['Stages saved', store.filter(function (r) { return r; }).length]]; },
+        label: function () { return 'BUILDER'; },
+        update: function () { },
+        draw: function (g) {
+          g.fillStyle = '#16122a'; g.fillRect(0, 0, W, c.H);
+          ['STAGE ' + (slot + 1) + (store[slot] ? '' : ' NEW'), 'CHECK', 'SAVE', 'PLAY'].forEach(function (t, i) {
+            g.fillStyle = ['#3a2f48', '#3f6fc0', '#3f9a4a', '#c08a20'][i]; g.fillRect(i * BW + 2, BY, BW - 4, 16); c.ctext(g, t, i * BW + BW / 2, BY + 5, 1, '#fff');
+          });
+          for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
+            var t = rows[y][x], px = x * TS, py = OY + y * TS;
+            g.fillStyle = (x + y) % 2 ? '#1c1730' : '#1f1a35'; g.fillRect(px, py, TS, TS);
+            if (t === '#') g.drawImage(c.tex.blocks[T.CLAY].top, 0, 0, 16, 16, px, py, TS, TS);
+            else if (t === '=') g.drawImage(c.tex.blocks[T.BASALT].top, 0, 0, 16, 16, px, py, TS, TS);
+            else if (t === 'H') { g.fillStyle = '#8a6a3a'; g.fillRect(px + 3, py, 3, TS); g.fillRect(px + 14, py, 3, TS); for (var r = 2; r < TS; r += 6) g.fillRect(px + 3, py + r, 14, 2); }
+            else if (t === '-') { g.fillStyle = '#c9b08a'; g.fillRect(px, py + 2, TS, 2); }
+            else if (t === '$') c.gold(g, px + 5, py + 8, 11);
+            else if (t === 'P') c.hero(g, px + 1, py + 1, 18, 'right', 0);
+            else if (t === 'E') c.mon(g, 'mudge', px + 1, py + 1, 18, 1);
+          }
+          c.ctext(g, msg, W / 2, PY - 1 + 38, 1, msgCol);
+          TOOLS.forEach(function (tl, i) {
+            var x0 = i * PW, on = tl[0] === tool;
+            g.fillStyle = on ? '#ffe680' : '#2a2236'; g.fillRect(x0 + 1, PY, PW - 2, 34); g.fillStyle = '#16122a'; g.fillRect(x0 + 3, PY + 2, PW - 6, 30);
+            var t = tl[0], ix = x0 + 10, iy = PY + 4;
+            if (t === '#') g.drawImage(c.tex.blocks[T.CLAY].top, 0, 0, 16, 16, ix, iy, 20, 20);
+            else if (t === '=') g.drawImage(c.tex.blocks[T.BASALT].top, 0, 0, 16, 16, ix, iy, 20, 20);
+            else if (t === 'H') { g.fillStyle = '#8a6a3a'; g.fillRect(ix + 3, iy, 3, 20); g.fillRect(ix + 14, iy, 3, 20); for (var r2 = 2; r2 < 20; r2 += 6) g.fillRect(ix + 3, iy + r2, 14, 2); }
+            else if (t === '-') { g.fillStyle = '#c9b08a'; g.fillRect(ix, iy + 4, 20, 2); }
+            else if (t === '$') c.gold(g, ix + 4, iy + 6, 11);
+            else if (t === 'P') c.hero(g, ix, iy, 20, 'right', 0);
+            else if (t === 'E') c.mon(g, 'mudge', ix, iy, 20, 1);
+            else { g.strokeStyle = '#ff7a6a'; g.lineWidth = 2; g.beginPath(); g.moveTo(ix + 3, iy + 3); g.lineTo(ix + 17, iy + 17); g.moveTo(ix + 17, iy + 3); g.lineTo(ix + 3, iy + 17); g.stroke(); }
+            c.ctext(g, tl[1], x0 + PW / 2, PY + 26, 1, on ? '#ffe680' : '#999');
+          });
         }
       };
     }
@@ -12568,7 +12677,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.46.0';
+  var VERSION = '5.47.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -12589,7 +12698,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true, sfxVol: 1, musicVol: 1 },
       levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: [],
-      chessR: null, chessPuz: null, chessOpen: null, chessDay: null   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
+      chessR: null, chessPuz: null, chessOpen: null, chessDay: null, ggStages: []   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
     };
   }
   function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
