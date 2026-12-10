@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.0.0';
+  var VERSION = '6.1.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -111,6 +111,9 @@
     } catch (e) { return null; }
   }
   window.PCLevelCode = { encode: levelCode, decode: readLevelCode };
+  // v6.1 backup as a file: a header line, then the BLOCKCADE1 code (readBackup skips everything before the code)
+  function backupFileName(d) { d = d || new Date(); return 'blockcade-backup-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.txt'; }
+  function backupFileText(code, lvl, d) { return 'Blockcade backup - level ' + (lvl || 1) + ' - ' + backupFileName(d).slice(17, 27) + ' - load it with Settings > Load Backup File\r\n' + code + '\r\n'; }
   function readBackup(code) {
     code = String(code || '').replace(/\s+/g, '');
     var i = code.indexOf('BLOCKCADE1:'); if (i < 0) return null;
@@ -1596,14 +1599,41 @@
       { label: 'Close', cls: 'btn-sm' }]);
     var box = $('modal-code'); box.value = code; box.readOnly = true; box.hidden = false;
   });
+  function restoreSave(s) {   // shared by Restore Code and Load Backup File
+    var keep = save.settings; adopt(s); save.settings = keep; save.resetAt = Date.now(); persist(true, true); applySettings();
+    toast('Progress restored! Level ' + ((save.prog && save.prog.lvl) || 1) + '.', 3500); show('hub', true);
+  }
+  // v6.1 backup files: download one, or pick one to load
+  $('btn-backup-file').addEventListener('click', function () {
+    A.play('click'); save.stats.lastBackup = today(); save.stats.backupSnooze = ''; persist(true);
+    var text = backupFileText(backupCode(), save.prog && save.prog.lvl), name = backupFileName();
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('Saved ' + name + ' - keep it somewhere safe!', 3500);
+    } catch (e) { toast('Could not save a file here - use Backup Code instead.', 3500); }
+  });
+  $('btn-restore-file').addEventListener('click', function () { A.play('click'); var f = $('restore-file'); f.value = ''; f.click(); });
+  $('restore-file').addEventListener('change', function () {
+    var file = this.files && this.files[0]; if (!file) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var s = readBackup(String(rd.result || ''));
+      if (!s) { A.play('nope'); toast('That file is not a Blockcade backup.', 3500); return; }
+      modal('Load this backup?', 'This file has progress at level ' + ((s.prog && s.prog.lvl) || 1) + '. It replaces the progress on this device.', [
+        { label: 'Cancel', cls: 'btn-sm' },
+        { label: 'Load it', cls: 'btn-red btn-sm', fn: function () { restoreSave(s); } }]);
+    };
+    rd.onerror = function () { toast('Could not read that file.', 3000); };
+    rd.readAsText(file);
+  });
   $('btn-restore').addEventListener('click', function () {
     modal('Restore progress', 'Paste a backup code below. It replaces the progress on this device.', [
       { label: 'Cancel', cls: 'btn-sm' },
       { label: 'Restore', cls: 'btn-red btn-sm', fn: function () {
         var s = readBackup($('modal-code').value);
         if (!s) { A.play('nope'); toast('That code didn\'t work. Check it was copied in full.', 3500); return; }
-        var keep = save.settings; adopt(s); save.settings = keep; save.resetAt = Date.now(); persist(true, true); applySettings();
-        toast('Progress restored! Level ' + ((save.prog && save.prog.lvl) || 1) + '.', 3500); show('hub', true);
+        restoreSave(s);
       } }]);
     var box = $('modal-code'); box.value = ''; box.readOnly = false; box.hidden = false; box.placeholder = 'BLOCKCADE1:...';
   });
