@@ -225,7 +225,9 @@
     return { b: b, turn: parts[1] || 'w', castle: { K: c.indexOf('K') >= 0, Q: c.indexOf('Q') >= 0, k: c.indexOf('k') >= 0, q: c.indexOf('q') >= 0 }, ep: e === '-' ? -1 : (8 - +e[1]) * 8 + (e.charCodeAt(0) - 97), half: 0, full: 1 };
   }
   // v5.27 mate puzzles, easiest first: [position, mate in N]. Every one is checked by tests/chess.test.js.
-  var PUZZLES = [["k7/2Q5/1K6/8/8/8/8/8 w - -", 1], ["k7/7R/8/8/8/8/8/6RK w - -", 1], ["7k/6pp/8/8/8/8/1B6/3Q2K1 w - -", 1], ["6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -", 1], ["6rk/6pp/8/6N1/8/8/8/6K1 w - -", 1], ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -", 1], ["8/3p4/7R/8/K7/8/2R5/k7 w - -", 1], ["8/8/8/2p5/2p1r3/4QN2/3K4/7k w - -", 1], ["8/7K/R7/6pk/8/8/8/6R1 w - -", 1], ["5N2/8/8/5Q2/3p1K1k/3p2r1/8/8 w - -", 1], ["7k/4R3/8/3p4/8/8/R4K2/8 w - -", 1], ["6k1/4Q3/5K2/8/2p1p3/8/8/8 w - -", 1], ["1Q6/8/7k/5K1p/8/4p3/8/8 w - -", 1], ["7k/8/8/5R2/1p6/6R1/8/6K1 w - -", 1], ["6k1/8/3p2K1/1r6/8/7Q/p7/5N2 w - -", 1], ["4k3/1R6/8/8/8/3K4/3p4/2R5 w - -", 1], ["k7/8/2K5/8/8/8/8/7R w - -", 2], ["2Q5/2n5/1K6/pRp5/8/8/8/k7 w - -", 2], ["8/1K6/1Bp5/8/2p4k/5Q2/8/4r3 w - -", 2], ["1R6/8/8/8/p7/8/4R3/k2K4 w - -", 2], ["6k1/8/8/R7/7K/1p6/3R4/8 w - -", 2], ["8/8/5K2/6p1/8/7k/R7/4R3 w - -", 2], ["8/3K1k2/R2p4/6R1/8/8/8/8 w - -", 2], ["8/6k1/2R5/8/2p5/8/6K1/1R6 w - -", 2], ["4R1K1/p4Q2/8/8/5p2/k4n2/8/8 w - -", 2], ["8/4R3/8/8/8/4p3/3R4/3K3k w - -", 2], ["1k6/4B3/2KR4/8/p7/8/8/8 w - -", 2], ["k7/7p/8/5Q2/rBp5/8/5K2/8 w - -", 2], ["3R4/1Q6/K7/5p2/k7/3n4/7p/8 w - -", 2], ["8/2K5/k7/8/5p2/5RR1/8/8 w - -", 2], ["8/1R6/8/5B2/7k/3p1K2/8/8 w - -", 2], ["8/8/8/2Kp4/8/8/6Q1/k7 w - -", 3], ["8/7R/4k3/8/2R5/4K3/8/8 w - -", 3], ["3K4/1k6/8/8/8/Q7/8/8 w - -", 3], ["8/8/3R4/R7/8/6k1/8/5K2 w - -", 3], ["8/2R2pR1/8/6p1/3K4/8/8/k7 w - -", 3], ["7N/3p4/8/8/8/7k/8/2Q1K3 w - -", 3], ["8/p7/8/8/2p2R2/6k1/4K3/2R5 w - -", 3], ["2k5/8/8/8/1K6/8/6R1/1R6 w - -", 3], ["8/8/3R4/8/3p4/k2Kp3/8/2R5 w - -", 3], ["8/8/8/7k/8/5K1p/8/6Q1 w - -", 3]];
+  var PUZZLES = [["k7/2Q5/1K6/8/8/8/8/8 w - -", 1], ["k7/7R/8/8/8/8/8/6RK w - -", 1], ["7k/6pp/8/8/8/8/1B6/3Q2K1 w - -", 1], ["6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -", 1], ["6rk/6pp/8/6N1/8/8/8/6K1 w - -", 1], ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -", 1], ["8/3p4/7R/8/K7/8/2R5/k7 w - -", 1], ["8/8/8/2p5/2p1r3/4QN2/3K4/7k w - -", 1], ["8/7K/R7/6pk/8/8/8/6R1 w - -", 1], ["5N2/8/8/5Q2/3p1K1k/3p2r1/8/8 w - -", 1], ["7k/4R3/8/3p4/8/8/R4K2/8 w - -", 1], ["6k1/4Q3/5K2/8/2p1p3/8/8/8 w - -", 1], ["1Q6/8/7k/5K1p/8/4p3/8/8 w - -", 1], ["7k/8/8/5R2/1p6/6R1/8/6K1 w - -", 1], ["6k1/8/3p2K1/1r6/8/7Q/p7/5N2 w - -", 1], ["4k3/1R6/8/8/8/3K4/3p4/2R5 w - -", 1], ["k7/8/2K5/8/8/8/8/7R w - -", 2], ["2Q5/2n5/1K6/pRp5/8/8/8/k7 w - -", 2], ["8/1K6/1Bp5/8/2p4k/5Q2/8/4r3 w - -", 2], ["1R6/8/8/8/p7/8/4R3/k2K4 w - -", 2], ["6k1/8/8/R7/7K/1p6/3R4/8 w - -", 2], ["8/8/5K2/6p1/8/7k/R7/4R3 w - -", 2], ["8/3K1k2/R2p4/6R1/8/8/8/8 w - -", 2], ["8/6k1/2R5/8/2p5/8/6K1/1R6 w - -", 2], ["4R1K1/p4Q2/8/8/5p2/k4n2/8/8 w - -", 2], ["8/4R3/8/8/8/4p3/3R4/3K3k w - -", 2], ["1k6/4B3/2KR4/8/p7/8/8/8 w - -", 2], ["k7/7p/8/5Q2/rBp5/8/5K2/8 w - -", 2], ["3R4/1Q6/K7/5p2/k7/3n4/7p/8 w - -", 2], ["8/2K5/k7/8/5p2/5RR1/8/8 w - -", 2], ["8/1R6/8/5B2/7k/3p1K2/8/8 w - -", 2], ["8/8/8/2Kp4/8/8/6Q1/k7 w - -", 3], ["8/7R/4k3/8/2R5/4K3/8/8 w - -", 3], ["3K4/1k6/8/8/8/Q7/8/8 w - -", 3], ["8/8/3R4/R7/8/6k1/8/5K2 w - -", 3], ["8/2R2pR1/8/6p1/3K4/8/8/k7 w - -", 3], ["7N/3p4/8/8/8/7k/8/2Q1K3 w - -", 3], ["8/p7/8/8/2p2R2/6k1/4K3/2R5 w - -", 3], ["2k5/8/8/8/1K6/8/6R1/1R6 w - -", 3], ["8/8/3R4/8/3p4/k2Kp3/8/2R5 w - -", 3], ["8/8/8/7k/8/5K1p/8/6Q1 w - -", 3],
+    // v5.50: 20 more mate-in-1s and 10 more mate-in-2s, appended so saved progress keeps its numbering
+    ["8/N7/6K1/5Q2/k1p5/p7/4r3/8 w - -", 1], ["4k3/8/5K2/6p1/8/Q4p2/8/8 w - -", 1], ["1k6/7R/2K5/8/5p2/8/4R3/8 w - -", 1], ["7k/5R2/7p/8/8/K2R4/8/8 w - -", 1], ["4k3/6R1/3p4/8/3K4/8/8/2R5 w - -", 1], ["5K2/7k/6p1/2p5/Q7/8/8/8 w - -", 1], ["8/6R1/4p3/8/1R6/8/k7/5K2 w - -", 1], ["8/3K4/5p2/7k/8/8/5R2/6R1 w - -", 1], ["8/8/4R3/8/Kp6/8/k7/3R4 w - -", 1], ["5R2/8/5K1k/6R1/8/2p5/8/8 w - -", 1], ["3R4/5p2/2K5/8/8/8/5R2/7k w - -", 1], ["8/8/2N5/4pK1k/2p5/5R2/b6B/8 w - -", 1], ["6k1/R7/8/8/8/4R3/p7/7K w - -", 1], ["1R6/5p2/8/4K3/8/3R4/8/k7 w - -", 1], ["2k5/p3K3/8/8/6R1/1R6/8/8 w - -", 1], ["4k3/7Q/2N5/2Kp4/8/5r1p/8/8 w - -", 1], ["8/4K3/8/4R3/8/6R1/3p4/7k w - -", 1], ["2R5/8/8/3p1KR1/8/8/8/7k w - -", 1], ["5Q2/8/1K6/4p3/2r5/2N5/7p/7k w - -", 1], ["K2k4/2p1pR2/2p5/8/6B1/8/8/8 w - -", 1], ["3k4/8/8/1R1K4/8/5R1p/8/8 w - -", 2], ["6R1/8/1p4R1/8/k7/2K5/8/8 w - -", 2], ["8/8/8/5K2/8/2p4k/3R1R2/8 w - -", 2], ["1k6/4Q3/3K4/8/8/8/8/8 w - -", 2], ["2K5/k7/8/p7/6R1/3R4/8/8 w - -", 2], ["6k1/2R1p3/8/5R2/1K6/8/8/8 w - -", 2], ["8/8/8/1K4Q1/8/1Bpp4/8/2r4k w - -", 2], ["8/1k6/7Q/6p1/6p1/8/4R3/5Kn1 w - -", 2], ["7k/Q4n2/2p5/8/1p6/8/8/5KR1 w - -", 2], ["1k5K/1p6/8/4n3/6R1/p7/8/3Q4 w - -", 2]];
   // v5.29 chess rating (Elo): Rumble's levels have fixed ratings; new players move faster (K 40 for the first 10 games, then 24)
   var RUMBLE_R = [600, 900, 1200, 1500];
   function rate(r, opp, score, games) {
@@ -522,8 +524,8 @@
         tap: function (x, y) {
           if (picking) {
             if (y >= 40 && y <= 78 && x > 24 && x < W - 24) { c.fx('click'); load(Math.min(prog.solved, P.length - 1)); return; }
-            var gi = Math.floor((x - 16) / 48) + 6 * Math.floor((y - GY) / 40);
-            if (x >= 16 && x < 16 + 6 * 48 && y >= GY && gi >= 0 && gi < P.length) { if (gi <= prog.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
+            var gi = Math.floor((x - 16) / 36) + 8 * Math.floor((y - GY) / 32);   // v5.50: 8 across so 71 puzzles fit
+            if (x >= 16 && x < 16 + 8 * 36 && y >= GY && gi >= 0 && gi < P.length) { if (gi <= prog.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
             return;
           }
           if (wait > 0 || done) return;
@@ -552,10 +554,10 @@
             c.ctext(g, prog.solved >= P.length ? 'ALL SOLVED - PLAY 1 AGAIN' : 'CONTINUE - PUZZLE ' + (next + 1), W / 2, 52, 2, '#1a1420');
             c.text(g, 'STARS ' + tot + ' / ' + P.length * 3, 16, 82, 1, '#ffe680'); c.text(g, 'GREEN 1 - BLUE 2 - RED 3 MOVES', 120, 82, 1, '#999');
             P.forEach(function (pz, i) {
-              var gx = 16 + (i % 6) * 48, gy = GY + Math.floor(i / 6) * 40, open = i <= prog.solved;
-              g.fillStyle = !open ? '#2a2236' : ['#3f9a4a', '#3f6fc0', '#c04a4a'][pz[1] - 1]; g.fillRect(gx + 2, gy + 2, 44, 36);
-              c.ctext(g, open ? String(i + 1) : '?', gx + 24, gy + 6, 2, open ? '#fff' : '#555');
-              var sn = prog.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 10 + k * 10, gy + 28, 7, 6); }
+              var gx = 16 + (i % 8) * 36, gy = GY + Math.floor(i / 8) * 32, open = i <= prog.solved;
+              g.fillStyle = !open ? '#2a2236' : ['#3f9a4a', '#3f6fc0', '#c04a4a'][pz[1] - 1]; g.fillRect(gx + 1, gy + 1, 34, 30);
+              c.ctext(g, open ? String(i + 1) : '?', gx + 18, gy + 5, 2, open ? '#fff' : '#555');
+              var sn = prog.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 6 + k * 9, gy + 23, 6, 5); }
             });
             return;
           }
