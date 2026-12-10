@@ -461,6 +461,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hub-search { display: block; width: 100%; margin: 10px 0 2px; padding: 10px 12px; font: 600 16px var(--body, sans-serif); color: #fff; background: #1b1622; border: 3px solid var(--line); border-radius: 8px; }
 .hub-search::placeholder { color: var(--muted); }
 .hub-tabs.dim { opacity: 0.4; }
+/* v5.16 two-player badge on hub cards */
+.cab-2p { position: absolute; top: 28px; left: 6px; font-family: var(--head); font-size: 10px; color: #fff; background: #3f8fe0; border: 2px solid var(--line); border-radius: 3px; padding: 2px 5px; text-shadow: 1px 1px 0 #000; }
 
 </style>
 <div id="app">
@@ -3418,6 +3420,7 @@ var PCQuest = (function () {
    * games: [{id, name}], plays: {id: count}, hi: {id: best}. Same key → same quests. */
   function roll(key, games, plays, hi) {
     var r = rng(hash('blockcade-' + key));
+    games = games.filter(function (g) { return !g.twoP; });   // v5.16: quests are for one player
     var byPlays = games.slice().sort(function (a, b) { return ((plays[a.id] || 0) - (plays[b.id] || 0)) || (a.id < b.id ? -1 : 1); });
     var g1 = byPlays[Math.floor(r() * Math.min(5, byPlays.length))];
     var rest = games.filter(function (g) { return g.id !== g1.id; });
@@ -3481,7 +3484,7 @@ var PCQuest = (function () {
   var WEEK_XP = 300, WEEK_ORE = { diamond: 2, ember: 1 };
   function weekKey(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return dayKey(m); }
   function rollWeek(key, games, bests) {
-    var pool = games.filter(function (g) { return MEDALS[g.id]; }); if (!pool.length) return null;
+    var pool = games.filter(function (g) { return MEDALS[g.id] && !g.twoP; }); if (!pool.length) return null;
     var g = pool[hash('week' + key) % pool.length], m = MEDALS[g.id], best = bests[g.id] || 0;
     var n = best >= m[1] * 1.2 ? m[2] : m[1];                  // Silver, or Gold once he's already well past Silver
     return { key: key, game: g.id, name: g.name, n: n, done: false };
@@ -3628,7 +3631,7 @@ var PCQuest = (function () {
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
   }
   function mystery() {                // the Mystery Box card: a random cabinet at double XP
-    var list = api.games().filter(function (g) { return g.id !== 'paccraft'; });
+    var list = api.games().filter(function (g) { return g.id !== 'paccraft' && !g.twoP; });
     var pick = list[Math.floor(Math.random() * list.length)];
     bonus = pick.id;
     api.toast('Mystery Box: ' + pick.name + ' — double XP!', 2600);
@@ -7510,7 +7513,7 @@ var PCMini = (function () {
   function reg(d) {
     if (d.medals) PCQuest.MEDALS[d.id] = d.medals;
     PCCab.register({
-      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, special: !!d.special, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
+      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, special: !!d.special, twoP: !!d.twoP, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
       controls: d.controls || { dpad: false, a: null, b: null },
       thumb: function (g, w, h, tex) { d.thumb(g, w, h, tex, window.PCWorld.TILE); },
       create: function (ctx) { return make(d, ctx); }
@@ -10031,7 +10034,7 @@ var PCMini = (function () {
   'use strict';
   var R = PCMini.reg;
   R({
-    id: 'duel', name: 'Pong Duel', cat: 'action', medals: [150, 400, 900], music: 'meadow', lives: 0, noLevel: true,
+    id: 'duel', name: 'Pong Duel', cat: 'action', twoP: true, medals: [150, 400, 900], music: 'meadow', lives: 0, noLevel: true,
     blurb: '2 PLAYERS on one phone! Each player drags a plank at their end of the screen. First to 7 points wins.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 232],
@@ -10094,7 +10097,7 @@ var PCMini = (function () {
   if (!CK) return;
   var moves = CK.moves, apply = CK.apply, side = CK.side, inB = CK.inB;
   R({
-    id: 'checkers2', name: 'Checkers Duel', cat: 'brain', medals: [300, 700, 1200], music: 'meadow', lives: 0, noLevel: true,
+    id: 'checkers2', name: 'Checkers Duel', cat: 'brain', twoP: true, medals: [300, 700, 1200], music: 'meadow', lives: 0, noLevel: true,
     blurb: '2 PLAYERS on one phone! Gold and red take turns. Jumps are a must. Take every cube to win.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
@@ -11019,7 +11022,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.15.0';
+  var VERSION = '5.16.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -11370,7 +11373,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     $('hub-bank').innerHTML = bank;
     var box = $('cabinets'); box.innerHTML = '';
     var all = CABINETS.map(function (c) { c.cat = 'classic'; return c; }).concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) {
-      return { id: d.id, cls: d.id, cat: d.cat || 'classic', isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
+      return { id: d.id, cls: d.id, cat: d.cat || 'classic', twoP: !!d.twoP, isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
     }));
     function makeCard(c) {
       var card = document.createElement('button'); card.className = 'cab-card ' + c.cls + (c.cat ? ' cat-' + c.cat : '');
@@ -11388,6 +11391,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       var b = document.createElement('div'); b.className = 'cab-blurb'; b.textContent = c.blurb; card.appendChild(b);
       var best = document.createElement('div'); best.className = 'cab-best'; best.textContent = c.best ? 'BEST ' + c.best() : c.tag; card.appendChild(best);
       if (c.cat) PCQuest.decorate(card, c.id, c.isNew);
+      if (c.twoP) { var tp = document.createElement('div'); tp.className = 'cab-2p'; tp.textContent = '👥 2P'; card.appendChild(tp); }   // v5.16
       if (c.cat) {     // v5.2 favourites: tap the star to pin a game to the Faves tab
         var fav = save.faves.indexOf(c.id) >= 0, st = document.createElement('span');
         st.className = 'cab-fav' + (fav ? ' on' : ''); st.setAttribute('role', 'button'); st.setAttribute('aria-label', fav ? 'Remove from favourites' : 'Add to favourites');
@@ -11432,9 +11436,9 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
         PCTex.drawText(g, '?', 32 - Math.round(PCTex.textWidth('?', 3) / 2), 14, 3, '#ffe680', '#000');
       } }));
     // tabs: the 48 cabinets sorted onto floors
-    var TABS = [['fav', '★ Faves'], ['recent', 'Recent'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
+    var TABS = [['fav', '★ Faves'], ['recent', 'Recent'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain'], ['2p', '👥 2 Players']];
     var recent = save.stats.recent || [];
-    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : t === 'recent' ? recent.indexOf(c.id) >= 0 : c.cat === t); }
+    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : t === 'recent' ? recent.indexOf(c.id) >= 0 : t === '2p' ? !!c.twoP : c.cat === t); }
     var tab = save.settings.hubTab || 'all'; if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'all';
     var tb = $('hub-tabs'); tb.innerHTML = '';
     TABS.forEach(function (t) {
@@ -12455,7 +12459,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   drawLogo();
   // marathon-friendly = quick to get going: the action and skill cabinets plus the reflex classics
   var MAR_CLASSIC = { dash: 1, breaker: 1, invaders: 1, crossing: 1, snake: 1, caveworm: 1, skyguard: 1, meteor: 1, minecart: 1, bonk: 1, digger: 1, tower: 1 };
-  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) { return { id: d.id, name: d.name, mar: d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id] }; })); }
+  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) { return { id: d.id, name: d.name, twoP: !!d.twoP, mar: !d.twoP && (d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id]) }; })); }
   PCQuest.init({
     save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img, modal: modal,
     show: function (id) { show(id); }, games: allGames,
