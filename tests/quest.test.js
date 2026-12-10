@@ -176,6 +176,17 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   [1, 2, 3].forEach(i => R.chessWeekSolve(CW, i)); ok(!R.chessWeekPay(CW), 'chess week: 4 of 5 pays nothing');
   R.chessWeekSolve(CW, 4); ok(R.chessWeekNext(CW) === -1 && R.chessWeekPay(CW) && !R.chessWeekPay(CW), 'chess week: all 5 pays once');
   ok(R.chessWeekPick('2026-12-07', []).length === 0 && R.chessWeekPick('x', null).length === 0, 'chess week: no puzzles, no list'); }
+// v6.3 Endless Up next step
+{ const N = R.pickNext, today = '2026-12-10', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'bosstower', name: 'Boss Tower' }, { id: 'snake', name: 'Snake' }];
+  const tw = t => Object.assign({}, base, { tower: Object.assign({ top: 10, rushWins: 1, nmWins: 1 }, t) });
+  const e1 = N(tw({ endBest: 7 }), { medals: {} }, today, gs);
+  ok(e1 && e1.title === 'Boss Tower ENDLESS' && /best is 7/.test(e1.sub), 'up next: endless with the best so far');
+  const e2 = N(tw({}), { medals: {} }, today, gs);
+  ok(e2 && e2.title === 'Boss Tower ENDLESS' && /ENDLESS on the Boss Rush/.test(e2.sub), 'up next: endless never tried');
+  const e3 = N(tw({ endBest: 15 }), { medals: {} }, today, gs);
+  ok(!e3 || e3.title !== 'Boss Tower ENDLESS', 'up next: endless gone at 15');
+  const e4 = N(tw({ nmWins: 0 }), { medals: {} }, today, gs);
+  ok(e4 && e4.title === 'Nightmare Rush', 'up next: nightmare still comes first'); }
 // v6.2 Endless Hero
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('endless15').test({ tower: { endBest: 15 } }, P0) && !T('endless15').test({ tower: { endBest: 14 } }, P0) && !T('endless15').test({}, P0), 'endless hero trophy'); }
