@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.27.0';
+  var VERSION = '5.28.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1379,7 +1379,10 @@
     var tw = save.tower || {}, nb = window.PCBoss ? PCBoss.BOSSES.length : 10;
     var days = []; for (var i = 6; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); var k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); days.push([k, (s.days || {})[k] || 0]); }
     var total = 0; Object.keys(s.secs || {}).forEach(function (k) { total += s.secs[k]; });
-    return { names: names, rows: rows, tiers: tiers, tw: tw, nb: nb, days: days, total: total, P: P, log: s.log || [], trophies: Object.keys(P.trophies || {}).length, trophyMax: PCQuest.TROPHIES ? PCQuest.TROPHIES.length : 0 };
+    var cp = save.chessPuz || { solved: 0, stars: {} }, pzTotal = window.PCChess && PCChess.puzzles ? PCChess.puzzles.length : 0, pzStars = 0;
+    Object.keys(cp.stars || {}).forEach(function (k) { pzStars += cp.stars[k]; });
+    var chessRuns = (s.log || []).filter(function (r) { return r[0] === 'chess'; }), chess = { games: (s.plays || {}).chess || 0, recent: chessRuns.length, wins: chessRuns.filter(function (r) { return r[2]; }).length, puzzles: cp.solved || 0, pzTotal: pzTotal, pzStars: pzStars };
+    return { chess: chess, names: names, rows: rows, tiers: tiers, tw: tw, nb: nb, days: days, total: total, P: P, log: s.log || [], trophies: Object.keys(P.trophies || {}).length, trophyMax: PCQuest.TROPHIES ? PCQuest.TROPHIES.length : 0 };
   }
   var TIER_NAME = ['-', 'bronze', 'silver', 'gold'];
   function statsText() {
@@ -1387,6 +1390,7 @@
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0));
+    L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3);
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
     L.push('Games (plays / best / medal / time / bronze-silver-gold targets):');
     D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '')); });
@@ -1406,6 +1410,7 @@
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
+    h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div></div></div>';
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
