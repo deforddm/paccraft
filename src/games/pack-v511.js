@@ -18,8 +18,8 @@
 
   R({
     id: 'cartkart', name: 'Cart Kart', cat: 'action', medals: [3000, 9000, 20000], music: 'desert', lives: 0, noLevel: true,
-    blurb: 'Race your minecart against three monster carts. Grab ores for BOOST and finish in the top 3!',
-    controls: { dpad: 'lr', a: 'BOOST', b: null },
+    blurb: 'Race your minecart against three monster carts. Grab ores for BOOST, hit ? boxes for TNT or a magnet, and finish in the top 3!',
+    controls: { dpad: 'lr', a: 'BOOST', b: 'ITEM' },
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
       for (var y = 0; y < h; y += 16) for (var x = 0; x < w; x += 16) g.drawImage(tex.blocks[T.GRASS].top, 0, 0, 16, 16, x, y, 16, 16);
@@ -28,6 +28,7 @@
     },
     make: function (c) {
       var W = c.W, H = c.H, T = c.T, TW = 46, LAPS = 3;
+      var item = null, magnetT = 0, boxes = [], tnts = [];   // v5.13 item boxes
       var race = 0, track, segLen, layer, carts, me, pick, countdown, finished, results, boost = 0, boostT = 0, wins = 0, podiums = 0;
       var COLS = ['#f7c936', '#d8322b', '#3f8fe0', '#4fc96a'], MONS = [null, 'rumble', 'frost', 'sly'];
       function nearest(p, from) {   // nearest centreline index, searched near the last known one
@@ -57,6 +58,7 @@
         });
         me = carts[0]; me.top = 118 + Math.min(race, 6) * 4;
         pick = []; for (var k = 8; k < track.length; k += 12) pick.push({ i: k, off: (Math.random() - 0.5) * (TW - 16), kind: c.oreRoll(), t: 0 });
+        boxes = [Math.floor(track.length * 0.3), Math.floor(track.length * 0.7)].map(function (i) { return { i: i, t: 0 }; }); tnts = []; item = null; magnetT = 0;
         countdown = 3.2; finished = 0; results = [];
         c.say('RACE ' + (race + 1), 'GET READY!', 1.5);
       }
@@ -72,8 +74,13 @@
       }
       setup();
       function doBoost() { if (boost >= 1 && boostT <= 0 && countdown <= 0) { boost -= 1; boostT = 1.6; c.fx('go'); c.buzz(25); } }
+      function useItem() {
+        if (!item || countdown > 0) return;
+        if (item === 'tnt') { tnts.push({ x: me.x - Math.cos(me.a) * 16, y: me.y - Math.sin(me.a) * 16, t: 12 }); c.fx('place'); }
+        item = null;
+      }
       return {
-        a: doBoost,
+        a: doBoost, b: useItem,
         tap: function (x) { if (x > W / 3 && x < W * 2 / 3) doBoost(); },
         lines: function () { return [['Races won', wins], ['Podium finishes', podiums], ['Races entered', race + (finished === 2 ? 0 : 1)]]; },
         label: function () { return 'LAP ' + Math.max(1, Math.min(LAPS, me.lap + 1)) + '/' + LAPS; },
@@ -84,7 +91,8 @@
           var steer = c.dir === 1 ? -1 : c.dir === 3 ? 1 : (c.touching ? (c.tx < W / 3 ? -1 : c.tx > W * 2 / 3 ? 1 : 0) : 0);
           carts.forEach(function (k) {
             var nr = nearest(k, k.idx), off = nr.d > TW / 2;
-            if (k.cpu) {
+            if (k.cpu && k.spin > 0) { /* spinning out after TNT */ }
+            else if (k.cpu) {
               var ahead = track[(nr.i + 4) % track.length], side = Math.sin(c.time * 0.7 + k.wob) * 8;
               steerTo(k, ahead[0] + side, ahead[1] + side, dt, 3.2);
             } else if (window.PCCartKart.auto) { var ah = track[(nr.i + 4) % track.length]; steerTo(k, ah[0], ah[1], dt, 3.1); }   // QA autopilot only
@@ -107,16 +115,31 @@
             var a = carts[i], b = carts[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
             if (d < 12 && d > 0) { var push = (12 - d) / 2, ux = dx / d, uy = dy / d; a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; if (a === me || b === me) c.buzz(8); }
           }
+          // item boxes: TNT to drop behind you, or a magnet that pulls ores in for 6 seconds
+          boxes.forEach(function (bx) {
+            if (bx.t > 0) { bx.t -= dt; return; }
+            var q = track[bx.i]; bx.x = q[0]; bx.y = q[1];
+            if (!item && Math.hypot(me.x - q[0], me.y - q[1]) < 14) { bx.t = 6; item = Math.random() < 0.5 ? 'tnt' : 'magnet'; c.fx('unlock'); c.K.pop(q[0], q[1] - 16, item === 'tnt' ? 'TNT!' : 'MAGNET!', '#ffe680'); if (item === 'magnet') { magnetT = 6; item = null; } }
+          });
+          if (magnetT > 0) magnetT -= dt;
+          for (var ti = tnts.length - 1; ti >= 0; ti--) {
+            var tn = tnts[ti]; tn.t -= dt; if (tn.t <= 0) { tnts.splice(ti, 1); continue; }
+            carts.forEach(function (k) { if (k.cpu && Math.hypot(k.x - tn.x, k.y - tn.y) < 11 && tn.t > 0) { tn.t = 0; k.v *= 0.15; k.spin = 1; c.fx('boom'); c.K.burst(tn.x, tn.y, '#ff8a3a', 16, 180); c.add(200 * (race + 1), tn.x, tn.y - 16, '#ffe680'); } });
+          }
+          carts.forEach(function (k) { if (k.spin > 0) { k.spin -= dt; k.a += dt * 10; } });
           // ore pickups on the track
           pick.forEach(function (o) {
             if (o.t > 0) { o.t -= dt; return; }
             var q = track[o.i], q2 = track[(o.i + 1) % track.length], l = Math.hypot(q2[0] - q[0], q2[1] - q[1]), px = q[0] - (q2[1] - q[1]) / l * o.off, py = q[1] + (q2[0] - q[0]) / l * o.off;
             o.x = px; o.y = py;
-            if (Math.hypot(me.x - px, me.y - py) < 12) { o.t = 8; boost = Math.min(3, boost + 1); c.ore(o.kind, px, py - 10); o.kind = c.oreRoll(); c.add(100 * (race + 1), px, py - 24, '#7dff8a'); }
+            if (Math.hypot(me.x - px, me.y - py) < (magnetT > 0 ? 40 : 12)) { o.t = 8; boost = Math.min(3, boost + 1); c.ore(o.kind, px, py - 10); o.kind = c.oreRoll(); c.add(100 * (race + 1), px, py - 24, '#7dff8a'); }
           });
         },
         draw: function (g) {
           g.drawImage(layer, 0, 0);
+          boxes.forEach(function (bx) { if (bx.t > 0 || bx.x == null) return; var bob = Math.sin(c.time * 4) * 1.5; g.fillStyle = '#1b1822'; g.fillRect(Math.round(bx.x - 7), Math.round(bx.y - 7 + bob), 14, 14); g.fillStyle = '#8a5ad6'; g.fillRect(Math.round(bx.x - 6), Math.round(bx.y - 6 + bob), 12, 12); c.ctext(g, '?', bx.x + 1, bx.y - 4 + bob, 1, '#ffe680'); });
+          tnts.forEach(function (tn) { g.drawImage(c.tex.tnt[Math.floor(c.time * 6) % 2] || c.tex.tnt[0], Math.round(tn.x - 6), Math.round(tn.y - 6), 12, 12); });
+          if (magnetT > 0) { g.strokeStyle = 'rgba(125,255,138,' + (0.3 + Math.sin(c.time * 10) * 0.15) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(me.x, me.y, 40, 0, Math.PI * 2); g.stroke(); }
           pick.forEach(function (o) { if (o.t > 0 || o.x == null) return; g.drawImage(c.tex.ores[o.kind], Math.round(o.x - 6), Math.round(o.y - 6 + Math.sin(c.time * 5 + o.i) * 1.5), 12, 12); });
           carts.slice().sort(function (p, q) { return p.y - q.y; }).forEach(function (k, ii) {
             var i = carts.indexOf(k);
@@ -128,6 +151,7 @@
           });
           // HUD: place, boost meter
           var p = place(me); c.text(g, ord(p), 8, 28, 2, p === 1 ? '#ffe680' : p <= 3 ? '#fff' : '#ff7a6a');
+          if (item) c.text(g, 'ITEM: ' + item.toUpperCase(), 226, 30, 1, '#ffb02a'); else if (magnetT > 0) c.text(g, 'MAGNET ' + Math.ceil(magnetT), 226, 30, 1, '#7dff8a');
           c.text(g, 'BOOST', 120, 30, 1, '#bbb'); for (var b2 = 0; b2 < 3; b2++) { g.fillStyle = b2 < boost ? '#ffb02a' : 'rgba(255,255,255,0.2)'; g.fillRect(156 + b2 * 12, 29, 10, 6); }
           if (countdown > 0) { var n = Math.ceil(countdown); c.ctext(g, n > 3 ? '' : String(n), W / 2, H / 2 - 30, 5, '#ffe680'); }
         }
