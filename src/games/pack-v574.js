@@ -4,7 +4,6 @@
 (function () {
   'use strict';
   var COLS = 10, ROWS = 11;
-  var WAY = [[-1, 1], [8, 1], [8, 4], [1, 4], [1, 7], [8, 7], [8, 9], [-1, 9]];   // the path, cell centres
   var TYPES = {
     arrow: { name: 'ARROW', cost: 50, range: 2.2, dmg: 10, rate: 0.6, col: '#c9a56a' },
     tnt: { name: 'TNT', cost: 80, range: 2.0, dmg: 22, rate: 1.4, splash: 1.1, col: '#d8322b' },
@@ -16,19 +15,27 @@
     frost: { hp: 3, sp: 0.7, gold: 2, mon: 'frost' },
     boss: { hp: 14, sp: 0.6, gold: 10, mon: 'fright', boss: true }
   };
-  // path geometry: segment lengths and the cells the path covers
-  var SEG = [], LEN = 0, PATHC = {};
-  for (var i = 0; i < WAY.length - 1; i++) {
-    var a = WAY[i], b = WAY[i + 1], l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); SEG.push(l); LEN += l;
-    for (var k = 0; k <= l; k++) { var x = a[0] + Math.sign(b[0] - a[0]) * k, y = a[1] + Math.sign(b[1] - a[1]) * k; if (x >= 0 && x < COLS) PATHC[x + ',' + y] = 1; }
-  }
-  function posAt(d) {   // cell-space position d cells along the path
-    for (var i = 0; i < SEG.length; i++) {
-      if (d <= SEG[i] || i === SEG.length - 1) { var a = WAY[i], b = WAY[i + 1], f = Math.min(1, Math.max(0, d / SEG[i])); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
-      d -= SEG[i];
+  // v5.75 maps: each is a path of cell-centre waypoints that starts and ends off the grid
+  var MAPS = [
+    { name: 'THE SNAKE', sub: 'LONG PATH - A GOOD START', way: [[-1, 1], [8, 1], [8, 4], [1, 4], [1, 7], [8, 7], [8, 9], [-1, 9]] },
+    { name: 'TWIN TOWERS', sub: 'SHORT PATH - HARDER', way: [[-1, 2], [3, 2], [3, 8], [6, 8], [6, 2], [8, 2], [8, 11]] }
+  ].map(function (m) {
+    var seg = [], len = 0, cells = {};
+    for (var i = 0; i < m.way.length - 1; i++) {
+      var a = m.way[i], b = m.way[i + 1], l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); seg.push(l); len += l;
+      for (var k = 0; k <= l; k++) { var x = a[0] + Math.sign(b[0] - a[0]) * k, y = a[1] + Math.sign(b[1] - a[1]) * k; if (x >= 0 && x < COLS && y >= 0 && y < ROWS) cells[x + ',' + y] = 1; }
     }
-  }
-  function buildable(x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS && !PATHC[x + ',' + y]; }
+    m.len = len; m.cells = cells;
+    m.posAt = function (d) {   // cell-space position d cells along the path
+      for (var i = 0; i < seg.length; i++) {
+        if (d <= seg[i] || i === seg.length - 1) { var a = m.way[i], b = m.way[i + 1], f = Math.min(1, Math.max(0, d / seg[i])); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+        d -= seg[i];
+      }
+    };
+    m.buildable = function (x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS && !cells[x + ',' + y]; };
+    return m;
+  });
+  var WAY = MAPS[0].way, LEN = MAPS[0].len, posAt = MAPS[0].posAt, buildable = MAPS[0].buildable;   // map 0, kept for older callers
   function waveList(n) {   // what wave n sends, in order
     var out = [], count = 6 + 2 * n;
     for (var i = 0; i < count; i++) {
@@ -41,16 +48,21 @@
     return out;
   }
   function hpFor(kind, n) { return Math.round(30 * Math.pow(1.22, n - 1) * KINDS[kind].hp); }
-  function makeState() { return { gold: 120, lives: 10, wave: 0, towers: [], foes: [], queue: [], spawnT: 0, active: false, kills: 0, leaked: 0, events: [], score: 0 }; }
+  function makeState(mi) { return { map: MAPS[mi] ? mi : 0, gold: 120, lives: 10, wave: 0, towers: [], foes: [], queue: [], spawnT: 0, active: false, kills: 0, leaked: 0, events: [], score: 0 }; }
   function towerAt(st, x, y) { return st.towers.filter(function (t) { return t.x === x && t.y === y; })[0] || null; }
   function upCost(t) { return t.lv >= 3 ? 0 : Math.round(TYPES[t.type].cost * (t.lv === 1 ? 0.8 : 1.2)); }
   function place(st, x, y, type) {
-    if (!TYPES[type] || !buildable(x, y) || towerAt(st, x, y) || st.gold < TYPES[type].cost) return false;
-    st.gold -= TYPES[type].cost; st.towers.push({ x: x, y: y, type: type, lv: 1, cd: 0, fx: 0 }); return true;
+    if (!TYPES[type] || !MAPS[st.map].buildable(x, y) || towerAt(st, x, y) || st.gold < TYPES[type].cost) return false;
+    st.gold -= TYPES[type].cost; st.towers.push({ x: x, y: y, type: type, lv: 1, cd: 0, fx: 0, spent: TYPES[type].cost }); return true;
   }
   function upgrade(st, x, y) {
     var t = towerAt(st, x, y); if (!t || t.lv >= 3 || st.gold < upCost(t)) return false;
-    st.gold -= upCost(t); t.lv++; return true;
+    var cost = upCost(t); st.gold -= cost; t.spent = (t.spent || TYPES[t.type].cost) + cost; t.lv++; return true;
+  }
+  function sellValue(t) { return Math.floor((t.spent || TYPES[t.type].cost) / 2); }
+  function sell(st, x, y) {   // v5.75: half of everything spent on it comes back
+    var t = towerAt(st, x, y); if (!t) return 0;
+    var v = sellValue(t); st.gold += v; st.towers.splice(st.towers.indexOf(t), 1); return v;
   }
   function stat(t, k) { var b = TYPES[t.type][k]; return k === 'dmg' ? b * Math.pow(1.6, t.lv - 1) : k === 'range' ? b + 0.3 * (t.lv - 1) : b; }
   function startWave(st) {
@@ -58,7 +70,7 @@
     st.wave++; st.queue = waveList(st.wave); st.spawnT = 0; st.active = true; return true;
   }
   function step(st, dt) {
-    st.events.length = 0;
+    st.events.length = 0; var M = MAPS[st.map], posAt = M.posAt, LEN = M.len;
     if (!st.active) return;
     st.spawnT -= dt;
     if (st.queue.length && st.spawnT <= 0) { var k = st.queue.shift(), hp = hpFor(k, st.wave); st.foes.push({ kind: k, hp: hp, max: hp, d: 0, slowT: 0 }); st.spawnT = k === 'boss' ? 1.6 : 0.8; }
@@ -81,8 +93,11 @@
     }
     if (!st.queue.length && !st.foes.length) { st.active = false; var bonus = 20 + 5 * st.wave; st.gold += bonus; st.events.push({ t: 'clear', bonus: bonus }); }
   }
-  var api = { COLS: COLS, ROWS: ROWS, WAY: WAY, TYPES: TYPES, KINDS: KINDS, LEN: LEN, posAt: posAt, buildable: buildable, waveList: waveList, hpFor: hpFor,
-    makeState: makeState, place: place, upgrade: upgrade, upCost: upCost, towerAt: towerAt, startWave: startWave, step: step, stat: stat };
+  // v5.75 best wave cleared per map, kept in save.stats.defBest (for the Defender trophy and the start card)
+  function recordBest(stats, mi, cleared) { var b = stats.defBest = stats.defBest || {}; if (cleared > (b[mi] || 0)) { b[mi] = cleared; return true; } return false; }
+  function bestWave(stats) { var b = (stats && stats.defBest) || {}, m = 0; Object.keys(b).forEach(function (k) { m = Math.max(m, b[k] || 0); }); return m; }
+  var api = { COLS: COLS, ROWS: ROWS, MAPS: MAPS, WAY: WAY, TYPES: TYPES, KINDS: KINDS, LEN: LEN, posAt: posAt, buildable: buildable, waveList: waveList, hpFor: hpFor,
+    makeState: makeState, place: place, upgrade: upgrade, upCost: upCost, sell: sell, sellValue: sellValue, towerAt: towerAt, startWave: startWave, step: step, stat: stat, recordBest: recordBest, bestWave: bestWave };
   if (typeof window !== 'undefined') window.PCDefense = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -90,7 +105,7 @@
   PCMini.reg({
     id: 'defense', name: 'Creeper Defense', cat: 'puzzle', medals: [1500, 6000, 15000], music: 'forest', lives: 0, noLevel: true,
     w: 320, h: 420,
-    blurb: 'Stop the Mudges before they reach your base! Pick a turret, tap a grass square to build it, and tap a turret to upgrade it. ARROW shoots fast, TNT hits a crowd, FROST slows them down. Tap GO to send the next wave.',
+    blurb: 'Stop the Mudges before they reach your base! Pick a turret, tap a grass square to build it, and tap a turret to upgrade it. ARROW shoots fast, TNT hits a crowd, FROST slows them down. Tap GO to send the next wave, and 2X to speed it up. Two maps to defend!',
     controls: { dpad: false, a: 'GO', b: null },
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -100,19 +115,28 @@
       g.drawImage(tex.mons.mudge[0], 2, 9, 11, 11);
     },
     make: function (c) {
-      var W = c.W, H = c.H, T = c.T, D = window.PCDefense, st = D.makeState(), pick = 'arrow', autoT = 0, layer = null, blasts = [], sel = null;
+      var W = c.W, H = c.H, T = c.T, D = window.PCDefense, pick = 'arrow', autoT = 0, layer = null, blasts = [], sel = null, speed = 1;
+      var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
+      var DM = window.PCDuelMode || { last: {} }, inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('defense'));
+      var lastMap = DM.last && DM.last.defense, picking = !inMar && lastMap == null, st = D.makeState(lastMap || 0), M = D.MAPS[st.map];   // v5.75 map card
       function cx(x) { return OX + x * CS + CS / 2; } function cy(y) { return OY + y * CS + CS / 2; }
       function buildLayer() {
         layer = document.createElement('canvas'); layer.width = W; layer.height = H; var g = layer.getContext('2d'); g.imageSmoothingEnabled = false;
         for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
-          var path = !D.buildable(x, y);
+          var path = !M.buildable(x, y);
           g.drawImage(c.tex.blocks[path ? T.DIRT : T.GRASS].top, 0, 0, 16, 16, OX + x * CS, OY + y * CS, CS, CS);
           if (path) { g.fillStyle = 'rgba(255,230,170,0.18)'; g.fillRect(OX + x * CS, OY + y * CS, CS, CS); }
         }
-        var e = D.WAY[D.WAY.length - 1]; g.fillStyle = '#3f8fe0'; g.fillRect(OX, cy(e[1]) - CS / 2, 8, CS);   // the base at the exit
+        var e = M.way[M.way.length - 1], e0 = M.way[M.way.length - 2]; g.fillStyle = '#3f8fe0';   // the base where the path leaves the grid
+        if (e[0] < 0) g.fillRect(OX, cy(e[1]) - CS / 2, 8, CS); else if (e[1] >= ROWS) g.fillRect(cx(e0[0]) - CS / 2, OY + ROWS * CS - 8, CS, 8); else g.fillRect(cx(e[0]) - CS / 2, OY, CS, 8);
       }
-      buildLayer(); autoT = 4;
-      c.say('CREEPER DEFENSE', 'BUILD TURRETS - THEN TAP GO', 2);
+      function begin(mi) {
+        st = D.makeState(mi); M = D.MAPS[st.map]; picking = false; if (DM.last && !inMar) DM.last.defense = st.map;
+        buildLayer(); autoT = 4; sel = null; speed = 1; c.say(M.name, 'BUILD - THEN TAP GO', 2);
+      }
+      if (!picking) begin(st.map); else buildLayer();
+      function cardRect(i) { return [30, 120 + i * 90, W - 60, 74]; }
+      function toggleSpeed() { speed = speed > 1 ? 1 : 2; c.fx('click'); }
       function go() { if (st.active) return; if (D.startWave(st)) { c.fx('go'); c.say('WAVE ' + st.wave, st.wave % 5 === 0 ? 'BOSS WAVE!' : null, 1.2); autoT = 0; } }
       function hitEvents() {
         st.events.forEach(function (e) {
@@ -121,17 +145,23 @@
           else if (e.t === 'leak') { c.fx('shieldhit'); c.buzz([40, 30, 40]); c.shake = 0.25; }
           else if (e.t === 'clear') {
             c.levelUp(true); c.say('WAVE ' + st.wave + ' CLEAR!', '+' + e.bonus + ' GOLD', 1.6); c.fx('extralife'); autoT = 8;
+            if (D.recordBest(SV.stats, st.map, st.wave) && window.PacCraft && PacCraft.persist) PacCraft.persist();   // v5.75 best wave per map
             if (st.wave % 5 === 0) c.ore('diamond', W / 2, H / 2 - 30); else if (st.wave % 3 === 0) c.ore(c.oreRoll(), W / 2, H / 2 - 30);
           }
         });
       }
       return {
-        a: go,
+        a: function () { if (picking) begin(0); else if (st.active) toggleSpeed(); else go(); },
+        b: function () { if (picking) begin(1); },
         tap: function (x, y) {
-          if (y >= BY) {   // the picker row: three turrets and GO
+          if (picking) { for (var i = 0; i < D.MAPS.length; i++) { var r = cardRect(i); if (x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) { c.fx('click'); begin(i); } } return; }
+          if (y >= BY) {   // the picker row: three turrets and GO (2X speed while a wave runs)
             var b = Math.floor((x - 10) / 75);
-            if (b >= 0 && b < 3) { pick = ORDER[b]; sel = null; c.fx('click'); } else if (b === 3) go();
+            if (b >= 0 && b < 3) { pick = ORDER[b]; sel = null; c.fx('click'); } else if (b === 3) { if (st.active) toggleSpeed(); else go(); }
             return;
+          }
+          if (sel && y >= OY && y < OY + 20) {   // the strip at the top of the grid: upgrade info, SELL on the right
+            if (x > W - 110) { var v = D.sell(st, sel.x, sel.y); if (v) { c.fx('mined', { tile: T.PLANKS }); c.K.pop(cx(sel.x), cy(sel.y) - 12, '+' + v + ' GOLD', '#ffe680'); } sel = null; return; }
           }
           var gx = Math.floor((x - OX) / CS), gy = Math.floor((y - OY) / CS);
           if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) { sel = null; return; }
@@ -142,19 +172,32 @@
             return;
           }
           sel = null;
-          if (!D.buildable(gx, gy)) { c.fx('nope'); return; }
+          if (!M.buildable(gx, gy)) { c.fx('nope'); return; }
           if (D.place(st, gx, gy, pick)) { c.fx('place'); c.buzz(10); } else { c.fx('nope'); c.K.pop(cx(gx), cy(gy) - 12, 'NEED ' + D.TYPES[pick].cost, '#ff8a8a'); }
         },
         lines: function () { return [['Waves cleared', String(st.wave - (st.active ? 1 : 0))], ['Mudges stopped', String(st.kills)], ['Turrets built', String(st.towers.length)]]; },
-        label: function () { return 'WAVE ' + Math.max(1, st.wave); },
+        label: function () { return picking ? 'PICK A MAP' : 'WAVE ' + Math.max(1, st.wave); },
         update: function (dt) {
+          if (picking) return;
           if (!st.active && autoT > 0) { autoT -= dt; if (autoT <= 0 && st.wave > 0) go(); }
-          D.step(st, dt); hitEvents();
+          if (!st.active) speed = 1;
+          for (var n = 0; n < speed; n++) { D.step(st, dt); hitEvents(); }
           for (var i = blasts.length - 1; i >= 0; i--) { blasts[i].t -= dt; if (blasts[i].t <= 0) blasts.splice(i, 1); }
           if (st.lives <= 0 && !c.done) { st.lives = 0; c.fx('death'); c.end(st.wave > 1, 'THE MUDGES GOT THROUGH!', [['Reached wave', String(st.wave)]]); }
         },
         draw: function (g) {
           g.fillStyle = '#1b1426'; g.fillRect(0, 0, W, H); g.drawImage(layer, 0, 0); g.imageSmoothingEnabled = false;
+          if (picking) {
+            g.fillStyle = 'rgba(16,12,30,0.88)'; g.fillRect(0, 22, W, H - 22);
+            c.ctext(g, 'PICK A MAP', W / 2, 74, 3, '#fff');
+            D.MAPS.forEach(function (m, i) {
+              var r = cardRect(i), best = ((SV.stats.defBest || {})[i]) || 0;
+              g.fillStyle = '#1a1420'; g.fillRect(r[0], r[1], r[2], r[3]); g.fillStyle = i ? '#a3342a' : '#3f9a4a'; g.fillRect(r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6);
+              c.ctext(g, m.name, W / 2, r[1] + 12, 3, '#fff'); c.ctext(g, m.sub, W / 2, r[1] + 42, 1, '#fff'); c.ctext(g, best ? 'BEST WAVE ' + best : 'NOT PLAYED YET', W / 2, r[1] + 56, 1, '#ffe680');
+            });
+            c.ctext(g, 'REACH WAVE 15 FOR THE DEFENDER TROPHY', W / 2, 324, 1, '#9fd4ff');
+            return;
+          }
           st.towers.forEach(function (t) {
             var x = OX + t.x * CS, y = OY + t.y * CS, ty = D.TYPES[t.type];
             if (sel && sel.x === t.x && sel.y === t.y) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, D.stat(t, 'range') * CS, 0, Math.PI * 2); g.stroke(); }
@@ -164,7 +207,7 @@
             if (t.fx > 0 && t.aim && t.type !== 'tnt') { g.strokeStyle = t.type === 'frost' ? '#bfe8ff' : '#fff0a0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + CS / 2, y + CS / 2); g.lineTo(cx(t.aim[0]), cy(t.aim[1])); g.stroke(); }
           });
           st.foes.forEach(function (f) {
-            var p = D.posAt(f.d), x = cx(p[0]), y = cy(p[1]), sz = D.KINDS[f.kind].boss ? 26 : 20;
+            var p = M.posAt(f.d), x = cx(p[0]), y = cy(p[1]), sz = D.KINDS[f.kind].boss ? 26 : 20;
             c.mon(g, D.KINDS[f.kind].mon, x - sz / 2, y - sz / 2, sz, 2);
             if (f.slowT > 0) { g.fillStyle = 'rgba(126,200,255,0.35)'; g.fillRect(x - sz / 2, y - sz / 2, sz, sz); }
             g.fillStyle = '#300'; g.fillRect(x - 10, y - sz / 2 - 5, 20, 3); g.fillStyle = '#5ef08a'; g.fillRect(x - 10, y - sz / 2 - 5, 20 * Math.max(0, f.hp) / f.max, 3);
@@ -179,9 +222,13 @@
             g.fillStyle = ty.col; g.fillRect(x + 6, BY + 8, 16, 16);
             c.text(g, ty.name, x + 26, BY + 7, 1, '#fff'); c.text(g, String(ty.cost), x + 26, BY + 19, 1, can ? '#ffe680' : '#ff7a6a');
           });
-          var gx0 = 10 + 3 * 75; g.fillStyle = st.active ? '#2a2236' : '#3f9a4a'; g.fillRect(gx0, BY, 75, 34);
-          c.ctext(g, st.active ? '...' : 'GO', gx0 + 37, BY + 6, 2, '#fff'); if (!st.active && st.wave > 0 && autoT > 0) c.ctext(g, 'IN ' + Math.ceil(autoT), gx0 + 37, BY + 24, 1, '#dfffe0');
-          if (sel) { var t = D.towerAt(st, sel.x, sel.y); if (t) { var tip = t.lv >= 3 ? 'MAX LEVEL' : 'TAP AGAIN TO UPGRADE - ' + D.upCost(t) + ' GOLD'; g.fillStyle = 'rgba(16,12,30,0.85)'; g.fillRect(OX, OY, COLS * CS, 14); c.ctext(g, tip, W / 2, OY + 4, 1, '#7dff8a'); } }
+          var gx0 = 10 + 3 * 75; g.fillStyle = st.active ? (speed > 1 ? '#c07a10' : '#3a2f48') : '#3f9a4a'; g.fillRect(gx0, BY, 75, 34);
+          c.ctext(g, st.active ? (speed > 1 ? '2X' : '1X') : 'GO', gx0 + 37, BY + 6, 2, '#fff'); if (st.active) c.ctext(g, 'SPEED', gx0 + 37, BY + 24, 1, '#ddd'); if (!st.active && st.wave > 0 && autoT > 0) c.ctext(g, 'IN ' + Math.ceil(autoT), gx0 + 37, BY + 24, 1, '#dfffe0');
+          if (sel) { var t = D.towerAt(st, sel.x, sel.y); if (t) {
+            var tip = t.lv >= 3 ? 'MAX LEVEL' : 'TAP AGAIN: UPGRADE ' + D.upCost(t);
+            g.fillStyle = 'rgba(16,12,30,0.88)'; g.fillRect(OX, OY, COLS * CS, 20); c.text(g, tip, OX + 6, OY + 7, 1, '#7dff8a');
+            g.fillStyle = '#a3342a'; g.fillRect(W - 110, OY + 2, 98, 16); c.ctext(g, 'SELL +' + D.sellValue(t), W - 61, OY + 6, 1, '#fff');
+          } }
         }
       };
     }
