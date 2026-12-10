@@ -392,12 +392,18 @@ var PCQuest = (function () {
   }
 
   function init(a) { api = a; prog(); }
+  // v5.40 highest level or wave reached per game (stats.maxLv); returns true when it is a new high
+  function bumpMax(stats, id, lv) {
+    lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
+    var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
+  }
   return {
+    bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
+    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;

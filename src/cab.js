@@ -244,6 +244,8 @@ var PCCab = (function () {
     if (cur.score > 0 && cur.score >= (save.hi[id] || 0)) h += '<div class="best">★ New best score! ★</div>';
     // Arcade Level: XP, medals and quests for this run
     if (api.logRun) api.logRun(id, cur.score, !!info.win);   // v5.24 run log for the Stats page
+    var reachLv = cur.inst && cur.inst.S ? (cur.inst.S.level || cur.inst.S.wave || 0) : 0;   // v5.40 highest level per game
+    if (reachLv && window.PCQuest && PCQuest.bumpMax && PCQuest.bumpMax(save.stats, id, reachLv) && reachLv > 1) h += '<div class="line"><span>Highest level</span><span>' + reachLv + ' (new!)</span></div>';
     var earned = api.quest ? api.quest({ game: id, score: cur.score, ores: cur.ores, seconds: cur.time, final: true, newBest: cur.score > 0 && cur.score > cur.hi0, boss: info.boss || null }) : null;
     if (earned) h += earned.html;
     $('cab-over-stats').innerHTML = h;
