@@ -48,4 +48,19 @@ ok(rvw >= 9, 'flip stones search beats a random player (' + rvw + '/10)');
 const start = new Array(36).fill(0); start[14] = start[21] = 2; start[15] = start[20] = 1;
 t = Date.now(); const s5 = AI.rvBest(start, 2, 5); const rvms = Date.now() - t;
 ok(s5 && AI.rvMoves(start, 2).some(m => m.i === s5.i) && rvms < 1500, 'flip stones depth 5 legal and quick (' + rvms + ' ms)');
-console.log(fails ? fails + ' FAILED' : 'brain AI tests passed (vs random: connect4 ' + c4w + '/10, flip stones ' + rvw + '/10; connect4 depth 7 ' + c4ms + ' ms, flip stones depth 5 ' + rvms + ' ms)'); process.exit(fails ? 1 : 0);
+// v5.35 Math Mine questions and Word Miner words
+const G = window.PCBrainGen;
+let qs = 0;
+for (let L = 1; L <= 12; L++) for (let i = 0; i < 400; i++) {
+  const q = G.mathQ(L, n => Math.floor(rnd() * n)); qs++;
+  const expr = q.txt.replace(/ /g, '').replace(/x/g, '*');
+  const val = Function('return ' + expr)();     // left to right is also the normal order for a*b+d and a*b-d
+  if (!(Number.isInteger(q.ans) && q.ans >= 0 && val === q.ans)) { ok(false, 'math ' + q.txt + ' = ' + q.ans + ' (level ' + L + ')'); break; }
+  if (!(q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.includes(q.ans) && q.opts.every(o => Number.isInteger(o) && o >= 0))) { ok(false, 'options for ' + q.txt + ': ' + q.opts); break; }
+  if (!/^[0-9 x+\-/]+$/.test(q.txt) || q.txt.length > 11) { ok(false, 'math text fits the font: ' + q.txt); break; }
+}
+ok([7, 8, 9].some(L => { for (let i = 0; i < 200; i++) if (G.mathQ(L, n => Math.floor(rnd() * n)).two) return true; return false; }), 'two-step sums appear from level 7');
+ok(G.WORDS.every(w => /^[A-Z]+$/.test(w) && w.length <= 11), 'words are capital letters, 11 at most');
+for (let L = 1; L <= 12; L++) { const r = G.wordRules(L), n = G.WORDS.filter(w => w.length >= r.lo && w.length <= r.hi).length; ok(n >= 15, 'level ' + L + ' has ' + n + ' words'); ok(r.misses >= 4 && r.misses <= 6, 'misses ' + r.misses); }
+ok(G.wordRules(9).misses === 4 && G.wordRules(1).misses === 6, 'fewer misses on hard levels');
+console.log(fails ? fails + ' FAILED' : 'brain AI tests passed (' + qs + ' math questions checked; vs random: connect4 ' + c4w + '/10, flip stones ' + rvw + '/10; connect4 depth 7 ' + c4ms + ' ms, flip stones depth 5 ' + rvms + ' ms)'); process.exit(fails ? 1 : 0);
