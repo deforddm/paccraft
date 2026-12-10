@@ -11,7 +11,8 @@ C.LEVELS.forEach((lv, i) => {
   ok(lv.rows.every(r => /^[#_ .$*@+]+$/.test(r)), 'level ' + (i + 1) + ' uses known tiles');
   const best = C.solve(L, 3000000);
   ok(best === lv.par, 'level ' + (i + 1) + ' par ' + lv.par + ' = solver ' + best);
-  ok(lv.par >= prev, 'levels get longer (' + (i + 1) + ')'); prev = lv.par;
+  if (i === 12) prev = 0;   // v5.62: 13-18 are a second set with its own rising pars
+  ok(lv.par >= prev, 'levels get longer within each set (' + (i + 1) + ')'); prev = lv.par;
 });
 // pushing rules: a crate can't go into a wall or another crate, and moves into walls are blocked
 { const L = C.parse(['#####', '#@$$#', '#####']); ok(C.step(L, { p: L.p, crates: L.crates }, 3) === null, 'cannot push two crates');

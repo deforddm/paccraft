@@ -90,6 +90,8 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 }
 // v5.43 expert trophies
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  { const st17 = {}; for (let i = 0; i < 18; i++) st17[i] = 3; const st = Object.assign({}, st17); st[17] = 2;
+    ok(!T('crate3').test({ cratePush: { stars: st } }, P0) && T('crate3').test({ cratePush: { stars: st17 } }, P0) && !T('crate3').test({}, P0), 'crate master trophy'); }
   ok(!T('sprint120').test({ stats: { sprint40: 0 } }, P0) && !T('sprint120').test({ stats: { sprint40: 120.1 } }, P0) && T('sprint120').test({ stats: { sprint40: 120 } }, P0) && !T('sprint120').test({}, P0), 'speed stacker trophy');
   ok(!T('marhard500').test({}, { marHardBest: 499 }) && T('marhard500').test({}, { marHardBest: 500 }) && !T('marhard500').test({}, P0), 'marathon hard trophy');
   ok(!T('nm180').test({ tower: { nm: 0 } }, P0) && !T('nm180').test({ tower: { nm: 181 } }, P0) && T('nm180').test({ tower: { nm: 180 } }, P0) && !T('nm180').test({}, P0), 'nightmare sprint trophy');
@@ -148,5 +150,14 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(st({ plays: { chessrush: 3, stack: 2 } }), {}, today, gs).title === 'Sprint 40', 'sprint suggested after playing block stack');
   ok(N(st({ plays: { chessrush: 3 } }), {}, today, gs).game !== 'stack' || N(st({ plays: { chessrush: 3 } }), {}, today, gs).title !== 'Sprint 40', 'not before block stack was played');
   ok(N(st({ plays: { chessrush: 3, stack: 2 }, sprint40: 150 }), {}, today, gs).title !== 'Sprint 40', 'not once a sprint is finished');
+}
+// v5.62 Crate Push step in Up next
+{ const N = R.pickNext, today = '2026-12-09', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } };
+  const gs = [{ id: 'chessday', name: 'Daily Puzzle' }, { id: 'crate', name: 'Crate Push' }, { id: 'snake', name: 'Snake' }];
+  const mk = (pl, cp) => Object.assign({}, base, { stats: { plays: pl }, cratePush: cp });
+  const r1 = N(mk({ crate: 2 }, { solved: 4, stars: {} }), {}, today, gs);
+  ok(r1.game === 'crate' && /Level 5/.test(r1.sub), 'crate push next level suggested');
+  ok(N(mk({}, null), {}, today, gs).game !== 'crate', 'not before crate push was played');
+  ok(N(mk({ crate: 2, snake: 1 }, { solved: 18, stars: {} }), {}, today, gs) === null, 'not once every level is solved');
 }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
