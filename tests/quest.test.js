@@ -62,4 +62,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 { Q.MEDALS.duel = [150, 400, 900]; const g2 = games.concat([{ id: 'duel', name: 'Pong Duel', twoP: true }]); let bad = 0;
   for (let d = 1; d <= 60; d++) { const k = '2027-01-' + d; if (R.roll(k, g2, {}, {}).some(q => q.game === 'duel')) bad++; if (R.rollWeek(k, g2, {}).game === 'duel') bad++; }
   ok(bad === 0, 'no 2-player games in quests'); delete Q.MEDALS.duel; }
+// v5.40 highest level per game
+{ const st = {}; ok(R.bumpMax(st, 'snake', 3) && st.maxLv.snake === 3, 'first max'); ok(!R.bumpMax(st, 'snake', 2) && st.maxLv.snake === 3, 'lower does not replace');
+  ok(R.bumpMax(st, 'snake', 7) && st.maxLv.snake === 7, 'higher replaces'); ok(!R.bumpMax(st, 'x', 0) && !R.bumpMax(st, 'x', 'abc') && !R.bumpMax(null, 'x', 4) && !st.maxLv.x, 'bad input ignored'); }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
