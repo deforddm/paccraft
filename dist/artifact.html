@@ -10005,8 +10005,28 @@ var PCMini = (function () {
     if (got < gold) return { ok: false, why: (gold - got) + ' GOLD OUT OF REACH', gold: gold, got: got };
     return { ok: true, gold: gold, got: got, mudges: mudges };
   }
+  // v5.48 share codes: GG1: then run-length tiles (tile char, then a base-36 count when more than 1), row by row
+  function stageCode(rows) {
+    var s = rows.join(''), out = '', i = 0;
+    while (i < s.length) { var ch = s[i], n = 1; while (i + n < s.length && s[i + n] === ch && n < 1295) n++; out += ch + (n > 1 ? n.toString(36) + ';' : ''); i += n; }
+    return 'GG1:' + out;
+  }
+  function readStageCode(code) {
+    code = String(code || '').replace(/\s+/g, ''); if (code.indexOf('GG1:') !== 0) return null;
+    var s = code.slice(4), flat = '', i = 0;
+    while (i < s.length) {
+      var ch = s[i++]; if (TILES.indexOf(ch) < 0) return null;
+      var m = /^([0-9a-z]+);/.exec(s.slice(i)), n = 1;
+      if (m) { n = parseInt(m[1], 36); i += m[0].length; }
+      if (!(n >= 1) || flat.length + n > 256) return null;
+      flat += new Array(n + 1).join(ch);
+    }
+    if (flat.length !== 256) return null;
+    var rows = []; for (var y = 0; y < 16; y++) rows.push(flat.slice(y * 16, y * 16 + 16));
+    return checkStage(rows).ok ? rows : null;
+  }
   function blankStage() { var r = []; for (var i = 0; i < 15; i++) r.push('................'); r.push('================'); r[14] = '.P............$.'; return r; }
-  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold, checkStage: checkStage, blankStage: blankStage, custom: null };
+  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold, checkStage: checkStage, blankStage: blankStage, stageCode: stageCode, readStageCode: readStageCode, custom: null };
 
   R({
     id: 'goldgrab', name: 'Gold Grab', cat: 'action', medals: [2000, 8000, 20000], music: 'forest', lives: 3,
@@ -10158,13 +10178,25 @@ var PCMini = (function () {
         G.custom = list; c.fx('ready');
         setTimeout(function () { if (window.PCCab) PCCab.start('goldgrab', true); }, 0);
       }
+      function share() {     // v5.48: show the code for this stage (saved first)
+        if (!save()) return;
+        if (window.PacCraft && PacCraft.shareCode) PacCraft.shareCode('Share stage ' + (slot + 1), 'Send this code to a friend. They tap PASTE in the Gold Grab Builder to play your stage.', G.stageCode(store[slot]));
+      }
+      function paste() {
+        if (!(window.PacCraft && PacCraft.pasteCode)) return;
+        PacCraft.pasteCode('Paste a stage code', 'Paste a Gold Grab stage code. It goes into slot ' + (slot + 1) + '.', 'GG1:...', function (code) {
+          var r = G.readStageCode(code); if (!r) return false;
+          store[slot] = r; rows = r.map(function (x) { return x.split(''); }); dirty = false; if (PacCraft.persist) PacCraft.persist(true);
+          msg = 'STAGE ' + (slot + 1) + ' PASTED'; msgCol = '#7dff8a'; c.fx('gem'); return true;
+        });
+      }
       load(0);
-      var BY = 24, BW = 80, PY = OY + 16 * TS + 4, PW = 40;
+      var BY = 24, BW = 320 / 6, PY = OY + 16 * TS + 4, PW = 40;
       return {
         tap: function (px, py) {
           if (py >= BY && py < BY + 16) {
             var b = Math.floor(px / BW);
-            if (b === 0) { load((slot + 1) % SLOTS); c.fx('click'); } else if (b === 1) check(); else if (b === 2) save(); else play();
+            if (b === 0) { load((slot + 1) % SLOTS); c.fx('click'); } else if (b === 1) check(); else if (b === 2) save(); else if (b === 3) play(); else if (b === 4) share(); else paste();
             return;
           }
           if (py >= PY && py < PY + 36) { var t = Math.floor(px / PW); if (t >= 0 && t < TOOLS.length) { tool = TOOLS[t][0]; c.fx('click'); } return; }
@@ -10176,8 +10208,8 @@ var PCMini = (function () {
         update: function () { },
         draw: function (g) {
           g.fillStyle = '#16122a'; g.fillRect(0, 0, W, c.H);
-          ['STAGE ' + (slot + 1) + (store[slot] ? '' : ' NEW'), 'CHECK', 'SAVE', 'PLAY'].forEach(function (t, i) {
-            g.fillStyle = ['#3a2f48', '#3f6fc0', '#3f9a4a', '#c08a20'][i]; g.fillRect(i * BW + 2, BY, BW - 4, 16); c.ctext(g, t, i * BW + BW / 2, BY + 5, 1, '#fff');
+          ['SLOT ' + (slot + 1), 'CHECK', 'SAVE', 'PLAY', 'SHARE', 'PASTE'].forEach(function (t, i) {
+            g.fillStyle = ['#3a2f48', '#3f6fc0', '#3f9a4a', '#c08a20', '#7a4ab0', '#4a6a7a'][i]; if (i === 0 && !store[slot]) g.fillStyle = '#5a2f38'; g.fillRect(i * BW + 2, BY, BW - 4, 16); c.ctext(g, t, i * BW + BW / 2, BY + 5, 1, '#fff');
           });
           for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
             var t = rows[y][x], px = x * TS, py = OY + y * TS;
@@ -12677,7 +12709,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.47.0';
+  var VERSION = '5.48.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -14072,6 +14104,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     var D = statsData(), L = [];
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
+    L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + ')' + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
@@ -14289,7 +14322,20 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       }).catch(function () { });
     });
   }
-  window.PacCraft = { persist: function () { persist(true); }, quest: PCQuest, cab: PCCab, updateReady: function () { return updateReady; }, save: function () { return save; }, session: function () { return session; }, show: show, startAdventure: startAdventure, renderer: renderer, VERSION: VERSION };
+  // v5.48 code boxes for cabinets (Gold Grab Builder share / paste)
+  function shareCode(title, text, code) {
+    modal(title, text, [
+      { label: 'Copy', cls: 'btn-sm', fn: function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Code copied!'); }, function () { }); } },
+      { label: 'Close', cls: 'btn-sm' }]);
+    var bx = $('modal-code'); bx.value = code; bx.readOnly = true; bx.hidden = false;
+  }
+  function pasteCode(title, text, placeholder, onCode) {
+    modal(title, text, [
+      { label: 'Cancel', cls: 'btn-sm' },
+      { label: 'Add', cls: 'btn-green btn-sm', fn: function () { if (!onCode($('modal-code').value)) { A.play('nope'); toast('That code did not work. Check it was copied in full.', 3500); } } }]);
+    var bx = $('modal-code'); bx.value = ''; bx.readOnly = false; bx.hidden = false; bx.placeholder = placeholder;
+  }
+  window.PacCraft = { shareCode: shareCode, pasteCode: pasteCode, persist: function () { persist(true); }, quest: PCQuest, cab: PCCab, updateReady: function () { return updateReady; }, save: function () { return save; }, session: function () { return session; }, show: show, startAdventure: startAdventure, renderer: renderer, VERSION: VERSION };
 })();
 
 </script>
