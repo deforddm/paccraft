@@ -175,6 +175,15 @@
       return rep.every(function (r) { return mateMoves(make(n, r)).length > 0; });
     });
   }
+  // v5.28 general "mate in n": first moves after which every reply still allows mate in n-1 (n = 1 is mateMoves)
+  function canMate(st, n) {
+    if (n <= 1) return mateMoves(st).length > 0;
+    return legal(st).some(function (m) { var a = make(st, m), rep = legal(a); if (!rep.length) return inCheck(a); return rep.every(function (r) { return canMate(make(a, r), n - 1); }); });
+  }
+  function mateNMoves(st, n) {
+    if (n <= 1) return mateMoves(st);
+    return legal(st).filter(function (m) { var a = make(st, m), rep = legal(a); if (!rep.length) return inCheck(a); return rep.every(function (r) { return canMate(make(a, r), n - 1); }); });
+  }
   function fromFen(f) {
     var parts = f.split(' '), b = [];
     parts[0].split('/').forEach(function (r) { for (var i = 0; i < r.length; i++) { var ch = r[i]; if (/\d/.test(ch)) for (var k = 0; k < +ch; k++) b.push(''); else b.push(ch); } });
@@ -182,8 +191,8 @@
     return { b: b, turn: parts[1] || 'w', castle: { K: c.indexOf('K') >= 0, Q: c.indexOf('Q') >= 0, k: c.indexOf('k') >= 0, q: c.indexOf('q') >= 0 }, ep: e === '-' ? -1 : (8 - +e[1]) * 8 + (e.charCodeAt(0) - 97), half: 0, full: 1 };
   }
   // v5.27 mate puzzles, easiest first: [position, mate in N]. Every one is checked by tests/chess.test.js.
-  var PUZZLES = [["k7/2Q5/1K6/8/8/8/8/8 w - -", 1], ["k7/7R/8/8/8/8/8/6RK w - -", 1], ["7k/6pp/8/8/8/8/1B6/3Q2K1 w - -", 1], ["6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -", 1], ["6rk/6pp/8/6N1/8/8/8/6K1 w - -", 1], ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -", 1], ["8/3p4/7R/8/K7/8/2R5/k7 w - -", 1], ["8/8/8/2p5/2p1r3/4QN2/3K4/7k w - -", 1], ["8/7K/R7/6pk/8/8/8/6R1 w - -", 1], ["5N2/8/8/5Q2/3p1K1k/3p2r1/8/8 w - -", 1], ["7k/4R3/8/3p4/8/8/R4K2/8 w - -", 1], ["6k1/4Q3/5K2/8/2p1p3/8/8/8 w - -", 1], ["1Q6/8/7k/5K1p/8/4p3/8/8 w - -", 1], ["7k/8/8/5R2/1p6/6R1/8/6K1 w - -", 1], ["6k1/8/3p2K1/1r6/8/7Q/p7/5N2 w - -", 1], ["4k3/1R6/8/8/8/3K4/3p4/2R5 w - -", 1], ["k7/8/2K5/8/8/8/8/7R w - -", 2], ["2Q5/2n5/1K6/pRp5/8/8/8/k7 w - -", 2], ["8/1K6/1Bp5/8/2p4k/5Q2/8/4r3 w - -", 2], ["1R6/8/8/8/p7/8/4R3/k2K4 w - -", 2], ["6k1/8/8/R7/7K/1p6/3R4/8 w - -", 2], ["8/8/5K2/6p1/8/7k/R7/4R3 w - -", 2], ["8/3K1k2/R2p4/6R1/8/8/8/8 w - -", 2], ["8/6k1/2R5/8/2p5/8/6K1/1R6 w - -", 2], ["4R1K1/p4Q2/8/8/5p2/k4n2/8/8 w - -", 2], ["8/4R3/8/8/8/4p3/3R4/3K3k w - -", 2], ["1k6/4B3/2KR4/8/p7/8/8/8 w - -", 2], ["k7/7p/8/5Q2/rBp5/8/5K2/8 w - -", 2], ["3R4/1Q6/K7/5p2/k7/3n4/7p/8 w - -", 2], ["8/2K5/k7/8/5p2/5RR1/8/8 w - -", 2], ["8/1R6/8/5B2/7k/3p1K2/8/8 w - -", 2]];
-  var engine = { puzzles: PUZZLES, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  var PUZZLES = [["k7/2Q5/1K6/8/8/8/8/8 w - -", 1], ["k7/7R/8/8/8/8/8/6RK w - -", 1], ["7k/6pp/8/8/8/8/1B6/3Q2K1 w - -", 1], ["6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -", 1], ["6rk/6pp/8/6N1/8/8/8/6K1 w - -", 1], ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -", 1], ["8/3p4/7R/8/K7/8/2R5/k7 w - -", 1], ["8/8/8/2p5/2p1r3/4QN2/3K4/7k w - -", 1], ["8/7K/R7/6pk/8/8/8/6R1 w - -", 1], ["5N2/8/8/5Q2/3p1K1k/3p2r1/8/8 w - -", 1], ["7k/4R3/8/3p4/8/8/R4K2/8 w - -", 1], ["6k1/4Q3/5K2/8/2p1p3/8/8/8 w - -", 1], ["1Q6/8/7k/5K1p/8/4p3/8/8 w - -", 1], ["7k/8/8/5R2/1p6/6R1/8/6K1 w - -", 1], ["6k1/8/3p2K1/1r6/8/7Q/p7/5N2 w - -", 1], ["4k3/1R6/8/8/8/3K4/3p4/2R5 w - -", 1], ["k7/8/2K5/8/8/8/8/7R w - -", 2], ["2Q5/2n5/1K6/pRp5/8/8/8/k7 w - -", 2], ["8/1K6/1Bp5/8/2p4k/5Q2/8/4r3 w - -", 2], ["1R6/8/8/8/p7/8/4R3/k2K4 w - -", 2], ["6k1/8/8/R7/7K/1p6/3R4/8 w - -", 2], ["8/8/5K2/6p1/8/7k/R7/4R3 w - -", 2], ["8/3K1k2/R2p4/6R1/8/8/8/8 w - -", 2], ["8/6k1/2R5/8/2p5/8/6K1/1R6 w - -", 2], ["4R1K1/p4Q2/8/8/5p2/k4n2/8/8 w - -", 2], ["8/4R3/8/8/8/4p3/3R4/3K3k w - -", 2], ["1k6/4B3/2KR4/8/p7/8/8/8 w - -", 2], ["k7/7p/8/5Q2/rBp5/8/5K2/8 w - -", 2], ["3R4/1Q6/K7/5p2/k7/3n4/7p/8 w - -", 2], ["8/2K5/k7/8/5p2/5RR1/8/8 w - -", 2], ["8/1R6/8/5B2/7k/3p1K2/8/8 w - -", 2], ["8/8/8/2Kp4/8/8/6Q1/k7 w - -", 3], ["8/7R/4k3/8/2R5/4K3/8/8 w - -", 3], ["3K4/1k6/8/8/8/Q7/8/8 w - -", 3], ["8/8/3R4/R7/8/6k1/8/5K2 w - -", 3], ["8/2R2pR1/8/6p1/3K4/8/8/k7 w - -", 3], ["7N/3p4/8/8/8/7k/8/2Q1K3 w - -", 3], ["8/p7/8/8/2p2R2/6k1/4K3/2R5 w - -", 3], ["2k5/8/8/8/1K6/8/6R1/1R6 w - -", 3], ["8/8/3R4/8/3p4/k2Kp3/8/2R5 w - -", 3], ["8/8/8/7k/8/5K1p/8/6Q1 w - -", 3]];
+  var engine = { puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -360,7 +369,7 @@
   PCMini.reg({
     id: 'chesspuz', name: 'Mate Puzzles', cat: 'brain', medals: [600, 2000, 4500], music: 'meadow', lives: 3, noLevel: true,
     w: 320, h: 420,
-    blurb: 'Chess puzzles! Find the move that checkmates Rumble. Mate in 1 first, then mate in 2. Solve them to unlock more. A wrong move costs a heart.',
+    blurb: 'Chess puzzles! Find the moves that checkmate Rumble: mate in 1, 2, then 3. Solve them to unlock more and replay any for 3 stars. A wrong move costs a heart.',
     controls: { dpad: false, a: null, b: null },
     pet: [18, 418],
     thumb: function (g) {
@@ -372,14 +381,16 @@
       var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess, P = E.puzzles;
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var prog = SV.chessPuz = SV.chessPuz || { solved: 0, stars: {} };     // solved = how many puzzles in a row are done
-      var idx = Math.min(prog.solved, P.length - 1), st, moves, sel = -1, last = null, stage = 0, stars = 3, hintOn = false, wait = 0, solvedNow = 0, done = false, flash = 0;
+      var idx = Math.min(prog.solved, P.length - 1), st, moves, sel = -1, last = null, made = 0, stars = 3, hintOn = false, wait = 0, solvedNow = 0, done = false, flash = 0, goodCache = null, picking = true, replyDue = false;   // v5.28: picking = the puzzle grid is showing
       function load(i) {
-        idx = i; st = E.fromFen(P[i][0]); moves = E.legal(st); sel = -1; last = null; stage = 0; stars = 3; hintOn = false; wait = 0;
+        idx = i; st = E.fromFen(P[i][0]); moves = E.legal(st); sel = -1; last = null; made = 0; stars = 3; hintOn = false; wait = 0; goodCache = null; replyDue = false; picking = false;
         c.say('PUZZLE ' + (i + 1), 'MATE IN ' + P[i][1], 1.4);
       }
-      load(idx);
-      function good() {      // the moves that keep the puzzle on track right now
-        return P[idx][1] === 2 && stage === 0 ? E.mate2Moves(st) : E.mateMoves(st);
+      var GY = 96;   // top of the puzzle grid
+      function left() { return P[idx][1] - made; }     // how many of your moves are still to come, mate included
+      function good() {      // the moves that keep the puzzle on track right now (worked out once per position)
+        if (!goodCache) goodCache = E.mateNMoves(st, left());
+        return goodCache;
       }
       function solved() {
         var pts = 100 * stars * P[idx][1]; c.add(pts, W / 2, H / 2, '#ffe680'); c.fx('extralife'); c.buzz([30, 40, 30]);
@@ -387,7 +398,7 @@
         if (stars === 3) c.ore(c.pick(['gold', 'diamond', 'iron']), W / 2, H / 2 - 40);
         solvedNow++; if (window.PacCraft && PacCraft.persist) PacCraft.persist();
         c.say('CHECKMATE!', stars === 3 ? 'PERFECT - 3 STARS' : stars + (stars === 1 ? ' STAR' : ' STARS'), 1.6);
-        if (idx + 1 >= P.length) { done = true; wait = 1.8; } else wait = 1.8;
+        done = idx + 1 >= P.length && prog.solved >= P.length; wait = 1.8;
       }
       function tryMove(m) {
         var ok = good().some(function (g) { return g.from === m.from && g.to === m.to && (g.promo || '') === (m.promo || ''); });
@@ -396,19 +407,25 @@
           if (c.hit(OX + 4 * CS, OY + 4 * CS)) return;
           c.say('NOT THAT ONE', 'TRY AGAIN', 1); return;
         }
-        st = E.make(st, m); last = m; sel = -1; moves = E.legal(st); c.fx(m.cap ? 'bonk' : 'click');
+        st = E.make(st, m); last = m; sel = -1; moves = E.legal(st); goodCache = null; c.fx(m.cap ? 'bonk' : 'click');
         if (!moves.length && E.inCheck(st)) { solved(); return; }
-        // mate in 2: Rumble picks the reply that leaves you the fewest mates, then it is your move again
-        stage = 1; wait = 0.7;
+        // longer mates: Rumble picks the reply that leaves you the fewest winning moves, then it is your move again
+        made++; replyDue = true; wait = 0.7;
       }
       function rumbleReply() {
         var reps = E.legal(st), best = null, bv = 1e9;
-        reps.forEach(function (r) { var n = E.mateMoves(E.make(st, r)).length; if (n < bv) { bv = n; best = r; } });
-        st = E.make(st, best); last = best; moves = E.legal(st); c.fx(best.cap ? 'shieldhit' : 'click');
-        c.say('NOW MATE HIM!', null, 1);
+        reps.forEach(function (r) { var n = E.mateNMoves(E.make(st, r), left()).length; if (n < bv) { bv = n; best = r; } });
+        st = E.make(st, best); last = best; moves = E.legal(st); goodCache = null; replyDue = false; c.fx(best.cap ? 'shieldhit' : 'click');
+        c.say(left() === 1 ? 'NOW MATE HIM!' : 'MATE IN ' + left() + ' NOW', null, 1);
       }
       return {
         tap: function (x, y) {
+          if (picking) {
+            if (y >= 40 && y <= 78 && x > 24 && x < W - 24) { c.fx('click'); load(Math.min(prog.solved, P.length - 1)); return; }
+            var gi = Math.floor((x - 16) / 48) + 6 * Math.floor((y - GY) / 40);
+            if (x >= 16 && x < 16 + 6 * 48 && y >= GY && gi >= 0 && gi < P.length) { if (gi <= prog.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
+            return;
+          }
           if (wait > 0 || done) return;
           if (y > OY + 8 * CS + 4 && x > W - 96) { if (!hintOn) { hintOn = true; stars = Math.max(1, stars - 1); c.fx('click'); } return; }   // HINT costs a star
           var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); if (cx < 0 || cx > 7 || cy < 0 || cy > 7) { sel = -1; return; }
@@ -417,18 +434,31 @@
           if (moves.some(function (m) { return m.from === s; })) { sel = s; c.fx('click'); } else sel = -1;
         },
         lines: function () { return [['Puzzles solved', solvedNow], ['Unlocked', Math.min(prog.solved + 1, P.length) + ' / ' + P.length]]; },
-        label: function () { return 'PUZZLE ' + (idx + 1) + '/' + P.length; },
+        label: function () { return picking ? 'PICK A PUZZLE' : 'PUZZLE ' + (idx + 1) + '/' + P.length; },
         update: function (dt) {
           if (flash > 0) flash -= dt;
           if (wait > 0) {
             wait -= dt; if (wait > 0) return;
             if (done) { c.end(true, 'ALL ' + P.length + ' PUZZLES SOLVED!'); return; }
-            if (stage === 1 && moves.length && last && st.turn === 'b') { rumbleReply(); stage = 2; return; }
-            load(idx + 1);
+            if (replyDue && moves.length && st.turn === 'b') { rumbleReply(); return; }
+            load(idx + 1 < P.length ? idx + 1 : Math.min(prog.solved, P.length - 1));
           }
         },
         draw: function (g) {
           g.fillStyle = flash > 0 ? '#3a1420' : '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
+          if (picking) {      // v5.28 puzzle grid: replay any unlocked puzzle, see its stars
+            var next = Math.min(prog.solved, P.length - 1), tot = 0; Object.keys(prog.stars).forEach(function (k) { tot += prog.stars[k]; });
+            g.fillStyle = '#1a1420'; g.fillRect(24, 40, W - 48, 38); g.fillStyle = '#7dff8a'; g.fillRect(27, 43, W - 54, 32);
+            c.ctext(g, prog.solved >= P.length ? 'ALL SOLVED - PLAY 1 AGAIN' : 'CONTINUE - PUZZLE ' + (next + 1), W / 2, 52, 2, '#1a1420');
+            c.text(g, 'STARS ' + tot + ' / ' + P.length * 3, 16, 82, 1, '#ffe680'); c.text(g, 'GREEN 1 - BLUE 2 - RED 3 MOVES', 120, 82, 1, '#999');
+            P.forEach(function (pz, i) {
+              var gx = 16 + (i % 6) * 48, gy = GY + Math.floor(i / 6) * 40, open = i <= prog.solved;
+              g.fillStyle = !open ? '#2a2236' : ['#3f9a4a', '#3f6fc0', '#c04a4a'][pz[1] - 1]; g.fillRect(gx + 2, gy + 2, 44, 36);
+              c.ctext(g, open ? String(i + 1) : '?', gx + 24, gy + 6, 2, open ? '#fff' : '#555');
+              var sn = prog.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 10 + k * 10, gy + 28, 7, 6); }
+            });
+            return;
+          }
           var hint = hintOn && st.turn === 'w' ? good()[0] : null;
           for (var s = 0; s < 64; s++) {
             var x = OX + (s & 7) * CS, y = OY + (s >> 3) * CS;
@@ -440,7 +470,7 @@
           }
           if (sel >= 0) moves.forEach(function (m) { if (m.from !== sel) return; var x2 = OX + (m.to & 7) * CS, y2 = OY + (m.to >> 3) * CS; g.fillStyle = m.cap ? 'rgba(255,90,60,0.6)' : 'rgba(125,255,138,0.6)'; g.fillRect(x2 + 14, y2 + 14, 10, 10); });
           g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
-          c.text(g, P[idx][1] === 2 && stage === 2 ? 'NOW MATE!' : 'MATE IN ' + P[idx][1], 8, 30, 2, '#ffe680');
+          c.text(g, made && left() === 1 ? 'NOW MATE!' : 'MATE IN ' + left(), 8, 30, 2, '#ffe680');
           for (var k = 0; k < 3; k++) { var sx = W - 74 + k * 22, sy = 28; g.fillStyle = k < stars ? '#ffe680' : '#4a3d55'; g.fillRect(sx + 6, sy, 4, 16); g.fillRect(sx, sy + 6, 16, 4); g.fillRect(sx + 3, sy + 3, 10, 10); }   // little pixel stars
           var by = OY + 8 * CS + 10;
           c.text(g, 'GOLD TO MOVE - FIND THE MATE', 8, by + 2, 1, '#bbb');
