@@ -10096,7 +10096,16 @@ var PCMini = (function () {
     ['................', '.$....P.....$...', '#H######H######H', '.H......H......H', '.H.$----H----$.H', '.H......H......H', '####H#######H###', '....H.......H...',
       '..$.H...E...H.$.', '######H#H#######', '......H.H.......', '......H.H.......', '.$....H.H.E...$.', '#######H########', '..$....H....$...', '================'],
     ['................', '$......P.......$', '##H##########H##', '..H----------H..', '..H..$.....$.H..', '..H..#######.H..', '..H..........H..', '..H.$..E.....H.$', '######H####H####', '......H....H....', '.$....H.--.H..$.', '###H###.....###H', '...H...$..E....H', '...H..#####....H', '.$.H.......$...H', '================'],
-    ['................', '......P.........', '#H############H#', '.H..$......$..H.', '.H#####--#####H.', '.H............H.', '.H$...E....$..H.', '####H######H####', '....H......H....', '....H.----.H....', '..$.H......H.$..', '##H###H##H###H##', '..H...H..H...H..', '..H...H..H...H..', '.$H.$.H.EH.$.H$.', '================']
+    ['................', '......P.........', '#H############H#', '.H..$......$..H.', '.H#####--#####H.', '.H............H.', '.H$...E....$..H.', '####H######H####', '....H......H....', '....H.----.H....', '..$.H......H.$..', '##H###H##H###H##', '..H...H..H...H..', '..H...H..H...H..', '.$H.$.H.EH.$.H$.', '================'],
+    // v5.70: four more stages (8 base, 16 with mirrors); every gold is checked reachable by tests/goldgrab.test.js
+  ['................', '.$.....P......$.', '##H##########H##', '..H...$..$...H..', '..H##########H..', '..H..........H..', '..H.--------.H..', '..H..$....$..H..',
+   '#####H####H#####', '.....H....H.....', '.$...H.E..H...$.', '###H####H####H##', '...H....H....H..', '...H.E..H....H..', '.$.H....H..$.H$.', '================'],
+  ['................', 'P.............$.', '#####H#######H##', '.$...H.......H..', '#H######H#####..', '.H......H....$..', '.H..$...H..#####', '.H######H.....H.',
+   '.H......H..$..H.', '.H.E....H#####H.', '####H#######..H.', '....H...$....H..', '....H######H#H..', '....H......H.H$.', '.E$.H..$...H.H..', '================'],
+  ['................', '.......P........', '#H############H#', '.H.$..----..$.H.', '.H############H.', '.H............H.', '.H...$.E..$...H.', '.######HH######.',
+   '.......HH.......', '.$.....HH.....$.', '###H###HH###H###', '...H........H...', '...H.$.--.$.H...', '...H.######.H...', '.$.H...E....H.$.', '================'],
+  ['................', '$.....P.......$.', '##H#######H#####', '..H.......H.....', '..H...$...H..$..', '..H#####..######', '..H.......H.....', '..H----...H...$.',
+   '..H...#..#H#####', '.$H...#$.#H.....', '###H###.##H..E..', '...H..#####H#H##', '...H.......H.H..', '...H..E....H.H..', '.$.H....$..H.H$.', '================']
   ];
   function levelRows(n) { var base = LEVELS[n % LEVELS.length]; return Math.floor(n / LEVELS.length) % 2 ? base.map(function (r) { return r.split('').reverse().join(''); }) : base.slice(); }
   // pure movement rules shared by the game and the reachability check
@@ -10185,6 +10194,11 @@ var PCMini = (function () {
       var W = c.W, H = c.H, T = c.T, TS = 20, OY = 44, Wc = 16;
       var grid, Rr, Rh, holes, hero, mons, spawn, goldLeft, lvlIdx = 0, grabbed = 0, trapped = 0, digCd = 0;
       var custom = window.PCGoldGrab.custom; window.PCGoldGrab.custom = null;   // v5.47: his own stages play first
+      // v5.70 stage select: start at any stage reached before (save.stats.ggTop), not for his own stages or a Marathon
+      var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
+      var inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('goldgrab')), MAXS = LEVELS.length * 2;
+      var top = Math.min(MAXS, SV.stats.ggTop || 1), picking = !custom && !inMar && top >= 2;
+      function pickRect(i) { var bw = 62, bh = 40, col = i % 4, row = Math.floor(i / 4); return [24 + col * (bw + 8), 120 + row * (bh + 8), bw, bh]; }
       function at(e) { return [Math.round(e.x), Math.round(e.y)]; }
       function setup() {
         var rows = custom && lvlIdx < custom.length ? custom[lvlIdx].slice() : levelRows(custom ? lvlIdx - custom.length : lvlIdx); grid = rows.map(function (r) { return r.split(''); });
@@ -10200,7 +10214,7 @@ var PCMini = (function () {
       function place() {
         hero = ent(spawn.hero, 5.2); hero.inv = 1.2;
         mons = spawn.mons.map(function (p) { return ent(p, Math.min(4.4, 2.6 + lvlIdx * 0.3)); });
-        if (lvlIdx >= 2 && spawn.mons.length && !(custom && lvlIdx < custom.length)) { var extra = ent([spawn.mons[0][0] === 7 ? 12 : 7, 1], Math.min(4.4, 2.6 + lvlIdx * 0.3)); mons.push(extra); }
+        if (lvlIdx >= 2 && spawn.mons.length && !(custom && lvlIdx < custom.length)) { var extra = ent([spawn.hero[0] < 8 ? 14 : 1, 1], Math.min(4.4, 2.6 + lvlIdx * 0.3)); extra.wait = 2; mons.push(extra); }   // v5.70: the extra Mudge starts on the far side and waits 2 s (it used to land next to the hero on some stages)
       }
       function occByMon(x, y) { return mons.some(function (m) { return m.trapped && Math.round(m.x) === x && Math.round(m.y) === y; }); }
       function aligned(e) { return e.x === e.tx && e.y === e.ty; }
@@ -10223,11 +10237,14 @@ var PCMini = (function () {
       }
       setup();
       return {
-        a: function () { dig(1); }, b: function () { dig(-1); },
-        tap: function (px, py) { var hx = OXp(hero.x) + 10, hy = OY + hero.y * TS + 10; if (Math.abs(py - hy) < 30 && Math.abs(px - hx) < 50 && Math.abs(px - hx) > 8) dig(px > hx ? 1 : -1); },
+        a: function () { if (picking) { picking = false; return; } dig(1); }, b: function () { if (!picking) dig(-1); },
+        tap: function (px, py) {
+          if (picking) { for (var i = 0; i < top; i++) { var rc = pickRect(i); if (px > rc[0] && px < rc[0] + rc[2] && py > rc[1] && py < rc[1] + rc[3]) { picking = false; lvlIdx = i; c.level = i + 1; setup(); c.fx('click'); c.say('STAGE ' + (i + 1), 'GO!', 1); } } return; }
+          var hx = OXp(hero.x) + 10, hy = OY + hero.y * TS + 10; if (Math.abs(py - hy) < 30 && Math.abs(px - hx) < 50 && Math.abs(px - hx) > 8) dig(px > hx ? 1 : -1); },
         lines: function () { return [['Gold grabbed', grabbed], ['Mudges trapped', trapped]]; },
-        label: function () { return custom && lvlIdx < custom.length ? 'MY STAGE ' + (lvlIdx + 1) : 'STAGE ' + (lvlIdx + 1); },
+        label: function () { if (picking) return 'PICK A STAGE'; return custom && lvlIdx < custom.length ? 'MY STAGE ' + (lvlIdx + 1) : 'STAGE ' + (lvlIdx + 1); },
         update: function (dt) {
+          if (picking) return;
           if (digCd > 0) digCd -= dt; if (hero.inv > 0) hero.inv -= dt;
           // holes refill
           Object.keys(holes).forEach(function (k) {
@@ -10240,13 +10257,15 @@ var PCMini = (function () {
           if (aligned(hero)) {
             var x = hero.x, y = hero.y;
             if (grid[y][x] === '$') { grid[y][x] = '.'; goldLeft--; grabbed++; c.add(150 * (lvlIdx + 1), OXp(x) + 10, OY + y * TS, '#ffe680'); c.fx('gem'); if (Math.random() < 0.25) c.ore(null, OXp(x) + 10, OY + y * TS - 20);
-              if (!goldLeft) { c.add(1500 * (lvlIdx + 1), W / 2, H / 2, '#ffe680'); c.ore('gold', W / 2, H / 2 - 30); c.levelUp(true); lvlIdx++; c.say('STAGE CLEAR!', 'STAGE ' + (lvlIdx + 1) + ' NEXT', 1.6); setup(); return; } }
+              if (!goldLeft) { c.add(1500 * (lvlIdx + 1), W / 2, H / 2, '#ffe680'); c.ore('gold', W / 2, H / 2 - 30); c.levelUp(true); lvlIdx++;
+                if (!custom && lvlIdx + 1 > (SV.stats.ggTop || 1)) { SV.stats.ggTop = lvlIdx + 1; if (window.PacCraft && PacCraft.persist) PacCraft.persist(); } c.say('STAGE CLEAR!', 'STAGE ' + (lvlIdx + 1) + ' NEXT', 1.6); setup(); return; } }
             if (!Rh.support(x, y, occByMon)) go(hero, 2);
             else if (c.dir >= 0 && Rh.can(x, y, c.dir) && !(c.dir === 2 && occByMon(x, y + 1))) go(hero, c.dir);
           }
           step(hero, dt);
           // Mudges
           mons.forEach(function (m) {
+            if (m.wait > 0) { m.wait -= dt; return; }
             if (m.trapped) { m.trapped += dt; return; }
             if (aligned(m)) {
               var x = m.x, y = m.y;
@@ -10280,6 +10299,12 @@ var PCMini = (function () {
           mons.forEach(function (m) { c.mon(g, 'mudge', OXp(m.x) + 1, OY + m.y * TS + 1, 18, hero.x < m.x ? 1 : 3); if (m.trapped) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(OXp(m.x), OY + m.y * TS + 12, TS, 8); } });
           if (!(hero.inv > 0 && Math.floor(c.time * 12) % 2)) c.hero(g, OXp(hero.x) + 1, OY + hero.y * TS + 1, 18, Rr.tile(Math.round(hero.x), Math.round(hero.y)) === 'H' && !aligned(hero) && hero.ty !== hero.y ? 'up' : hero.face > 0 ? 'right' : 'left', aligned(hero) ? 0 : 1 + Math.floor(c.time * 8) % 2);
           c.text(g, 'GOLD ' + goldLeft, 8, 27, 2, '#ffe680'); c.text(g, 'DIG: A OR TAP BESIDE YOU', 150, 30, 1, '#bbb');
+          if (picking) {
+            g.fillStyle = 'rgba(16,12,30,0.9)'; g.fillRect(0, 22, W, H - 22);
+            c.ctext(g, 'PICK A STAGE', W / 2, 70, 3, '#fff'); c.ctext(g, 'START ANYWHERE YOU HAVE REACHED', W / 2, 98, 1, '#bbb');
+            for (var i = 0; i < top; i++) { var rc = pickRect(i), mir = Math.floor(i / LEVELS.length) % 2; g.fillStyle = mir ? '#6a4ab0' : '#b8860b'; g.fillRect(rc[0], rc[1], rc[2], rc[3]); c.ctext(g, String(i + 1), rc[0] + rc[2] / 2, rc[1] + 12, 2, '#fff'); }
+            var yb = pickRect(Math.max(0, top - 1))[1] + 56; c.ctext(g, 'PURPLE STAGES ARE MIRRORED', W / 2, yb, 1, '#9d7ad0'); c.ctext(g, 'HIGHER STAGES SCORE MORE', W / 2, yb + 12, 1, '#9d7ad0');
+          }
         }
       };
     }
@@ -13542,7 +13567,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.69.0';
+  var VERSION = '5.70.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -14977,6 +15002,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
     if (Object.keys(ktt).length && window.PCCartKart) L.push('Cart Kart Time Trial records: ' + Object.keys(ktt).map(function (k) { return 'track ' + (+k + 1) + ' ' + PCCartKart.clock(ktt[k].total) + ' (best lap ' + PCCartKart.clock(ktt[k].lap) + ', ' + ktt[k].runs + ' runs)'; }).join(', '));
     var ce = save.chessEnd || { stars: {}, best: {} }, ceN = window.PCEndgame ? PCEndgame.DRILLS.length : 8;   // v5.66 Endgame School
