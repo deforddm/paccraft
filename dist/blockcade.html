@@ -5828,7 +5828,12 @@ PCCab.register((function () {
   function sprintDone(lines) { return lines >= SPRINT; }
   function betterTime(best, t) { return t > 0 && (!best || t < best); }
   function clockText(t) { t = Math.round(Math.max(0, t || 0) * 10) / 10; var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
-  if (typeof window !== 'undefined') window.PCStack = { SPRINT: SPRINT, sprintDone: sprintDone, betterTime: betterTime, clockText: clockText };
+  // v5.59 hold: swap the falling piece with the held one (or bank it and take the next), once per piece
+  function holdSwap(cur, held, canHold) {
+    if (!canHold || !cur) return null;
+    return { held: { name: cur.name, ore: cur.ore || null }, cur: held ? { name: held.name, ore: held.ore || null } : null, canHold: false };
+  }
+  if (typeof window !== 'undefined') window.PCStack = { holdSwap: holdSwap, SPRINT: SPRINT, sprintDone: sprintDone, betterTime: betterTime, clockText: clockText };
 
   function create(ctx) {
     var tex = ctx.tex, Wd = window.PCWorld, T = Wd.TILE;
@@ -5847,7 +5852,7 @@ PCCab.register((function () {
     function reset() {
       S.sprintT = 0;
       S.level = 1; S.lines = 0; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = { text: 'BLOCK STACK', t: 1.4 }; S.clearing = null; S.overF = false;
-      S.grid = new Array(COLS * ROWS).fill(null); S.bag = []; S.next = draw1(); S.held = null;
+      S.grid = new Array(COLS * ROWS).fill(null); S.bag = []; S.next = draw1(); S.held = null; S.canHold = true;
       S.das = 0; S.dasDir = 0; S.lockT = 0;
       S.hintT = 1.5;
       newPiece(); ctx.A.play('ready');
@@ -5857,7 +5862,7 @@ PCCab.register((function () {
     function newPiece() {
       var name = S.next; S.next = draw1();
       S.cur = { name: name, r: 0, x: 3, y: -1, ore: Math.random() < 0.28 ? { cell: Math.floor(Math.random() * 4), kind: ORES[Math.min(ORES.length - 1, Math.floor(Math.random() * (3 + S.level)))] } : null };
-      S.fallT = 0; S.lockT = 0;
+      S.fallT = 0; S.lockT = 0; S.canHold = true;
       if (collides(S.cur, 0, 0, S.cur.r)) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]].concat(S.mode === 'sprint' ? [['Sprint', (SPRINT - S.lines) + ' lines short']] : []) }); }
     }
     function cells(p, r) { var rot = PIECES[p.name].rot; return rot[((r == null ? p.r : r) % rot.length + rot.length) % rot.length]; }
@@ -5872,6 +5877,16 @@ PCCab.register((function () {
       var p = S.cur, nr = p.r + 1, kicks = [0, -1, 1, -2, 2];
       for (var k = 0; k < kicks.length; k++) if (!collides(p, kicks[k], 0, nr)) { p.x += kicks[k]; p.r = nr; ctx.fx('hop'); if (S.lockT > 0) S.lockT = 0; return; }
       if (!collides(p, 0, -1, nr)) { p.y -= 1; p.r = nr; ctx.fx('hop'); }
+    }
+    function hold() {      // v5.59
+      if (!S.mode || S.clearing || S.overF) return;
+      var r = holdSwap(S.cur, S.held, S.canHold); if (!r) { ctx.fx('nope'); return; }
+      S.held = r.held;
+      if (r.cur) {
+        S.cur = { name: r.cur.name, r: 0, x: 3, y: -1, ore: r.cur.ore }; S.fallT = 0; S.lockT = 0;
+        if (collides(S.cur, 0, 0, 0)) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]] }); return; }
+      } else newPiece();
+      S.canHold = false; ctx.fx('place');
     }
     function hardDrop() { if (S.clearing || S.overF) return; var n = 0; while (!collides(S.cur, 0, 1)) { S.cur.y++; n++; } addScore(n * 2); lock(); ctx.buzz(12); }
     function lock() {
@@ -5945,7 +5960,7 @@ PCCab.register((function () {
         for (var i = -1; i <= ROWS; i++) { b.drawImage(bed, OX - 10, OY + i * CS, 10, CS); b.drawImage(bed, OX + COLS * CS, OY + i * CS, 10, CS); }
         for (var j = 0; j < COLS * CS + 20; j += 10) b.drawImage(bed, OX - 10 + j, OY + ROWS * CS, 10, 10);
         // side panel
-        b.fillStyle = 'rgba(0,0,0,0.45)'; b.fillRect(222, OY, 90, 96); b.fillRect(222, OY + 106, 90, 70); b.fillRect(222, OY + 300, 90, 100);
+        b.fillStyle = 'rgba(0,0,0,0.45)'; b.fillRect(222, OY, 90, 96); b.fillRect(222, OY + 106, 90, 70); b.fillRect(222, OY + 186, 90, 96); b.fillRect(222, OY + 300, 90, 100);
       }
       g.drawImage(bg, 0, 0);
     }
@@ -5972,6 +5987,14 @@ PCCab.register((function () {
         PCTex.drawText(g, 'LEVEL', 240, OY + 112, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.level), 240, OY + 126, 2, '#fff', '#000');
         PCTex.drawText(g, 'LINES', 240, OY + 146, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.lines), 240, OY + 160, 2, '#fff', '#000');
       }
+      // v5.59 HOLD panel: tap it (or swipe up on the well) to swap the piece
+      PCTex.drawText(g, 'HOLD', 240, OY + 192, 2, S.canHold && S.mode ? '#fff' : '#777', '#000');
+      if (S.held) {
+        var hp = { name: S.held.name, r: 0, x: 0, y: 0 }, hcs = cells(hp), hmin = Math.min.apply(null, hcs.map(function (c) { return c[0]; })), hmax = Math.max.apply(null, hcs.map(function (c) { return c[0]; }));
+        var hx0 = 267 - (hmax - hmin + 1) * 8; g.globalAlpha = S.canHold ? 1 : 0.35;
+        hcs.forEach(function (c) { var X = hx0 + (c[0] - hmin) * 16, Y = OY + 220 + c[1] * 16; g.drawImage(tex.blocks[T[PIECES[S.held.name].tex]].top, 0, 0, 16, 16, X, Y, 16, 16); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 14, 16, 2); });
+        g.globalAlpha = 1;
+      } else PCTex.drawText(g, 'TAP OR', 236, OY + 230, 1, '#888', '#000'), PCTex.drawText(g, 'SWIPE UP', 230, OY + 242, 1, '#888', '#000');
       ctx.pet.draw(g, 267, OY + 386, 30, 1);
       S.parts.forEach(function (q) { g.globalAlpha = 1 - q.t / q.life; g.fillStyle = q.col; g.fillRect(q.x, q.y, q.s, q.s); }); g.globalAlpha = 1;
       S.pops.forEach(function (q) { g.globalAlpha = 1 - q.t / 1.2; PCTex.drawText(g, q.text, q.x - PCTex.textWidth(q.text, 1) / 2, q.y - q.t * 20, 1, q.col, '#000'); }); g.globalAlpha = 1;
@@ -6000,17 +6023,19 @@ PCCab.register((function () {
       else if (e.type === 'b' && e.down) hardDrop();
       else if (e.type === 'dir' && e.dir === 0) rotate();
       else if (e.type === 'touch') {
+        if (e.phase === 'down' && e.x >= 222 && e.y >= OY + 186 && e.y < OY + 282) { hold(); touch = null; return; }   // v5.59 tap the HOLD panel
         if (e.phase === 'down') touch = { x: e.x, y: e.y, sx: e.x, moved: false, t: S.time };
         else if (e.phase === 'move' && touch) {
           var dx = e.x - touch.x, dy = e.y - touch.y;
           while (dx > CS * 0.9) { move(1); touch.x += CS * 0.9; dx -= CS * 0.9; touch.moved = true; }
           while (dx < -CS * 0.9) { move(-1); touch.x -= CS * 0.9; dx += CS * 0.9; touch.moved = true; }
           if (dy > 34 && !touch.moved && Math.abs(e.x - touch.sx) < 20) { hardDrop(); touch.moved = true; touch.dropped = true; }
+          else if (dy < -34 && !touch.moved && Math.abs(e.x - touch.sx) < 20) { hold(); touch.moved = true; }   // v5.59 swipe up = hold
         } else if (e.phase === 'up') { if (touch && !touch.moved) rotate(); touch = null; }
       }
     }
     reset();
-    return { start: function () { }, update: update, draw: draw, input: input, S: S, dbg: { move: move, rotate: rotate, hardDrop: hardDrop, lock: lock } };
+    return { start: function () { }, update: update, draw: draw, input: input, S: S, dbg: { move: move, rotate: rotate, hardDrop: hardDrop, lock: lock, hold: hold } };
   }
 
   return {
@@ -12971,7 +12996,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.58.0';
+  var VERSION = '5.59.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
