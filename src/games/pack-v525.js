@@ -300,6 +300,7 @@
       function rated(score) {        // after a 1-player game: update the rating and the win streak, return lines for the result card
         if (mode !== 1) return [];
         var old = CR.r; CR.r = E.rate(CR.r, E.RUMBLE_R[lv], score, CR.games); CR.games++; CR.best = Math.max(CR.best, CR.r);
+        if (score === 1 && clockMin > 0 && lv >= 2) CR.clockWins = (CR.clockWins || 0) + 1;   // v5.55 for the Beat the Clock trophy
         if (score === 1) { CR.wins[lv] = (CR.wins[lv] || 0) + 1; CR.streak = CR.streakLv === lv ? CR.streak + 1 : 1; CR.streakLv = lv; } else { CR.streak = 0; CR.streakLv = -1; }
         if (window.PacCraft && PacCraft.persist) PacCraft.persist();
         var out = [['Chess rating', old + ' to ' + CR.r + ' (' + (CR.r >= old ? '+' : '') + (CR.r - old) + ')']];
