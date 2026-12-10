@@ -66,6 +66,7 @@ var PCMini = (function () {
     c.oreIcon = function (g, kind, x, y, s) { g.drawImage(tex.ores[kind], Math.round(x), Math.round(y), s, s); };
     c.oreTile = function (kind) { return T[kind.toUpperCase()]; };
     var qa = qaLevel(window.location); if (qa) c.level = qa;   // v5.37 QA only: ?qaLevel=N on localhost starts cabinets at level N
+    var mf = !qa && window.PCQuest && PCQuest.marathonFor ? PCQuest.marathonFor(d.id) : null; if (mf && mf.lv) c.level = mf.lv;   // v5.53 Marathon Hard starts at level 8
     game = d.make(c);
 
     return {

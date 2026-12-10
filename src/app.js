@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.52.0';
+  var VERSION = '5.53.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -411,6 +411,14 @@
         for (var y = 0; y < 3; y++) for (var x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? '#fbf7ff' : '#1b1822'; g.fillRect(x * 4, y * 4, 4, 4); }
         [TILE.GRASS, TILE.GOLD, TILE.DIAMOND, TILE.MAGMA, TILE.CRYSTAL].forEach(function (t, i) { g.drawImage(tex.blocks[t].top, 0, 0, 16, 16, 3 + i * 12, 18 + (i % 2) * 4, 10, 10); });
         PCTex.drawText(g, '5 GAMES', 11, 37, 1, '#ffe680', '#000');
+      } }));
+    var MH = PCQuest.marHard();   // v5.53 Marathon Hard card, locked until a 400+ normal Marathon
+    sp.appendChild(makeCard({ id: 'marhard', cls: 'marathon marhard' + (MH.open ? '' : ' locked'), name: 'Marathon Hard', blurb: MH.open ? '8 games, 45 seconds each, starting at level 8. For real arcade pros!' : 'Score ' + MH.need + ' in Arcade Marathon to unlock. Your best: ' + PCQuest.marBest() + '.', tag: MH.open ? 'BEST ' + MH.best + ' / ' + MH.max : '🔒 LOCKED', start: function () { PCQuest.marathonStart(true); },
+      thumb: function (g, w, h) {
+        g.fillStyle = '#2a0e14'; g.fillRect(0, 0, w, h);
+        for (var y = 0; y < 3; y++) for (var x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? '#ff5a5a' : '#1b1822'; g.fillRect(x * 4, y * 4, 4, 4); }
+        [TILE.MAGMA, TILE.DIAMOND, TILE.MAGMA, TILE.DIAMOND].forEach(function (t, i) { g.drawImage(tex.blocks[t].top, 0, 0, 16, 16, 6 + i * 13, 17 + (i % 2) * 4, 10, 10); });
+        PCTex.drawText(g, '8 HARD', 14, 37, 1, MH.open ? '#ff8a8a' : '#777', '#000');
       } }));
     sp.appendChild(makeCard({ id: 'mystery', cls: 'mystery', name: 'Mystery Box', blurb: 'A surprise game — and it pays DOUBLE XP!', tag: '2× XP', start: function () { PCQuest.mystery(); },
       thumb: function (g, w, h) {
@@ -1401,6 +1409,7 @@
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + '); Puzzle Rush best ' + D.chess.rush.best + ' in 3 min (' + D.chess.rush.runs + ' rushes, ' + D.chess.rush.total + ' puzzles in all)' + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
@@ -1421,6 +1430,7 @@
       '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
       '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
+      '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div><div><b>' + D.chess.opLearned + '/' + D.chess.opTotal + '</b><small>Openings learned</small></div><div><b>' + D.chess.day.best + '</b><small>Best daily streak' + (D.chess.day.solved ? ' - ' + D.chess.day.solved + ' solved' : '') + '</small></div><div><b>' + D.chess.rush.best + '</b><small>Best Puzzle Rush' + (D.chess.rush.runs ? ' - ' + D.chess.rush.runs + ' rushes' : '') + '</small></div></div></div>';

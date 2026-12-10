@@ -9,6 +9,10 @@ var PCQuest = (function () {
   var bonus = null;        // game id that pays double XP on its next finished run (Mystery Box)
   var mar = null;          // Arcade Marathon in progress: { list: [{id, name}], i, pts: [], total }
   var MAR_N = 5, MAR_SECS = 60;
+  // v5.53 Marathon Hard: 8 games, 45 seconds each, mini-games start at level 8; unlocked by a 400+ normal Marathon
+  var MAR_HARD = { n: 8, secs: 45, lv: 8, unlock: 400 };
+  function marCfg(hard) { return hard ? { n: MAR_HARD.n, secs: MAR_HARD.secs, lv: MAR_HARD.lv } : { n: MAR_N, secs: MAR_SECS, lv: 0 }; }
+  function hardUnlocked(P) { return (P.marBest || 0) >= MAR_HARD.unlock || (P.marHardRuns || 0) > 0; }
   var ORES = ['coal', 'iron', 'gold', 'diamond', 'ember'];
   var MAX_LEVEL = 99;
 
@@ -206,11 +210,12 @@ var PCQuest = (function () {
     if (mar && r.final && mar.list[mar.i] && mar.list[mar.i].id === r.game) {
       var gold = (MEDALS[r.game] || [0, 0, 1000])[2], mp = Math.min(100, Math.round((r.score || 0) / gold * 100));
       mar.pts.push(mp); mar.total += mp;
-      out.mar = { i: mar.i + 1, n: mar.list.length, pts: mp, total: mar.total, done: mar.i + 1 >= mar.list.length, next: mar.list[mar.i + 1] ? mar.list[mar.i + 1].name : null };
+      out.mar = { hard: !!mar.hard, i: mar.i + 1, n: mar.list.length, pts: mp, total: mar.total, done: mar.i + 1 >= mar.list.length, next: mar.list[mar.i + 1] ? mar.list[mar.i + 1].name : null };
       if (out.mar.done) {
         add('Marathon finished', 40 + Math.round(mar.total / 4), 'gold');
         var prize = { coal: 1 + Math.floor(mar.total / 60) }; if (mar.total >= 120) prize.iron = 1; if (mar.total >= 200) prize.gold = 1; if (mar.total >= 320) prize.diamond = 1;
-        grant(prize); out.mar.prize = prize; out.mar.best = Math.max(P.marBest || 0, mar.total); out.mar.record = mar.total > (P.marBest || 0); P.marBest = out.mar.best; P.marRuns = (P.marRuns || 0) + 1;
+        if (mar.hard) { prize.diamond = (prize.diamond || 0) + (mar.total >= 500 ? 2 : 1); grant(prize); out.mar.prize = prize; out.mar.hard = true; out.mar.best = Math.max(P.marHardBest || 0, mar.total); out.mar.record = mar.total > (P.marHardBest || 0); P.marHardBest = out.mar.best; P.marHardRuns = (P.marHardRuns || 0) + 1; }
+        else { grant(prize); out.mar.prize = prize; out.mar.best = Math.max(P.marBest || 0, mar.total); out.mar.record = mar.total > (P.marBest || 0); P.marBest = out.mar.best; P.marRuns = (P.marRuns || 0) + 1; }
       }
     }
     var T = P.today, found = 0;
@@ -263,24 +268,26 @@ var PCQuest = (function () {
     h += '</div>';
     if (out.mar) {
       var m = out.mar;
-      h += '<div class="xpbox marbox"><div class="xphead"><span class="lvbadge">MARATHON ' + m.i + '/' + m.n + '</span><span class="xptot">' + m.pts + ' pts</span></div>' + bar(m.total, m.n * 100) +
+      h += '<div class="xpbox marbox"><div class="xphead"><span class="lvbadge">MARATHON ' + (m.hard ? 'HARD ' : '') + m.i + '/' + m.n + '</span><span class="xptot">' + m.pts + ' pts</span></div>' + bar(m.total, m.n * 100) +
         '<div class="xpnote">Total ' + m.total + ' / ' + m.n * 100 + '</div>' +
-        (m.done ? '<div class="xpline gold"><span>' + (m.record ? '★ New marathon record! ★' : 'Marathon complete! Best ' + m.best) + '</span></div><div class="ores">' + oreRow(m.prize) + '</div>'
+        (m.done ? '<div class="xpline gold"><span>' + (m.record ? '★ New ' + (m.hard ? 'Marathon Hard' : 'marathon') + ' record! ★' : (m.hard ? 'Marathon Hard' : 'Marathon') + ' complete! Best ' + m.best) + '</span></div><div class="ores">' + oreRow(m.prize) + '</div>'
           : '<div class="xpline"><span>Up next</span><span>' + m.next + '</span></div>') + '</div>';
     }
     return h;
   }
 
   // ---------- Arcade Marathon: five random quick games, 60 seconds each ----------
-  function marathonStart() {
-    var pool = api.games().filter(function (g) { return g.mar; }), list = [];
-    while (list.length < MAR_N && pool.length) list.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-    mar = { list: list, i: 0, pts: [], total: 0 }; bonus = null;
-    api.toast('Marathon! ' + MAR_N + ' games, ' + MAR_SECS + ' seconds each', 2600);
+  function marathonStart(hard) {
+    var cfg = marCfg(hard === true);
+    if (hard === true && !hardUnlocked(prog())) { api.toast('Score ' + MAR_HARD.unlock + ' in an Arcade Marathon to unlock Marathon Hard!', 3000); return; }
+    var pool = api.games().filter(function (g) { return g.mar && !g.twoP; }), list = [];
+    while (list.length < cfg.n && pool.length) list.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    mar = { list: list, i: 0, pts: [], total: 0, hard: hard === true, secs: cfg.secs, lv: cfg.lv }; bonus = null;
+    api.toast((hard === true ? 'Marathon HARD! ' : 'Marathon! ') + cfg.n + ' games, ' + cfg.secs + ' seconds each' + (cfg.lv ? ', starting at level ' + cfg.lv : ''), 2600);
     api.startGame(list[0].id);
   }
   // what the cabinet should do for this game: null (normal play) or { limit, label }
-  function marathonFor(id) { return mar && mar.list[mar.i] && mar.list[mar.i].id === id ? { limit: MAR_SECS, label: (mar.i + 1) + '/' + mar.list.length } : null; }
+  function marathonFor(id) { return mar && mar.list[mar.i] && mar.list[mar.i].id === id ? { limit: mar.secs || MAR_SECS, label: (mar.hard ? 'H ' : '') + (mar.i + 1) + '/' + mar.list.length, lv: mar.lv || 0 } : null; }
   // after a marathon game's game-over card: id of the next game, or null when the marathon is finished
   function marathonNext() { if (!mar) return null; mar.i++; if (mar.i >= mar.list.length) { mar = null; return null; } return mar.list[mar.i].id; }
 
@@ -457,9 +464,9 @@ var PCQuest = (function () {
     bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
-    marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
+    marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
