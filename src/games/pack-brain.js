@@ -2,6 +2,70 @@
 (function () {
   'use strict';
   var R = PCMini.reg;
+  // v5.34 stronger Rumble for strong players: real game-tree search in Four in a Row (level 4+) and Flip Stones (level 3+)
+  var AI = (function () {
+    var C = 7, Rw = 6, ORD = [3, 2, 4, 1, 5, 0, 6];
+    function rowFor(b, col) { for (var r = Rw - 1; r >= 0; r--) if (!b[r * C + col]) return r; return -1; }
+    function won(b, who) {
+      var D = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (var y = 0; y < Rw; y++) for (var x = 0; x < C; x++) if (b[y * C + x] === who) for (var d = 0; d < 4; d++) {
+        var k = 1; for (; k < 4; k++) { var nx = x + D[d][0] * k, ny = y + D[d][1] * k; if (nx < 0 || ny < 0 || nx >= C || ny >= Rw || b[ny * C + nx] !== who) break; }
+        if (k === 4) return true;
+      }
+      return false;
+    }
+    function score(b, who) {        // open windows of four: more of your own blocks in a window = better
+      var s = 0, D = [[1, 0], [0, 1], [1, 1], [1, -1]], W = [0, 1, 8, 60];
+      for (var y = 0; y < Rw; y++) for (var x = 0; x < C; x++) for (var d = 0; d < 4; d++) {
+        var ex = x + D[d][0] * 3, ey = y + D[d][1] * 3; if (ex < 0 || ex >= C || ey < 0 || ey >= Rw) continue;
+        var me = 0, op = 0; for (var k = 0; k < 4; k++) { var v = b[(y + D[d][1] * k) * C + x + D[d][0] * k]; if (v === who) me++; else if (v) op++; }
+        if (!op && me < 4) s += W[me]; else if (!me && op < 4) s -= W[op];
+      }
+      for (var r = 0; r < Rw; r++) { if (b[r * C + 3] === who) s += 3; else if (b[r * C + 3]) s -= 3; }
+      return s;
+    }
+    function nm(b, depth, a, be, who) {
+      var full = true;
+      for (var i = 0; i < ORD.length; i++) {
+        var col = ORD[i], r = rowFor(b, col); if (r < 0) continue; full = false;
+        b[r * C + col] = who; var v = won(b, who) ? 10000 + depth : depth <= 1 ? score(b, who) : -nm(b, depth - 1, -be, -a, 3 - who); b[r * C + col] = 0;
+        if (v > a) a = v; if (a >= be) break;
+      }
+      return full ? 0 : a;
+    }
+    function c4Best(b, who, depth) {
+      b = b.slice(); var best = -1, bv = -1e9;
+      ORD.forEach(function (col) { var r = rowFor(b, col); if (r < 0) return; b[r * C + col] = who; var v = won(b, who) ? 1e6 : depth <= 1 ? score(b, who) : -nm(b, depth - 1, -1e9, 1e9, 3 - who); b[r * C + col] = 0; if (v > bv) { bv = v; best = col; } });
+      return best;
+    }
+    // Flip Stones on a 6x6 board (index = y * 6 + x); corners are gold, squares next to a corner are risky
+    var N = 6, D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    var WT = [50, -10, 6, 6, -10, 50, -10, -18, 1, 1, -18, -10, 6, 1, 2, 2, 1, 6, 6, 1, 2, 2, 1, 6, -10, -18, 1, 1, -18, -10, 50, -10, 6, 6, -10, 50];
+    function flips(b, i, who) {
+      if (b[i]) return []; var x = i % N, y = Math.floor(i / N), out = [];
+      D8.forEach(function (d) { var line = [], nx = x + d[0], ny = y + d[1]; while (nx >= 0 && ny >= 0 && nx < N && ny < N && b[ny * N + nx] === 3 - who) { line.push(ny * N + nx); nx += d[0]; ny += d[1]; } if (line.length && nx >= 0 && ny >= 0 && nx < N && ny < N && b[ny * N + nx] === who) out = out.concat(line); });
+      return out;
+    }
+    function rvMoves(b, who) { var m = []; for (var i = 0; i < N * N; i++) { var f = flips(b, i, who); if (f.length) m.push({ i: i, f: f }); } return m; }
+    function rvEval(b, who) { var s = 0; for (var i = 0; i < N * N; i++) if (b[i] === who) s += WT[i] + 1; else if (b[i]) s -= WT[i] + 1; return s + 3 * (rvMoves(b, who).length - rvMoves(b, 3 - who).length); }
+    function rvApply(b, m, who) { var nb = b.slice(); nb[m.i] = who; m.f.forEach(function (j) { nb[j] = who; }); return nb; }
+    function rvNm(b, depth, a, be, who) {
+      var ms = rvMoves(b, who);
+      if (!ms.length) { if (!rvMoves(b, 3 - who).length) { var d = 0; b.forEach(function (v) { if (v === who) d++; else if (v) d--; }); return d * 1000; } return -rvNm(b, depth - 1, -be, -a, 3 - who); }
+      if (depth <= 0) return rvEval(b, who);
+      ms.sort(function (p, q) { return WT[q.i] - WT[p.i]; });
+      for (var i = 0; i < ms.length; i++) { var v = -rvNm(rvApply(b, ms[i], who), depth - 1, -be, -a, 3 - who); if (v > a) a = v; if (a >= be) break; }
+      return a;
+    }
+    function rvBest(b, who, depth) {
+      var ms = rvMoves(b, who), best = null, bv = -1e9;
+      ms.sort(function (p, q) { return WT[q.i] - WT[p.i]; });
+      ms.forEach(function (m) { var v = -rvNm(rvApply(b, m, who), depth - 1, -1e9, 1e9, 3 - who); if (v > bv) { bv = v; best = m; } });
+      return best;
+    }
+    return { c4Best: c4Best, c4Won: won, rvBest: rvBest, rvMoves: rvMoves };
+  })();
+  if (typeof window !== 'undefined') window.PCBrainAI = AI;
 
   // ---------- Four in a Row: you (gold) against Rumble (magma) ----------
   R({
@@ -28,6 +92,7 @@
       }
       function tryMove(b, col, who) { var r = rowFor(b, col); if (r < 0) return null; var nb = b.slice(); nb[r * COLS + col] = who; return nb; }
       function cpuPick() {
+        if (c.level >= 4) return AI.c4Best(bd, 2, Math.min(7, c.level + 1));   // v5.34: from level 4 Rumble looks 5-7 moves ahead
         var ok = []; for (var col = 0; col < COLS; col++) if (rowFor(bd, col) >= 0) ok.push(col);
         var i, nb;
         for (i = 0; i < ok.length; i++) { nb = tryMove(bd, ok[i], 2); if (winAt(nb, 2)) return ok[i]; }
@@ -64,6 +129,7 @@
           if (drop) piece(g, drop.who, OX + drop.col * CS + 4, OY + Math.min(drop.y, drop.row) * CS + 4, CS - 8);
           c.mon(g, 'rumble', W - 46, 30, 30, 1); c.block(g, T.MAGMA, W - 70, 38, 16); c.hero(g, 12, 30, 30, 'right', 0); piece(g, 1, 46, 38, 16);
           c.ctext(g, turn === 1 ? 'YOUR TURN' : 'RUMBLE THINKS...', W / 2, 40, 1, turn === 1 ? '#7dff8a' : '#ff9a5a');
+          if (c.level >= 4) c.ctext(g, 'RUMBLE IS PLAYING HARD', W / 2, 54, 1, '#ff5a8a');
         }
       };
     }
@@ -71,7 +137,7 @@
 
   // ---------- Flip Stones: trap Rumble's blocks between yours to flip them ----------
   R({
-    id: 'reversi', name: 'Flip Stones', cat: 'brain', medals: [300, 1200, 3000], music: 'forest',
+    id: 'reversi', name: 'Flip Stones', cat: 'brain', medals: [300, 1200, 4000], music: 'forest',
     blurb: 'Place a diamond so Rumble\'s magma blocks are trapped in a line between two of yours — they all flip!',
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -107,6 +173,7 @@
           if (wait > 0) { wait -= dt; if (wait <= 0 && !c.done) setup(); return; }
           if (turn !== 2) return; think -= dt; if (think > 0) return;
           var m = moves(2); if (!m.length) { nextTurn(2); return; }
+          if (c.level >= 3) { var bm = AI.rvBest(bd, 2, Math.min(5, c.level)); play(bm.i, 2); nextTurn(2); return; }   // v5.34: from level 3 Rumble searches 3-5 moves ahead
           var smart = Math.min(1, 0.35 + c.level * 0.2);
           m.forEach(function (o) { o.s = o.f.length + (Math.random() < smart ? WT[o.i] * 2 : 0) + Math.random() * 2; }); m.sort(function (a, b) { return b.s - a.s; });
           play(m[0].i, 2); nextTurn(2);
