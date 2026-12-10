@@ -3522,11 +3522,16 @@ var PCQuest = (function () {
   // v5.7 Weekly Challenge: one game a week (Monday to Sunday) with a big target and a big prize
   var WEEK_XP = 300, WEEK_ORE = { diamond: 2, ember: 1 };
   function weekKey(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return dayKey(m); }
+  function weekTarget(best) {        // best x 1.15, rounded up to a tidy number (nearest 10, 50 or 100 by size)
+    var t = Math.round(best * 115) / 100, step = t >= 10000 ? 100 : t >= 1000 ? 50 : 10;
+    return Math.ceil(t / step) * step;
+  }
   function rollWeek(key, games, bests) {
     var pool = games.filter(function (g) { return MEDALS[g.id] && !g.twoP; }); if (!pool.length) return null;
     var g = pool[hash('week' + key) % pool.length], m = MEDALS[g.id], best = bests[g.id] || 0;
-    var n = best >= m[1] * 1.2 ? m[2] : m[1];                  // Silver, or Gold once he's already well past Silver
-    return { key: key, game: g.id, name: g.name, n: n, done: false };
+    var n = best >= m[1] * 1.2 ? m[2] : m[1], pb = false;      // Silver, or Gold once he's already well past Silver
+    if (best >= m[2]) { n = weekTarget(best); pb = true; }      // v5.41: already past Gold - beat your own best by 15%
+    return { key: key, game: g.id, name: g.name, n: n, pb: pb, done: false };
   }
   function ensureWeek(P) {
     var key = weekKey(new Date());
@@ -3716,7 +3721,7 @@ var PCQuest = (function () {
     var W = ensureWeek(P);
     if (W) {
       var wb = allBests()[W.game] || 0, left = 7 - ((new Date().getDay() + 6) % 7);
-      h += '<div class="panel weekly' + (W.done ? ' done' : '') + '"><h3>⭐ Weekly Challenge <small>' + (W.done ? 'DONE!' : left + ' day' + (left === 1 ? '' : 's') + ' left') + '</small></h3>' +
+      h += '<div class="panel weekly' + (W.done ? ' done' : '') + '"><h3>⭐ ' + (W.pb ? 'Personal Best Challenge' : 'Weekly Challenge') + ' <small>' + (W.done ? 'DONE!' : left + ' day' + (left === 1 ? '' : 's') + ' left') + '</small></h3>' +
         '<div class="quest' + (W.done ? ' done' : '') + '"><span class="q-check">' + (W.done ? '✔' : '⭐') + '</span><span class="q-mid"><b>Score ' + W.n + ' in ' + W.name + '</b>' +
         (W.done ? '' : bar(Math.min(wb, W.n), W.n) + '<small>Your best: ' + wb + '</small>') +
         '<small class="q-rew">+' + WEEK_XP + ' XP ' + oreRow(WEEK_ORE) + '</small></span>' +
@@ -3781,7 +3786,7 @@ var PCQuest = (function () {
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek }
+    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
@@ -12490,7 +12495,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.40.0';
+  var VERSION = '5.41.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
