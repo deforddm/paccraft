@@ -80,5 +80,65 @@ var sa = {};
 ok(D.recordAtc(sa, 40, true) === true && sa.darts.atc === 40 && D.recordAtc(sa, 45, true) === false && sa.darts.atc === 40 && D.recordAtc(sa, 33, true) === true && sa.darts.atc === 33, 'best around-the-clock keeps the fewest darts');
 ok(D.recordAtc(sa, 99, false) === false && sa.darts.atc === 33 && sa.darts.atcRuns === 4 && sa.darts.games === 0, 'an unfinished run counts as a run, not a game');
 ok(D.atcPoints(21, 30, true) === 21 * 50 + 300 && D.atcPoints(10, 99, false) === 500 && D.atcPoints(21, 80, true) === 1050, 'around-the-clock points');
+// v6.4 CRICKET
+var SC = function (n, m) { return { n: n, mult: m || 1, pts: n * (m || 1) }; };
+ok(D.crMarks(SC(20, 3)).t === 20 && D.crMarks(SC(20, 3)).m === 3 && D.crMarks(SC(15, 2)).m === 2 && D.crMarks({ n: 50 }).t === 25 && D.crMarks({ n: 50 }).m === 2 && D.crMarks({ n: 25 }).m === 1, 'marks: trebles 3, doubles 2, bullseye 2 bull marks');
+ok(D.crMarks(SC(14, 3)) === null && D.crMarks({ n: 0 }) === null && D.crMarks(null) === null, 'numbers under 15 and misses give no marks');
+var C = [D.crPlayer(), D.crPlayer()];
+ok(D.CRICKET.length === 7 && D.CRICKET.every(function (t) { return C[0].marks[t] === 0; }), 'seven targets start open');
+var r1 = D.crApply(C, 0, SC(20, 2)); ok(r1.used === 2 && r1.pts === 0 && !r1.closed && C[0].marks[20] === 2, 'two marks, no points yet');
+var r2 = D.crApply(C, 0, SC(20, 3)); ok(r2.closed && r2.used === 1 && r2.pts === 40 && C[0].pts === 40 && C[0].marks[20] === 3, 'closing with extra marks scores the extras');
+D.crApply(C, 1, SC(20, 3));
+var r3 = D.crApply(C, 0, SC(20, 3)); ok(r3.pts === 0 && C[0].pts === 40, 'no points on a number the other player has closed');
+ok(C[0].darts === 3 && C[1].darts === 1, 'darts are counted');
+ok(D.crSym(0) === '' && D.crSym(1) === '/' && D.crSym(2) === 'X' && D.crSym(5) === 'O', 'mark symbols');
+// winning needs every target closed and at least as many points
+var W2 = [D.crPlayer(), D.crPlayer()]; D.CRICKET.forEach(function (t) { W2[0].marks[t] = 3; });
+W2[1].pts = 10; ok(D.crWinner(W2) === -1, 'all closed but behind is not a win yet');
+W2[0].pts = 10; ok(D.crWinner(W2) === 0, 'all closed and level wins');
+W2[0].pts = 0; W2[1].pts = 0; W2[0].marks[25] = 2; ok(D.crWinner(W2) === -1, 'one bull mark short is not a win');
+// out of turns: points, then marks, else a tie
+var L = [D.crPlayer(), D.crPlayer()]; ok(D.crLimitWinner(L) === 2, 'empty boards tie');
+L[1].marks[18] = 2; ok(D.crLimitWinner(L) === 1, 'more marks wins when points are level');
+L[0].pts = 15; ok(D.crLimitWinner(L) === 0, 'more points wins first');
+// Rumble's aim: highest open target; scores when behind on a number only he has closed
+var A = [D.crPlayer(), D.crPlayer()];
+ok(D.crAim(A, 1).n === 20 && D.crAim(A, 1).ring === 'T', 'starts on treble 20');
+A[1].marks[20] = 3; ok(D.crAim(A, 1).n === 19, 'moves on to 19 once 20 is closed');
+A[0].pts = 30; ok(D.crAim(A, 1).n === 20, 'behind on points: scores on his closed 20');
+A[0].marks[20] = 3; ok(D.crAim(A, 1).n === 19, 'not on a number both have closed');
+D.CRICKET.forEach(function (t) { A[1].marks[t] = 3; A[0].marks[t] = t === 25 ? 0 : 3; }); ok(D.crAim(A, 1).ring === 'BULL', 'all closed and behind: scores on the open bull');
+// seeded games: every game ends, HARD beats EASY, and a steady player with the sway can beat HARD but not always
+function crGame(h0, h1, seed, human) {
+  var rnd = seeded(seed), P2 = [D.crPlayer(), D.crPlayer()], w = -1, turns = 0;
+  while (w < 0 && turns < D.CR_TURNS * 2) {
+    var who = turns % 2;
+    for (var i = 0; i < 3 && w < 0; i++) {
+      var t;
+      if (human && who === 0) { var a = D.crAim(P2, 0), q = D.targetPoint(a.n, a.ring, R), dr = D.drift(rnd() * 100); t = { x: q.x + dr.x + D.gauss(rnd) * 5, y: q.y + dr.y + D.gauss(rnd) * 5 }; }
+      else t = D.crThrow(P2, who, who ? h1 : h0, rnd, R);
+      D.crApply(P2, who, D.score(t.x, t.y, R)); w = D.crWinner(P2);
+    }
+    turns++;
+  }
+  return { w: w < 0 ? D.crLimitWinner(P2) : w, limit: w < 0, darts: P2[0].darts };
+}
+var hvE = 0, hardClosed = 0, hd = 0, youH = 0, youE = 0;
+for (var cg = 0; cg < 100; cg++) {
+  var a1 = crGame(true, false, 300 + cg); if (a1.w === 0) hvE++; if (!a1.limit) { hardClosed++; hd += a1.darts; }
+  if (crGame(null, true, 500 + cg, true).w === 0) youH++;
+  if (crGame(null, false, 700 + cg, true).w === 0) youE++;
+}
+ok(hvE >= 90, 'HARD Rumble beats EASY Rumble (' + hvE + '/100)');
+ok(hardClosed >= 95 && hd / hardClosed < 45, 'HARD closes out in ' + (hd / hardClosed).toFixed(1) + ' darts');
+ok(youH >= 25 && youH <= 70, 'a steady player beats HARD Rumble some of the time (' + youH + '/100)');
+ok(youE >= 90, 'a steady player nearly always beats EASY (' + youE + '/100)');
+// records
+var cs = {};
+var c1 = D.recordCricket(cs, { win: false, hard: true, darts: 60, pts: 40 });
+var c2 = D.recordCricket(cs, { win: true, hard: true, darts: 33, pts: 80 });
+var c3 = D.recordCricket(cs, { win: true, hard: false, darts: 40, pts: 20 });
+ok(cs.darts.cricket.games === 3 && cs.darts.cricket.wins === 2 && cs.darts.cricket.hardWins === 1 && cs.darts.cricket.fewest === 33 && cs.darts.cricket.best === 80, 'cricket records');
+ok(!c1.newFewest && c2.newFewest && !c3.newFewest && cs.darts.games === 0, 'fewest darts only on a better win; 301 games untouched');
 if (fails) { console.log(fails + ' darts test(s) failed'); process.exit(1); }
-console.log('darts tests passed (around the clock ' + avgRun.toFixed(1) + ' darts, HARD ' + he.toFixed(1) + ' / EASY ' + ee.toFixed(1) + ' darts for 301, best HARD turn ' + hb + ', perfect worst ' + worst + ')');
+console.log('darts tests passed (cricket: you beat HARD ' + youH + '/100, around the clock ' + avgRun.toFixed(1) + ' darts, HARD ' + he.toFixed(1) + ' / EASY ' + ee.toFixed(1) + ' darts for 301, best HARD turn ' + hb + ', perfect worst ' + worst + ')');
