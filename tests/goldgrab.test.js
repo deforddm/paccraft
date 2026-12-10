@@ -16,4 +16,10 @@ var ladder = walled.slice(); ladder[13] = '......H#........'; ladder[12] = '....
 if (!C(ladder).ok) bad('ladder over the wall makes it reachable ' + JSON.stringify(C(ladder)));
 if (C(b.slice(0, 15)).ok || C(b.map(function (r) { return r.replace('.', 'Z'); })).ok) bad('bad size / tile rejected');
 var many = b.slice(); many[10] = 'EEEEE...........'; if (C(many).ok) bad('too many mudges rejected');
+// v5.48 share codes
+var code = G.stageCode(ladder), back = G.readStageCode(code);
+if (!(code.indexOf('GG1:') === 0 && code.length < 200 && back && back.join('') === ladder.join(''))) bad('share code round trip (' + code.length + ' chars)');
+if (G.readStageCode(code.replace('GG1:', 'GG2:')) || G.readStageCode(code.slice(0, code.length - 3)) || G.readStageCode('GG1:Z') || G.readStageCode('') || G.readStageCode(null)) bad('broken codes rejected');
+if (G.readStageCode(G.stageCode(walled))) bad('a code for an unplayable stage is rejected');
+if (!G.readStageCode(' ' + code.slice(0, 20) + '\n' + code.slice(20) + ' ')) bad('spaces and line breaks in a pasted code are ignored');
 console.log(fails ? fails + ' FAILED' : 'gold grab tests passed (' + G.levels + ' stages + builder checks)'); process.exit(fails ? 1 : 0);
