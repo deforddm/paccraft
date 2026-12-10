@@ -11031,6 +11031,21 @@ var PCMini = (function () {
     }
     return worst;
   }
+  // v5.46 coach: st is the position right after the player's move, opponent to move. Returns the name of the piece on sq
+  // if the opponent can take it and come out ahead (it is not defended, or a cheaper piece can take it), else null.
+  var PNAME = { n: 'KNIGHT', b: 'BISHOP', r: 'ROOK', q: 'QUEEN', p: 'PAWN' };
+  function hanging(st, sq) {
+    var p = st.b[sq]; if (!p || p.toLowerCase() === 'k' || VAL[p.toLowerCase()] < 300) return null;
+    var caps = legal(st).filter(function (m) { return m.to === sq; }); if (!caps.length) return null;
+    var v = VAL[p.toLowerCase()];
+    for (var i = 0; i < caps.length; i++) {
+      var attacker = st.b[caps[i].from].toLowerCase();
+      if (VAL[attacker] < v) return PNAME[p.toLowerCase()];                     // a cheaper piece wins it
+      var after = make(st, caps[i]);
+      if (!legal(after).some(function (m) { return m.to === sq; })) return PNAME[p.toLowerCase()];   // nobody can take back
+    }
+    return null;
+  }
   function sqName(s) { return 'abcdefgh'[s & 7] + (8 - (s >> 3)); }
   // v5.27 puzzles: moves that mate at once, and first moves that force mate next turn whatever the reply
   function mateMoves(st) { return legal(st).filter(function (m) { var n = make(st, m); return !legal(n).length && inCheck(n); }); }
@@ -11063,7 +11078,7 @@ var PCMini = (function () {
     var expect = 1 / (1 + Math.pow(10, (opp - r) / 400)), k = games < 10 ? 40 : 24;
     return Math.max(100, Math.round(r + k * (score - expect)));
   }
-  var engine = { mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  var engine = { hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -11157,7 +11172,10 @@ var PCMini = (function () {
         var res = E.status(st);
         if (res) { finish(res, st.turn); return; }
         if (E.inCheck(st)) { c.say('CHECK!', null, 0.9); c.buzz([20, 30, 20]); }
-        if (mode === 1 && st.turn !== me) think = 0.45;
+        if (mode === 1 && st.turn !== me) {
+          think = 0.45;
+          if (who === me && lv <= 1 && coachOn()) { var hp = E.hanging(st, m.to); if (hp) { c.say('CAREFUL!', 'YOUR ' + hp + ' CAN BE TAKEN', 1.8); think = 1.8; c.fx('nope'); } }   // v5.46 coach tip
+        }
       }
       function sqAt(x, y) { var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); return cx >= 0 && cx < 8 && cy >= 0 && cy < 8 ? vs(cy * 8 + cx) : -1; }
       var undoY = OY + 8 * CS + 6;
@@ -11220,10 +11238,12 @@ var PCMini = (function () {
         });
       }
       var chooseSide = function (y) { return y >= 352 && y <= 384; };
+      function coachOn() { return !(DM && DM.hard.coach === false); }   // v5.46: coach tips on Easy and Medium, on unless switched off
       return {
         tap: function (x, y) {
           if (!mode) {
             if (chooseSide(y)) { me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return; }
+            if (y >= 388 && y <= 412) { if (DM) DM.hard.coach = !coachOn(); c.fx('click'); return; }
             var hit = null; btns().forEach(function (b) { if (y >= b.y && y <= b.y + 40 && x > 24 && x < W - 24) hit = b; });
             if (hit) { mode = hit.m; lv = hit.lv; if (DM) { DM.last.chess = mode; DM.hard.chess = lv; DM.hard.chessSide = me; } c.fx('click'); begin(); }
             return;
@@ -11254,6 +11274,7 @@ var PCMini = (function () {
             c.ctext(g, 'VS RUMBLE YOU PLAY: ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 2, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
             c.ctext(g, 'TAP TO SWAP', W / 2, 372, 1, '#888');
             g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 32, 356, 24, 24);
+            g.fillStyle = '#2a2236'; g.fillRect(24, 390, W - 48, 20); c.ctext(g, 'COACH TIPS ON EASY AND MEDIUM: ' + (coachOn() ? 'ON' : 'OFF'), W / 2, 396, 1, coachOn() ? '#7dff8a' : '#888');
             return;
           }
           if (rev) { drawRev(g); return; }
@@ -12547,7 +12568,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.45.0';
+  var VERSION = '5.46.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
