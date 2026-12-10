@@ -444,6 +444,10 @@ var PCQuest = (function () {
       return { game: 'chessday', title: 'Daily Puzzle', sub: st ? 'Keep your ' + st + '-day streak going!' : 'A new chess puzzle is waiting' };
     }
     if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
+    // v5.56: point him at the newer modes once
+    if (hardUnlocked(P) && !(P.marHardRuns > 0)) return { game: 'marhard', title: 'Marathon Hard', sub: 'Unlocked! 8 games, 45 seconds each, from level 8' };
+    var pl0 = (s.stats && s.stats.plays) || {}, rb = (s.chessRush && s.chessRush.best) || 0;
+    if (has.chessrush && (!(pl0.chessrush > 0) || rb < 10)) return { game: 'chessrush', title: 'Puzzle Rush', sub: rb ? 'Your best is ' + rb + ' - can you solve 10 in 3 minutes?' : 'How many mates can you find in 3 minutes?' };
     var best = null;
     games.forEach(function (g) {
       var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
@@ -458,7 +462,7 @@ var PCQuest = (function () {
       for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
     }
     if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
-    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen'].indexOf(g.id) < 0; });
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush'].indexOf(g.id) < 0; });
     if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
     return null;
   }

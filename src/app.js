@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.55.0';
+  var VERSION = '5.56.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -482,7 +482,7 @@
   $('hub-craft').addEventListener('click', function () { A.play('click'); craftThen = null; show('craft'); });
   $('hub-hero').addEventListener('click', function () { A.play('click'); show('hero'); });
   $('hub-level').addEventListener('click', function () { A.play('click'); show('quests'); });
-  $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else PCCab.start(id); });
+  $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else if (id === 'marhard') PCQuest.marathonStart(true); else PCCab.start(id); });   // v5.56 marhard
   $('hub-settings').addEventListener('click', function () { A.play('click'); show('settings'); });
 
   // ================= play / level select =================
