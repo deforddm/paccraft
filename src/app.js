@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.78.0';
+  var VERSION = '5.79.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,8 +346,8 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.78', WHATS_NEW = [
-    ['⛳', 'Block Golf', 'NEW! Nine holes of mini golf - can you beat par?', 'golf'],
+  var WN_KEY = '5.79', WHATS_NEW = [
+    ['⛳', 'Block Golf', 'NEW! 18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
     ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
     ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart'],
@@ -1439,6 +1439,7 @@
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
     var bw = save.stats && save.stats.bowl; if (bw && bw.games) L.push('Block Bowling: best ' + bw.best + ', average ' + Math.round(bw.total / bw.games) + ' over ' + bw.games + ' games, longest strike run ' + bw.run);   // v5.77
     var gf = save.stats && save.stats.golf; if (gf && (gf.rounds || gf.holes.length)) L.push('Block Golf (course par ' + (window.PCGolf ? PCGolf.PAR : 27) + '): best round ' + (gf.best || 'none yet') + ', ' + gf.rounds + ' rounds, ' + gf.aces + ' holes in one, best per hole ' + gf.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.78
+    var gb = save.stats && save.stats.golfB; if (gb && (gb.rounds || gb.holes.length)) L.push('Block Golf back nine (par ' + (window.PCGolf ? PCGolf.BACK_PAR : 26) + '): best round ' + (gb.best || 'none yet') + ', ' + gb.rounds + ' rounds, ' + gb.aces + ' holes in one, best per hole ' + gb.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.79
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
