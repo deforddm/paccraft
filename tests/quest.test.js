@@ -205,7 +205,8 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('turkey').test({ stats: { bowl: { run: 3 } } }, P0) && !T('turkey').test({ stats: { bowl: { run: 2 } } }, P0) && !T('turkey').test({}, P0), 'turkey trophy');
   ok(T('ace').test({ stats: { golf: { aces: 1 } } }, P0) && !T('ace').test({ stats: { golf: { aces: 0 } } }, P0) && !T('ace').test({}, P0) && T('ace').test({ stats: { golfB: { aces: 2 } } }, P0), 'ace trophy');
-  ok(T('golfpro').test({ stats: { golf: { best: 26 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 27 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 0 } } }, P0) && T('golfpro').test({ stats: { golfB: { best: 20 } } }, P0) && !T('golfpro').test({ stats: { golfB: { best: 26 } } }, P0), 'golf pro trophy'); }
+  ok(T('golfpro').test({ stats: { golf: { best: 26 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 27 } } }, P0) && !T('golfpro').test({ stats: { golf: { best: 0 } } }, P0) && T('golfpro').test({ stats: { golfB: { best: 20 } } }, P0) && !T('golfpro').test({ stats: { golfB: { best: 26 } } }, P0), 'golf pro trophy');
+  ok(T('poolshark').test({ stats: { pool: { best: 3 } } }, P0) && !T('poolshark').test({ stats: { pool: { best: 2 } } }, P0) && !T('poolshark').test({}, P0), 'pool shark trophy'); }
 // v5.63 What's new pop-up
 { const D = R.whatsNewDue;
   ok(D({}, '5.63', true) === 'show' && D({ seenVersion: '5.40' }, '5.63', true) === 'show', 'shown once to players with progress');
