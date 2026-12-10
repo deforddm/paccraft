@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.11.0';
+  var VERSION = '5.12.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -324,6 +324,22 @@
       } }
   ];
   var thumbCache = {};
+  // v5.12 daily gift: a small ore chest on the first visit each day; a visit streak makes it bigger (tops out at day 7)
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function giftFor(day) { var c = { coal: 2 + day, iron: 1 + Math.floor(day / 2) }; if (day >= 3) c.gold = day >= 5 ? 2 : 1; if (day >= 7) c.diamond = 1; return c; }
+  var giftTries = 0;
+  function dailyGift() {
+    var t = today(); if (save.stats.giftDay === t) return;
+    if (!$('modal').hidden || current !== 'hub') { if (giftTries++ < 20) setTimeout(dailyGift, 1500); return; }   // wait for other pop-ups to close
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    var yk = y.getFullYear() + '-' + ('0' + (y.getMonth() + 1)).slice(-2) + '-' + ('0' + y.getDate()).slice(-2);
+    var streak = save.stats.giftDay === yk ? (save.stats.giftStreak || 0) + 1 : 1, day = Math.min(7, streak), gift = giftFor(day);
+    save.stats.giftDay = t; save.stats.giftStreak = streak; persist(true);
+    var list = ['coal', 'iron', 'gold', 'diamond'].filter(function (k) { return gift[k]; }).map(function (k) { return gift[k] + ' ' + k; }).join(', ');
+    modal('🎁 Daily Gift — Day ' + day + '!', 'Welcome back, ' + (save.name || 'Max') + '! Your chest has ' + list + '.' + (day < 7 ? ' Come back tomorrow for an even bigger one!' : ' Max streak — a diamond every day you visit!'), [
+      { label: 'Open it!', cls: 'btn-green', fn: function () { Object.keys(gift).forEach(function (k) { save.ores[k] = (save.ores[k] || 0) + gift[k]; }); persist(true); A.play('extralife'); toast('Ores added to your bag!'); if (current === 'hub') { var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; } } }]);
+  }
+  window.PCDailyGift = giftFor;
   function enterHub() {
     $('hub-hello').textContent = 'Hi, ' + (save.name || 'Max') + '!';
     PCQuest.welcome();   // first visit after the v3.0 update: medals for old high scores + a hello
@@ -414,6 +430,7 @@
     if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
+    dailyGift();
     if (!save.stats.saw55 && PCQuest.level() >= 5) { save.stats.saw55 = 1; persist(); setTimeout(function () { toast('New pets! The Cat' + (PCQuest.level() >= 9 ? ' and the Parrot are' : ' is') + ' waiting on the Hero screen.', 4000); }, 700); }
     if (!hubPetRaf) { hubPetLast = performance.now(); hubPetRaf = requestAnimationFrame(hubPetLoop); }
   }
@@ -1415,7 +1432,7 @@
     quest: function (r) { var out = PCQuest.report(r); out.html = PCQuest.resultHTML(out); return out; },
     marathonFor: function (id) { return PCQuest.marathonFor(id); }, marathonNext: function () { return PCQuest.marathonNext(); },
     celebrate: function (out) { PCQuest.celebrate(out); },
-    save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img,
+    save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img, modal: modal,
     show: function (id) { show(id); }, back: function () { show('hub', true); },
     addOre: function (k, n) { save.ores[k] = (save.ores[k] || 0) + n; persist(); },
     isCab: function () { return current === 'cab'; }

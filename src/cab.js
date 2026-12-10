@@ -123,8 +123,23 @@ var PCCab = (function () {
   }
 
   // ---------- lifecycle ----------
-  function start(id) {
+  // v5.12 how-to-play card the first time each cabinet is opened (not during a marathon)
+  function howTo(def) {
+    var c = def.controls || {}, bits = [];
+    if (c.dpad === 'lr') bits.push('Joystick: left and right'); else if (c.dpad) bits.push('Joystick: move');
+    if (c.a) bits.push('Green button: ' + c.a); if (c.b) bits.push('Blue button: ' + c.b);
+    if (!c.dpad && !c.a && !c.b) bits.push('Tap and swipe on the game');
+    return def.blurb + '  ·  ' + bits.join('  ·  ');
+  }
+  function start(id, ready) {
     var def = games[id]; if (!def) return;
+    var sv = api.save(); sv.stats.seenHow = sv.stats.seenHow || {};
+    var played = (sv.stats.plays && sv.stats.plays[id]) || sv.hi[id];   // games he already knows skip the card
+    if (!ready && !played && !sv.stats.seenHow[id] && api.modal && !(api.marathonFor && api.marathonFor(id))) {
+      sv.stats.seenHow[id] = 1; api.persist();
+      api.modal('How to play ' + def.name, howTo(def), [{ label: 'Play!', cls: 'btn-green', fn: function () { start(id, true); } }]);
+      return;
+    }
     stop();
     var save = api.save();
     var ctx = {
