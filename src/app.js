@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.29.0';
+  var VERSION = '5.30.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1389,7 +1389,7 @@
     var D = statsData(), L = [];
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
-    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0));
+    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3);
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
@@ -1409,7 +1409,7 @@
       '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
       '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
-      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best</small></div></div>' +
+      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div></div></div>';
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
