@@ -51,4 +51,14 @@ ok(E.rate(800, 1500, 1, 0) > E.rate(800, 600, 1, 0), 'beating Expert pays more t
 ok(E.rate(1200, 600, 1, 20) - 1200 < 3 && E.rate(1200, 600, 1, 20) >= 1200, 'beating a much weaker level barely moves you');
 ok(E.rate(110, 1500, 0, 0) >= 100, 'rating never drops below 100');
 ok(E.RUMBLE_R.join() === '600,900,1200,1500', 'Rumble level ratings');
+// v5.31 Opening School: every line is legal from the start, Max's side ends the line, names fit the font
+require('../src/games/pack-v531.js');
+const OP = global.window && window.PCOpenings ? window.PCOpenings : globalThis.PCOpenings;
+ok(OP && OP.OPEN.length >= 10, 'at least 10 openings');
+OP.OPEN.forEach(o => {
+  ok(OP.playLine(E, o), o[0] + ' is a legal line');
+  const n = OP.lineMoves(o).length;
+  ok(((n - 1) % 2 === 0) === (o[1] === 'w'), o[0] + ' ends on the learner\'s move');
+  ok(/^[A-Z0-9 .:!?\/-]+$/.test(o[0] + o[3]) && o[3].length <= 50, o[0] + ' text fits the pixel font');
+});
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
