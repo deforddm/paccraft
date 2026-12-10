@@ -3477,6 +3477,7 @@ var PCQuest = (function () {
     { id: 'turkey', name: 'Turkey!', desc: '3 strikes in a row in Block Bowling', xp: 400, test: function (s) { return !!(s.stats && s.stats.bowl && s.stats.bowl.run >= 3); } },   // v5.77
     { id: 'ace', name: 'Hole in One!', desc: 'Make a hole in one in Block Golf', xp: 300, test: function (s) { return !!(s.stats && ((s.stats.golf && s.stats.golf.aces >= 1) || (s.stats.golfB && s.stats.golfB.aces >= 1))); } },   // v5.78
     { id: 'poolshark', name: 'Pool Shark', desc: 'Win 3 Block Pool games in a row', xp: 400, test: function (s) { return !!(s.stats && s.stats.pool && s.stats.pool.best >= 3); } },   // v5.81
+    { id: 'trickshot', name: 'Trick Shot Pro', desc: 'All 8 Block Pool trick shots at 3 stars', xp: 500, test: function (s) { var t = s.stats && s.stats.poolTricks && s.stats.poolTricks.stars, n = 0; if (!t) return false; for (var k in t) if (t[k] >= 3) n++; return n >= 8; } },   // v5.84
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
@@ -13514,8 +13515,11 @@ var PCMini = (function () {
 // and Rumble's shot picking are pure (window.PCPool) and checked by tests/pool.test.js.
 (function () {
   'use strict';
-  var STEP = 1 / 240, R = 6, X0 = 40, X1 = 280, Y0 = 82, Y1 = 394, MAXV = 680, FRICTION = 120, POCKET_R = 11, STOP_V = 3;
+  var STEP = 1 / 240, R = 6, X0 = 40, X1 = 280, Y0 = 82, Y1 = 394, MAXV = 680, FRICTION = 120, POCKET_R = 12, STOP_V = 3;
   var POCKETS = [[X0, Y0], [X1, Y0], [X0, (Y0 + Y1) / 2], [X1, (Y0 + Y1) / 2], [X0, Y1], [X1, Y1]];
+  // v5.84 where a pocket swallows a ball: a little inside the drawn hole, so a ball rolling at a corner drops in
+  // instead of needing a perfect line (before, the cushions blocked all but a sliver of each corner pocket)
+  var MOUTHS = POCKETS.map(function (q) { var ix = q[0] === X0 ? 1 : -1, iy = q[1] === Y0 ? 1 : q[1] === Y1 ? -1 : 0; return iy ? [q[0] + ix * 5, q[1] + iy * 5] : [q[0] + ix * 3, q[1]]; });
   var HEAD = [160, 340], FOOT = [160, 150];
   function group(id) { return id === 0 ? 'cue' : id === 8 ? 'eight' : id < 8 ? 'solid' : 'stripe'; }
   function rack() {   // 15 balls in a triangle, apex toward the cue ball, 8 in the middle, a solid and a stripe in the back corners
@@ -13553,7 +13557,7 @@ var PCMini = (function () {
       var ns = Math.max(0, sp - FRICTION * dt); b.vx *= ns / sp; b.vy *= ns / sp;
       if (ns < STOP_V) { b.vx = b.vy = 0; continue; }
       any = true; b.x += b.vx * dt; b.y += b.vy * dt;
-      for (var p = 0; p < POCKETS.length; p++) if (Math.hypot(b.x - POCKETS[p][0], b.y - POCKETS[p][1]) < POCKET_R) {
+      for (var p = 0; p < MOUTHS.length; p++) if (Math.hypot(b.x - MOUTHS[p][0], b.y - MOUTHS[p][1]) < POCKET_R) {
         b.on = false; b.vx = b.vy = 0; b.pocket = p;
         if (b.id === 0) ev.scratch = true; else ev.potted.push(b.id);
         break;
@@ -13634,7 +13638,7 @@ var PCMini = (function () {
     rnd = rnd || Math.random;
     var c = cue(balls), cands = [];
     targets(game, balls, game.turn).forEach(function (t) {
-      POCKETS.forEach(function (q) {
+      MOUTHS.forEach(function (q) {
         var px = q[0] - t.x, py = q[1] - t.y, pd = Math.hypot(px, py); if (pd < 1) return;
         var gx = t.x - px / pd * 2 * R, gy = t.y - py / pd * 2 * R, ax = gx - c.x, ay = gy - c.y, ad = Math.hypot(ax, ay); if (ad < 1) return;
         var cut = Math.acos(Math.max(-1, Math.min(1, (ax * px + ay * py) / (ad * pd))));
@@ -13677,7 +13681,31 @@ var PCMini = (function () {
     s.games++; s.potted += potted; if (won) { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); if (hard) s.hardWins++; } else s.streak = 0;
     return s;
   }
-  var api = { STEP: STEP, R: R, X0: X0, X1: X1, Y0: Y0, Y1: Y1, POCKETS: POCKETS, HEAD: HEAD, group: group, rack: rack, clone: clone, cue: cue, shoot: shoot, step: step,
+  // v5.84 trick shots: set positions to clear in one shot. balls [id, x, y] (0 = cue), pot = must drop,
+  // avoid = must not drop (and the 8 must not be touched first), first = the ball the cue must hit first.
+  // Every one is proved possible in tests/pool.test.js with a stored shot (found by qa/pool/search.js).
+  var TRICKS = [
+  { name: 'WARM UP', tip: 'STRAIGHT INTO THE CORNER', balls: [[0, 190, 232], [3, 100, 142]], pot: [3] },
+  { name: 'THE CUT', tip: 'CUT IT INTO THE SIDE POCKET', balls: [[0, 210, 330], [2, 80, 214]], pot: [2] },
+  { name: 'BANK IT', tip: 'BOUNCE IT OFF THE CUSHION', balls: [[0, 160, 330], [5, 160, 250], [8, 100, 200]], pot: [5], avoid: [8] },
+  { name: 'COMBO', tip: 'HIT THE 1 INTO THE 6', balls: [[0, 101, 358], [1, 150, 239], [6, 193, 243]], pot: [6], first: 1 },
+  { name: 'THE KICK', tip: 'OFF THE RAIL FIRST - DO NOT TOUCH THE 8', balls: [[0, 160, 340], [8, 160, 250], [4, 160, 120]], pot: [4], avoid: [8], first: 4 },
+  { name: 'TWO AT ONCE', tip: 'POT THE 2 AND THE 7 IN ONE SHOT', balls: [[0, 228, 367], [2, 209, 258], [7, 214, 270]], pot: [2, 7] },
+  { name: 'AROUND THE 8', tip: 'GET THE 3 PAST THE 8', balls: [[0, 240, 350], [3, 200, 260], [8, 130, 180]], pot: [3], avoid: [8] },
+  { name: 'THE LONG ONE', tip: 'ALL THE WAY DOWN THE TABLE', balls: [[0, 70, 370], [9, 240, 120], [12, 200, 140], [10, 150, 300]], pot: [9], avoid: [] }
+];
+  function trickBalls(i) { return TRICKS[i].balls.map(function (b) { return { id: b[0], x: b[1], y: b[2], vx: 0, vy: 0, on: true }; }); }
+  function trickOk(t, ev) {
+    if (ev.scratch) return false;
+    if (t.first != null && ev.first !== t.first) return false;
+    if (!t.pot.every(function (id) { return ev.potted.indexOf(id) >= 0; })) return false;
+    if ((t.avoid || []).some(function (id) { return ev.potted.indexOf(id) >= 0; })) return false;
+    if ((t.avoid || []).indexOf(8) >= 0 && ev.first === 8) return false;
+    return true;
+  }
+  function trickStars(tries) { return tries <= 1 ? 3 : tries === 2 ? 2 : 1; }   // which try it went in on
+  function recordTrick(stats, i, stars) { var r = stats.poolTricks = stats.poolTricks || { stars: {} }; r.stars[i] = Math.max(r.stars[i] || 0, stars); return r; }
+  var api = { TRICKS: TRICKS, trickBalls: trickBalls, trickOk: trickOk, trickStars: trickStars, recordTrick: recordTrick, STEP: STEP, R: R, X0: X0, X1: X1, Y0: Y0, Y1: Y1, POCKETS: POCKETS, HEAD: HEAD, group: group, rack: rack, clone: clone, cue: cue, shoot: shoot, step: step,
     simulate: simulate, left: left, newGame: newGame, judge: judge, placeOk: placeOk, respot: respot, targets: targets, plan: plan, aimFrom: aimFrom, aimHit: aimHit, recordGame: recordGame };
   if (typeof window !== 'undefined') window.PCPool = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
@@ -13708,9 +13736,25 @@ var PCMini = (function () {
         NAMES = two ? ['GOLD', 'BLUE'] : ['YOU', 'RUMBLE'];
         c.say('BLOCK POOL', two ? 'GOLD BREAKS' : hard ? 'HARD RUMBLE - YOU BREAK' : 'YOU BREAK', 1.6); wait = 0.6;
       }
-      if (mode) begin(mode);
-      function human() { return two || game.turn === 0; }
+      // v5.84 trick shots: a grid of set-ups, 3 tries each; every solved or failed trick is its own round
+      var trick = false, grid = false, ti = -1, tries = 0;
+      function startTrick(i) { ti = i; tries = 0; grid = false; balls = P.trickBalls(i); game = P.newGame(); game.breakShot = false; wait = 0.4; c.say('TRICK ' + (i + 1) + ' - ' + P.TRICKS[i].name, P.TRICKS[i].tip, 1.8); }
+      function trickStars() { return ((SV.stats.poolTricks || {}).stars) || {}; }
+      if (mode === 'trick') { picking = false; trick = true; grid = true; }
+      if (mode && mode !== 'trick') begin(mode);
+      function human() { return trick || two || game.turn === 0; }
       function finishShot() {
+        if (trick) {
+          var t = P.TRICKS[ti], okT = P.trickOk(t, ev); tries++; ev = null;
+          if (okT) {
+            var st = P.trickStars(tries), rec = P.recordTrick(SV.stats, ti, st); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+            c.add(100 * st * (ti + 1)); if (st === 3) c.ore(c.oreRoll(), W / 2, 200); c.fx('extralife'); c.buzz([30, 40, 60]);
+            var nd = 0; for (var k = 0; k < P.TRICKS.length; k++) if (rec.stars[k]) nd++;
+            over = true; c.end(true, 'TRICK ' + (ti + 1) + ' DONE!', [['Trick', t.name], ['Stars', st + ' of 3' + (tries > 1 ? ' - try ' + tries : ' - first try!')], ['Tricks done', nd + ' of ' + P.TRICKS.length]]);
+          } else if (tries >= 3) { over = true; c.fx('nope'); c.end(false, 'OUT OF TRIES', [['Trick', t.name], ['Tip', t.tip.toLowerCase()]]); }
+          else { c.fx('nope'); c.say('NOT QUITE', (3 - tries) + (3 - tries === 1 ? ' TRY LEFT' : ' TRIES LEFT'), 1.2); balls = P.trickBalls(ti); wait = 0.9; }
+          return;
+        }
         var r = P.judge(game, ev, balls);
         if (ev.scratch) P.respot(balls);
         if (shotBy === 0 && !two && !r.foul) { var mine = r.game.groups[0]; ev.potted.forEach(function (id) { if (mine && P.group(id) === mine) { myPots++; c.add(100); } }); }
@@ -13744,7 +13788,7 @@ var PCMini = (function () {
           });
           var cb0 = P.cue(balls); if (bestSpot) { cb0.x = bestSpot.x; cb0.y = bestSpot.y; } cb0.on = true;
         }
-        var pl2 = P.plan(game, balls, null, hard ? 24 : 16), wob = (Math.random() + Math.random() - 1) * (hard ? 0.02 : 0.045);   // Rumble's hand shakes a little (less on HARD)
+        var pl2 = P.plan(game, balls, null, hard ? 24 : 16), wob = (Math.random() + Math.random() - 1) * (hard ? 0.035 : 0.1);   // Rumble's hand shakes a little (less on HARD); tuned for the v5.84 pocket mouths
         shotBy = 1; ev = P.shoot(balls, pl2.a + wob, pl2.power, game.breakShot); c.fx('bonk');
       }
       function drawBall(g, b) {
@@ -13760,7 +13804,14 @@ var PCMini = (function () {
       function groupWord(p) { var gr = game.groups[p]; return gr === 'solid' ? 'SOLIDS' : gr === 'stripe' ? 'STRIPES' : 'OPEN'; }
       return {
         tap: function (x, y) {
-          if (picking) { [['easy', 112], ['hard', 192], ['two', 272]].forEach(function (b) { if (x > 30 && x < W - 30 && y > b[1] && y < b[1] + 66) { c.fx('click'); begin(b[0]); } }); return; }
+          if (picking) {
+            [['easy', 96], ['hard', 162], ['two', 228], ['trick', 294]].forEach(function (b) { if (x > 30 && x < W - 30 && y > b[1] && y < b[1] + 58) { c.fx('click'); if (b[0] === 'trick') { mode = 'trick'; if (DM.last && !inMar) DM.last.pool = 'trick'; picking = false; trick = true; grid = true; } else begin(b[0]); } }); return;
+          }
+          if (grid) {   // 4 x 2 tiles; a trick opens once the one before it is done
+            var cx = Math.floor((x - 20) / 72), cy = Math.floor((y - 120) / 92), i = cy * 4 + cx, sr = trickStars();
+            if (cx >= 0 && cx < 4 && cy >= 0 && cy < 2 && i < P.TRICKS.length) { if (i === 0 || sr[i - 1]) { c.fx('click'); startTrick(i); } else { c.fx('nope'); c.say('DO TRICK ' + i + ' FIRST', null, 1); } }
+            return;
+          }
           if (over || ev || wait > 0 || !human()) return; aim = { x0: x, y0: y, x: x, y: y }; },
         drag: function (x, y) { if (aim) { aim.x = x; aim.y = y; } },
         up: function () {
@@ -13770,14 +13821,15 @@ var PCMini = (function () {
             else c.say('PULL BACK AND LET GO', null, 0.9);
             return;
           }
+          if (trick && game.inHand) game.inHand = false;
           shotBy = 0; ev = P.shoot(balls, s.angle, s.power, game.breakShot); game.inHand = false; c.fx(game.breakShot ? 'boom' : 'bonk');
         },
         lines: function () { return []; },
         a: function () { if (picking) begin('easy'); },
         b: function () { if (picking) begin('hard'); },
-        label: function () { return picking ? 'WHO IS PLAYING?' : over ? 'GAME OVER' : NAMES[game.turn] + ' - ' + groupWord(game.turn); },
+        label: function () { if (grid) return 'TRICK SHOTS'; if (trick) return 'TRICK ' + (ti + 1) + ' - TRY ' + Math.min(3, tries + 1) + ' OF 3'; return picking ? 'WHO IS PLAYING?' : over ? 'GAME OVER' : NAMES[game.turn] + ' - ' + groupWord(game.turn); },
         update: function (dt) {
-          if (over || picking) return;
+          if (over || picking || grid) return;
           if (ev) {
             acc += Math.min(dt, 0.1); var n0 = ev.potted.length, c0 = ev.cushions;
             while (acc >= P.STEP && ev.moving) { P.step(balls, ev, P.STEP); acc -= P.STEP; }
@@ -13786,18 +13838,33 @@ var PCMini = (function () {
             return;
           }
           if (wait > 0) { wait -= dt; return; }
-          if (game.turn === 1 && !two) { think -= dt; if (think <= 0) rumbleShot(); }
+          if (game.turn === 1 && !two && !trick) { think -= dt; if (think <= 0) rumbleShot(); }
         },
         draw: function (g) {
           g.fillStyle = '#20140c'; g.fillRect(0, 0, W, H);
           if (picking) {
             c.ctext(g, 'BLOCK POOL', W / 2, 60, 3, '#fff');
             var ps = SV.stats.pool;
-            [['1 PLAYER EASY', 'VS A WOBBLY RUMBLE', '#3f9a4a', 112], ['1 PLAYER HARD', 'RUMBLE AIMS TRUE' + (ps && ps.hardWins ? ' - ' + ps.hardWins + (ps.hardWins === 1 ? ' WIN' : ' WINS') : ''), '#c08a1e', 192], ['2 PLAYERS', 'PASS THE PHONE - GOLD BREAKS', '#3f5fd0', 272]].forEach(function (b) {
-              g.fillStyle = b[2]; g.fillRect(30, b[3], W - 60, 66); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(30, b[3] + 60, W - 60, 6);
-              c.ctext(g, b[0], W / 2, b[3] + 12, 3, '#fff'); c.ctext(g, b[1], W / 2, b[3] + 42, 1, '#fff');
+            var tsr = trickStars(), tdone = Object.keys(tsr).length;
+            [['1 PLAYER EASY', 'VS A WOBBLY RUMBLE', '#3f9a4a', 96], ['1 PLAYER HARD', 'RUMBLE AIMS TRUE' + (ps && ps.hardWins ? ' - ' + ps.hardWins + (ps.hardWins === 1 ? ' WIN' : ' WINS') : ''), '#c08a1e', 162], ['2 PLAYERS', 'PASS THE PHONE - GOLD BREAKS', '#3f5fd0', 228], ['TRICK SHOTS', tdone ? tdone + ' OF ' + P.TRICKS.length + ' DONE' : '8 PUZZLES - ONE SHOT EACH', '#9a3fb0', 294]].forEach(function (b) {
+              g.fillStyle = b[2]; g.fillRect(30, b[3], W - 60, 58); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(30, b[3] + 52, W - 60, 6);
+              c.ctext(g, b[0], W / 2, b[3] + 9, 3, '#fff'); c.ctext(g, b[1], W / 2, b[3] + 37, 1, '#fff');
             });
-            c.ctext(g, ps && ps.games ? 'RECORD ' + ps.wins + (ps.wins === 1 ? ' WIN' : ' WINS') + ' IN ' + ps.games + ' - BEST STREAK ' + ps.best : 'WIN 3 IN A ROW FOR POOL SHARK', W / 2, 356, 1, '#ffe680');
+            c.ctext(g, ps && ps.games ? 'RECORD ' + ps.wins + (ps.wins === 1 ? ' WIN' : ' WINS') + ' IN ' + ps.games + ' - BEST STREAK ' + ps.best : 'WIN 3 IN A ROW FOR POOL SHARK', W / 2, 372, 1, '#ffe680');
+            return;
+          }
+          if (grid) {
+            c.ctext(g, 'TRICK SHOTS', W / 2, 40, 3, '#fff'); c.ctext(g, 'ONE SHOT TO DO EACH ONE - 3 TRIES', W / 2, 76, 1, '#ffe680');
+            var gs = trickStars();
+            P.TRICKS.forEach(function (t, i) {
+              var x0 = 20 + (i % 4) * 72, y0 = 120 + Math.floor(i / 4) * 92, open = i === 0 || gs[i - 1], st = gs[i] || 0;
+              g.fillStyle = !open ? '#3a3040' : st ? '#2f7a3a' : '#7a3a9a'; g.fillRect(x0, y0, 64, 80); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0, y0 + 74, 64, 6);
+              c.ctext(g, open ? String(i + 1) : '?', x0 + 32, y0 + 10, 3, '#fff');
+              if (open) for (var k = 0; k < 3; k++) { g.fillStyle = k < st ? '#ffd23a' : 'rgba(0,0,0,0.35)'; g.fillRect(x0 + 12 + k * 15, y0 + 46, 10, 10); }
+              if (open) c.ctext(g, t.name.split(' ')[0], x0 + 32, y0 + 62, 1, '#fff');
+            });
+            var tot = 0; Object.keys(gs).forEach(function (k) { tot += gs[k]; });
+            c.ctext(g, 'STARS ' + tot + ' OF ' + P.TRICKS.length * 3, W / 2, 322, 2, '#ffe680');
             return;
           }
           g.fillStyle = '#6a3a1a'; g.fillRect(P.X0 - 14, P.Y0 - 14, P.X1 - P.X0 + 28, P.Y1 - P.Y0 + 28);
@@ -13829,6 +13896,13 @@ var PCMini = (function () {
             var ids = gr === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15], x = 120;
             ids.forEach(function (id) { var b = balls.filter(function (q) { return q.id === id; })[0]; if (b.on) { drawBall(g, { id: id, x: x, y: y + 3 }); } else { g.fillStyle = '#3a2a20'; g.beginPath(); g.arc(x, y + 3, 3, 0, 7); g.fill(); } x += 15; });
             if (P.left(balls, gr) === 0) drawBall(g, { id: 8, x: x + 4, y: y + 3 });
+          }
+          if (trick) {
+            var tt = P.TRICKS[ti]; c.text(g, 'TRICK ' + (ti + 1) + ' ' + tt.name, 8, 28, 1, '#ffe680'); c.text(g, tt.tip, 8, 42, 1, '#fff');
+            c.text(g, 'POT ' + tt.pot.join(' AND ') + ((tt.avoid || []).length ? ' - NOT THE ' + tt.avoid.join(' ') : ''), 8, 56, 1, '#bbb');
+            for (var q = 0; q < 3; q++) { g.fillStyle = q < 3 - tries ? '#7dff8a' : '#3a2a20'; g.fillRect(282 + q * 10, 28, 7, 7); }
+            if (!ev && !aim && !over && wait <= 0) c.ctext(g, 'PULL BACK AND LET GO TO SHOOT', W / 2, 70, 1, '#bbb');
+            return;
           }
           row(0, 30, NAMES[0], two ? '#ffd23a' : '#fff'); row(1, 48, NAMES[1], two ? '#8ab0ff' : '#c9a0ff');
           if (game.turn === 1 && !two && !over && !ev) c.mon(g, 'rumble', 286, 40, 22, 2);
@@ -14734,7 +14808,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.83.0';
+  var VERSION = '5.84.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -15079,8 +15153,8 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.82', WHATS_NEW = [
-    ['🎱', 'Block Pool', 'NEW! 8-ball - Easy or Hard Rumble, or 2 players on one phone', 'pool'],
+  var WN_KEY = '5.84', WHATS_NEW = [
+    ['🎱', 'Block Pool', 'NEW! 8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
     ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
     ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
@@ -16174,6 +16248,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     var gf = save.stats && save.stats.golf; if (gf && (gf.rounds || gf.holes.length)) L.push('Block Golf (course par ' + (window.PCGolf ? PCGolf.PAR : 27) + '): best round ' + (gf.best || 'none yet') + ', ' + gf.rounds + ' rounds, ' + gf.aces + ' holes in one, best per hole ' + gf.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.78
     var gb = save.stats && save.stats.golfB; if (gb && (gb.rounds || gb.holes.length)) L.push('Block Golf back nine (par ' + (window.PCGolf ? PCGolf.BACK_PAR : 26) + '): best round ' + (gb.best || 'none yet') + ', ' + gb.rounds + ' rounds, ' + gb.aces + ' holes in one, best per hole ' + gb.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.79
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
+    var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
