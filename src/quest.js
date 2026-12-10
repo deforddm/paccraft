@@ -288,6 +288,7 @@ var PCQuest = (function () {
     if (MEDALS[id]) { var m = document.createElement('div'); m.className = 'cab-medals'; m.innerHTML = pips(P.medals[id] || 0); card.appendChild(m); }
     var W = ensureWeek(P);
     if (W && W.game === id && !W.done) { var w = document.createElement('div'); w.className = 'cab-ribbon weekly'; w.textContent = '⭐ WEEKLY'; card.appendChild(w); }
+    else if (id === 'chessday' && window.PCDaily && !PCDaily.doneToday(api.save())) { var dd = document.createElement('div'); dd.className = 'cab-ribbon weekly'; dd.textContent = '♟ TODAY'; card.appendChild(dd); }   // v5.32
     else if (P.quests.some(function (q) { return q.game === id && !q.done; })) { var r = document.createElement('div'); r.className = 'cab-ribbon'; r.textContent = 'QUEST'; card.appendChild(r); }
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
   }
