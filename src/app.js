@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.86.0';
+  var VERSION = '5.87.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1442,6 +1442,7 @@
     var gb = save.stats && save.stats.golfB; if (gb && (gb.rounds || gb.holes.length)) L.push('Block Golf back nine (par ' + (window.PCGolf ? PCGolf.BACK_PAR : 26) + '): best round ' + (gb.best || 'none yet') + ', ' + gb.rounds + ' rounds, ' + gb.aces + ' holes in one, best per hole ' + gb.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.79
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
     var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
+    var hkS = save.stats && save.stats.hockey; if (hkS && (hkS.games || hkS.bestRunHard)) L.push('Air Hockey vs Rumble: ' + hkS.wins + ' wins in ' + hkS.games + ' games, ' + hkS.hardWins + ' wins vs HARD, best winning margin ' + hkS.bestMargin + ', most goals in a row vs HARD ' + (hkS.bestRunHard || 0));   // v5.87
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
@@ -1492,10 +1493,11 @@
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div><div><b>' + D.chess.opLearned + '/' + D.chess.opTotal + '</b><small>Openings learned</small></div><div><b>' + Object.keys((save.chessEnd && save.chessEnd.stars) || {}).length + '/' + (window.PCEndgame ? PCEndgame.DRILLS.length : 8) + '</b><small>Endgame mates</small></div><div><b>' + D.chess.day.best + '</b><small>Best daily streak' + (D.chess.day.solved ? ' - ' + D.chess.day.solved + ' solved' : '') + '</small></div><div><b>' + D.chess.rush.best + '</b><small>Best Puzzle Rush' + (D.chess.rush.runs ? ' - ' + D.chess.rush.runs + ' rushes' : '') + (D.chess.rush.survRuns ? ' - Survival ' + (D.chess.rush.survBest || 0) : '') + '</small></div></div></div>';
     // v5.85 the newest sport games: bowling, golf and pool at a glance
     var sb = save.stats.bowl, sg = save.stats.golf, sgb = save.stats.golfB, sp = save.stats.pool, spt = save.stats.poolTricks && save.stats.poolTricks.stars, gPar = window.PCGolf ? PCGolf.PAR : 27, gbPar = window.PCGolf ? PCGolf.BACK_PAR : 26;
-    if (sb || sg || sgb || sp || spt) {
+    var shk = save.stats.hockey;   // v5.87
+    if (sb || sg || sgb || sp || spt || shk) {
       var tStars = 0, tDone = 0; if (spt) Object.keys(spt).forEach(function (k) { tStars += spt[k]; tDone++; });
       var nine = function (g, par) { if (!g || !g.best) return '-'; var d = g.best - par; return g.best + ' (' + (d === 0 ? 'even' : d > 0 ? '+' + d : d) + ')'; };
-      h += '<div class="panel"><h3>Bowling, Golf and Pool</h3><div class="stat-tiles">' +
+      h += '<div class="panel"><h3>Sports</h3><div class="stat-tiles">' +
         '<div><b>' + (sb && sb.games ? sb.best : '-') + '</b><small>Best bowling game' + (sb && sb.games ? ' - avg ' + Math.round(sb.total / sb.games) + ' in ' + sb.games : '') + '</small></div>' +
         '<div><b>' + (sb && sb.run ? sb.run : '-') + '</b><small>Longest strike run</small></div>' +
         '<div><b>' + nine(sg, gPar) + '</b><small>Golf front nine (par ' + gPar + ')' + (sg && sg.aces ? ' - ' + sg.aces + (sg.aces === 1 ? ' ace' : ' aces') : '') + '</small></div>' +
@@ -1503,6 +1505,8 @@
         '<div><b>' + (sp && sp.games ? sp.wins + '/' + sp.games : '-') + '</b><small>Pool wins vs Rumble' + (sp && sp.hardWins ? ' - ' + sp.hardWins + ' on HARD' : '') + '</small></div>' +
         '<div><b>' + (sp && sp.best ? sp.best : '-') + '</b><small>Best pool win streak</small></div>' +
         '<div><b>' + (tDone ? tStars + '/24' : '-') + '</b><small>Trick shot stars' + (tDone ? ' - ' + tDone + ' of 8 done' : '') + '</small></div>' +
+        '<div><b>' + (shk && shk.games ? shk.wins + '/' + shk.games : '-') + '</b><small>Air hockey wins vs Rumble' + (shk && shk.hardWins ? ' - ' + shk.hardWins + ' on HARD' : '') + '</small></div>' +
+        '<div><b>' + (shk && shk.bestRunHard ? shk.bestRunHard : '-') + '</b><small>Most goals in a row vs HARD</small></div>' +
         '</div></div>';
     }
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
