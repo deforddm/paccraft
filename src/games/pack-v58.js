@@ -157,8 +157,28 @@
     if (got < gold) return { ok: false, why: (gold - got) + ' GOLD OUT OF REACH', gold: gold, got: got };
     return { ok: true, gold: gold, got: got, mudges: mudges };
   }
+  // v5.48 share codes: GG1: then run-length tiles (tile char, then a base-36 count when more than 1), row by row
+  function stageCode(rows) {
+    var s = rows.join(''), out = '', i = 0;
+    while (i < s.length) { var ch = s[i], n = 1; while (i + n < s.length && s[i + n] === ch && n < 1295) n++; out += ch + (n > 1 ? n.toString(36) + ';' : ''); i += n; }
+    return 'GG1:' + out;
+  }
+  function readStageCode(code) {
+    code = String(code || '').replace(/\s+/g, ''); if (code.indexOf('GG1:') !== 0) return null;
+    var s = code.slice(4), flat = '', i = 0;
+    while (i < s.length) {
+      var ch = s[i++]; if (TILES.indexOf(ch) < 0) return null;
+      var m = /^([0-9a-z]+);/.exec(s.slice(i)), n = 1;
+      if (m) { n = parseInt(m[1], 36); i += m[0].length; }
+      if (!(n >= 1) || flat.length + n > 256) return null;
+      flat += new Array(n + 1).join(ch);
+    }
+    if (flat.length !== 256) return null;
+    var rows = []; for (var y = 0; y < 16; y++) rows.push(flat.slice(y * 16, y * 16 + 16));
+    return checkStage(rows).ok ? rows : null;
+  }
   function blankStage() { var r = []; for (var i = 0; i < 15; i++) r.push('................'); r.push('================'); r[14] = '.P............$.'; return r; }
-  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold, checkStage: checkStage, blankStage: blankStage, custom: null };
+  window.PCGoldGrab = { levels: LEVELS.length * 2, reachableGold: reachableGold, checkStage: checkStage, blankStage: blankStage, stageCode: stageCode, readStageCode: readStageCode, custom: null };
 
   R({
     id: 'goldgrab', name: 'Gold Grab', cat: 'action', medals: [2000, 8000, 20000], music: 'forest', lives: 3,
@@ -310,13 +330,25 @@
         G.custom = list; c.fx('ready');
         setTimeout(function () { if (window.PCCab) PCCab.start('goldgrab', true); }, 0);
       }
+      function share() {     // v5.48: show the code for this stage (saved first)
+        if (!save()) return;
+        if (window.PacCraft && PacCraft.shareCode) PacCraft.shareCode('Share stage ' + (slot + 1), 'Send this code to a friend. They tap PASTE in the Gold Grab Builder to play your stage.', G.stageCode(store[slot]));
+      }
+      function paste() {
+        if (!(window.PacCraft && PacCraft.pasteCode)) return;
+        PacCraft.pasteCode('Paste a stage code', 'Paste a Gold Grab stage code. It goes into slot ' + (slot + 1) + '.', 'GG1:...', function (code) {
+          var r = G.readStageCode(code); if (!r) return false;
+          store[slot] = r; rows = r.map(function (x) { return x.split(''); }); dirty = false; if (PacCraft.persist) PacCraft.persist(true);
+          msg = 'STAGE ' + (slot + 1) + ' PASTED'; msgCol = '#7dff8a'; c.fx('gem'); return true;
+        });
+      }
       load(0);
-      var BY = 24, BW = 80, PY = OY + 16 * TS + 4, PW = 40;
+      var BY = 24, BW = 320 / 6, PY = OY + 16 * TS + 4, PW = 40;
       return {
         tap: function (px, py) {
           if (py >= BY && py < BY + 16) {
             var b = Math.floor(px / BW);
-            if (b === 0) { load((slot + 1) % SLOTS); c.fx('click'); } else if (b === 1) check(); else if (b === 2) save(); else play();
+            if (b === 0) { load((slot + 1) % SLOTS); c.fx('click'); } else if (b === 1) check(); else if (b === 2) save(); else if (b === 3) play(); else if (b === 4) share(); else paste();
             return;
           }
           if (py >= PY && py < PY + 36) { var t = Math.floor(px / PW); if (t >= 0 && t < TOOLS.length) { tool = TOOLS[t][0]; c.fx('click'); } return; }
@@ -328,8 +360,8 @@
         update: function () { },
         draw: function (g) {
           g.fillStyle = '#16122a'; g.fillRect(0, 0, W, c.H);
-          ['STAGE ' + (slot + 1) + (store[slot] ? '' : ' NEW'), 'CHECK', 'SAVE', 'PLAY'].forEach(function (t, i) {
-            g.fillStyle = ['#3a2f48', '#3f6fc0', '#3f9a4a', '#c08a20'][i]; g.fillRect(i * BW + 2, BY, BW - 4, 16); c.ctext(g, t, i * BW + BW / 2, BY + 5, 1, '#fff');
+          ['SLOT ' + (slot + 1), 'CHECK', 'SAVE', 'PLAY', 'SHARE', 'PASTE'].forEach(function (t, i) {
+            g.fillStyle = ['#3a2f48', '#3f6fc0', '#3f9a4a', '#c08a20', '#7a4ab0', '#4a6a7a'][i]; if (i === 0 && !store[slot]) g.fillStyle = '#5a2f38'; g.fillRect(i * BW + 2, BY, BW - 4, 16); c.ctext(g, t, i * BW + BW / 2, BY + 5, 1, '#fff');
           });
           for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
             var t = rows[y][x], px = x * TS, py = OY + y * TS;
