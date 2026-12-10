@@ -39,8 +39,10 @@ ok(promos === 'BNQR', 'promotion choices ' + promos);
 // v5.27 every mate puzzle: legal (the side not to move is not in check), mate in 1 has a mating move, mate in 2 has no
 // mate in 1 but has a first move that forces mate against every reply
 E.puzzles.forEach(function (p, i) {
-  var st = E.fromFen(p[0]); ok(!E.inCheck(st, 'b'), 'puzzle ' + (i + 1) + ' has black already in check');
-  if (p[1] === 1) ok(E.mateMoves(st).length > 0, 'puzzle ' + (i + 1) + ' has no mate in 1');
-  else { ok(E.mateMoves(st).length === 0, 'puzzle ' + (i + 1) + ' is really a mate in 1'); ok(E.mate2Moves(st).length > 0, 'puzzle ' + (i + 1) + ' has no forced mate in 2'); }
+  var st = E.fromFen(p[0]), n = p[1]; ok(!E.inCheck(st, 'b'), 'puzzle ' + (i + 1) + ' has black already in check');
+  if (n > 1) ok(!E.canMate(st, n - 1), 'puzzle ' + (i + 1) + ' is really a mate in ' + (n - 1) + ' or less');
+  ok(E.mateNMoves(st, n).length > 0, 'puzzle ' + (i + 1) + ' has no forced mate in ' + n);
+  if (n === 2) ok(E.mate2Moves(st).length === E.mateNMoves(st, 2).length, 'puzzle ' + (i + 1) + ' mate2Moves and mateNMoves disagree');
 });
+ok(E.puzzles.filter(function (p) { return p[1] === 3; }).length >= 8, 'at least 8 mate-in-3 puzzles');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
