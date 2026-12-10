@@ -12,6 +12,16 @@
 var PCBoss = (function () {
   // v5.30 Nightmare Rush (opens after the first Boss Rush win): tougher, quicker bosses, 2 hearts, 1 heart back between bosses
   var NIGHTMARE = { hp: 1.5, agg: 1.25, hearts: 2, heal: 1 };
+  // v6.2 Endless (opens after the first Nightmare Rush win): bosses in a shuffled order that never ends, each loop of 10 tougher
+  var ENDLESS = { hp: 1.2, agg: 1.15, hpStep: 0.4, aggStep: 0.15, heal: 1, trophy: 15 };   // tuned with the test bot: max gear reaches ~25-45 bosses
+  function endScale(loop) { loop = Math.max(0, loop || 0); return { hp: ENDLESS.hp * (1 + ENDLESS.hpStep * loop), agg: ENDLESS.agg * (1 + ENDLESS.aggStep * loop) }; }
+  function endOrder(seed, loop, n) {   // a shuffled list of boss indexes for this loop
+    var a = []; for (var i = 0; i < (n || 10); i++) a.push(i);
+    var x = ((seed >>> 0) ^ Math.imul(loop + 1, 2654435761)) >>> 0;
+    for (var j = a.length - 1; j > 0; j--) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; var k = x % (j + 1), t = a[j]; a[j] = a[k]; a[k] = t; }
+    return a;
+  }
+  function endBoss(seed, n, count) { count = count || 10; return endOrder(seed, Math.floor(n / count), count)[n % count]; }   // boss index for the (n+1)th fight
   'use strict';
   var queued = null;                         // floor to jump straight into (Next Boss / Try Again); null = floor picker
   var AX0 = 10, AY0 = 46, AX1 = 310, AY1 = 412;   // the arena, inside its wall
@@ -68,6 +78,8 @@ var PCBoss = (function () {
     if (typeof t.nmFar !== 'number') t.nmFar = 0;
     if (!Array.isArray(t.rushSplits)) t.rushSplits = [];       // v5.54 seconds at each boss of the reference (best) Boss Rush
     if (!Array.isArray(t.nmSplits)) t.nmSplits = [];           // v5.54 same for the Nightmare Rush
+    if (typeof t.endBest !== 'number') t.endBest = 0;          // v6.2 most bosses beaten in one Endless run
+    if (typeof t.endRuns !== 'number') t.endRuns = 0;
     return t;
   }
   // v5.54 splits: how far ahead (negative) or behind (positive) of the saved run after boss i, or null with nothing to compare
@@ -185,29 +197,33 @@ var PCBoss = (function () {
     c.lives = G.hearts;
     c.level = 1;
 
-    if (queued === 'rush' || queued === 'nm') { var qn = queued === 'nm'; queued = null; startRush(true, qn); }
+    if (queued === 'rush' || queued === 'nm' || queued === 'end') { var qn = queued === 'nm' ? true : queued === 'end' ? 'end' : false; queued = null; startRush(true, qn); }
     else if (queued) { floor = queued; queued = null; begin(floor); }
 
     function unlocked(f) { return f <= TW.top + 1; }
+    function endLoop() { return rush && rush.end ? Math.floor(rush.n / BOSSES.length) : 0; }
     function begin(f) {
+      if (rush && rush.end) f = endBoss(rush.seed, rush.n, BOSSES.length) + 1;   // v6.2 Endless picks the next boss itself
       floor = Math.max(1, Math.min(BOSSES.length, f)); c.level = floor;
       var d = BOSSES[floor - 1];
-      var bhp = Math.round(d.hp * (rush && rush.nm ? NIGHTMARE.hp : 1));
+      var bhp = Math.round(d.hp * (rush && rush.nm ? NIGHTMARE.hp : rush && rush.end ? endScale(endLoop()).hp : 1));
       B = { d: d, x: W / 2, y: 140, hp: bhp, max: bhp, r: d.r, state: 'intro', t: 0, next: null, i: 0, flash: 0, angry: false, face: 2, vx: 0, vy: 0, alpha: 1,
         tgx: 0, tgy: 0, cdx: 0, cdy: 0, wp: null, last: null, z: 0, spin: 0, swing: 0 };
       bg = null; mode = 'intro'; fightT = 0; hitsTaken = 0; dealt = 0; tipT = rush || TW.wins[floor - 1] ? 0 : 6;
       P.x = W / 2; P.y = AY1 - 46; P.face = 0; P.inv = 0; P.dash = 0; P.shield = G.shield;
       shots = []; rings = []; zones = []; mins = []; drops = []; puddles = []; orbs = []; tnts = []; arrows = []; booms = [];
       if (pet.on) pet.reset(P.x - 24, P.y + 6, 0);
-      c.say(d.name, rush ? (rush.nm ? 'NIGHTMARE ' : 'BOSS ') + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
+      c.say(d.name, rush && rush.end ? 'ENDLESS BOSS ' + (rush.n + 1) + (endLoop() ? ' - LOOP ' + (endLoop() + 1) : '') : rush ? (rush.nm ? 'NIGHTMARE ' : 'BOSS ') + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
       ctx.fx('ready');
       if (d.music && ctx.A && ctx.A.startMusic) ctx.A.startMusic(d.music);
     }
 
     function startRush(quiet, nm) {
       if (TW.top < BOSSES.length) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + BOSSES.length + ' FIRST', 1.4); return; }
+      if (nm === 'end' && !TW.nmWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE NIGHTMARE FIRST', 1.4); return; }
       if (nm && !TW.rushWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE BOSS RUSH FIRST', 1.4); return; }
       if (!quiet) ctx.fx('click');
+      if (nm === 'end') { rush = { t: 0, nm: false, end: true, n: 0, seed: (Math.random() * 4294967296) >>> 0, splits: [], diff: null }; c.lives = maxLives(); begin(1); return; }   // v6.2
       rush = { t: 0, nm: !!nm, splits: [], diff: null }; c.lives = maxLives(); begin(1);
     }
     function maxLives() { return rush && rush.nm ? Math.min(G.hearts, NIGHTMARE.hearts) : G.hearts; }
@@ -241,7 +257,7 @@ var PCBoss = (function () {
       var a = Math.atan2(P.y - y, P.x - x); P.x += Math.cos(a) * 14; P.y += Math.sin(a) * 14; inArena(P, 10);
     }
     function phase() { return B.angry ? 1 : 0; }
-    function agg() { return (1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0)) * (rush && rush.nm ? NIGHTMARE.agg : 1); }   // bosses higher up (and angry ones) move and shoot quicker
+    function agg() { return (1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0)) * (rush && rush.nm ? NIGHTMARE.agg : rush && rush.end ? endScale(endLoop()).agg : 1); }   // bosses higher up (and angry ones) move and shoot quicker
     function shoot(x, y, ang, sp, kind, r) { shots.push({ x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: r || 5, kind: kind || B.d.shot, t: 0 }); }
     function toHero(x, y) { return Math.atan2(P.y - 8 - y, P.x - x); }
 
@@ -464,6 +480,14 @@ var PCBoss = (function () {
     function win() {
       if (c.done) return;
       var first = !rush && floor > TW.top, secs = Math.round(fightT), lines;
+      if (rush && rush.end) {   // v6.2 Endless: count it, heal 1, straight on to the next boss
+        rush.n++; TW.endBest = Math.max(TW.endBest || 0, rush.n);
+        c.add((500 + 100 * rush.n) * (1 + endLoop()) + (hitsTaken === 0 ? 1000 : 0));
+        if (rush.n % BOSSES.length === 0) { c.say('LOOP ' + (endLoop() + 1) + '!', 'THE BOSSES GET TOUGHER', 1.6); ctx.addOre('diamond', 1); }
+        var eh = Math.min(ENDLESS.heal, maxLives() - c.lives);
+        if (eh > 0) { c.lives += eh; K.pop(P.x, P.y - 30, '+1 HEART', '#ff7a6a'); ctx.fx('extralife'); }
+        begin(); return;
+      }
       if (rush) {
         if (rush.nm) TW.nmFar = Math.max(TW.nmFar || 0, floor); else TW.rushFar = Math.max(TW.rushFar || 0, floor);
         rush.splits[floor - 1] = Math.round(rush.t * 10) / 10;     // v5.54 split for this boss, and how it compares with the saved run
@@ -518,6 +542,7 @@ var PCBoss = (function () {
       });
     }
     function lose() {
+      if (rush && rush.end) { TW.endRuns = (TW.endRuns || 0) + 1; TW.endBest = Math.max(TW.endBest || 0, rush.n); queued = 'end'; return { boss: { floor: floor, win: false, rush: true, end: true, n: rush.n }, again: 'Try Again', title: B.d.name + ' WINS! ' + rush.n + (rush.n === 1 ? ' BOSS' : ' BOSSES') }; }
       if (rush && rush.nm) { TW.nmFar = Math.max(TW.nmFar || 0, floor - 1); queued = 'nm'; return { boss: { floor: floor, win: false, rush: true, nm: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       if (rush) { TW.rushFar = Math.max(TW.rushFar || 0, floor - 1); queued = 'rush'; return { boss: { floor: floor, win: false, rush: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       queued = floor;
@@ -658,6 +683,7 @@ var PCBoss = (function () {
         if (isRush) {
           name = 'BOSS RUSH';
           sub = done ? 'CLEARED x' + TW.rushWins + ' - ' + mmss(TW.rush) : open ? (TW.rushFar ? 'ALL 10 IN A ROW - BEST ' + TW.rushFar + '/10' : 'ALL 10 BOSSES IN A ROW') : 'BEAT FLOOR 10 TO OPEN';
+          if (TW.nmWins > 0) { name = 'RUSH'; sub = mmss(TW.rush); }   // v6.2: two chips on this row, so keep the text short
           if (open) { drawBossArt(g, tex, T, BOSSES[0], 28, y0 + 22, 16, c.time, 2); drawBossArt(g, tex, T, BOSSES[BOSSES.length - 1], 58, y0 + 22, 14, c.time + 3, 2); }
           else { g.fillStyle = '#000'; g.fillRect(48, y0 + 3, 20, 19); c.ctext(g, '?', 58, y0 + 6, 2, '#6a6274'); }
         } else {
@@ -673,6 +699,11 @@ var PCBoss = (function () {
           g.fillStyle = '#1a0a10'; g.fillRect(W - 104, y0 + 2, 88, ROW - 7); g.fillStyle = blink ? '#a3122a' : '#7a0e20'; g.fillRect(W - 102, y0 + 4, 84, ROW - 11);
           c.ctext(g, 'NIGHTMARE', W - 60, y0 + 5, 1, '#fff'); c.ctext(g, TW.nm ? 'BEST ' + mmss(TW.nm) : TW.nmFar ? TW.nmFar + '/10' : 'TAP HERE', W - 60, y0 + 13, 1, '#ffb0b8');
         }
+        if (isRush && TW.nmWins > 0) {      // v6.2 Endless chip, left of the Nightmare one
+          g.fillStyle = '#0a0a1a'; g.fillRect(W - 196, y0 + 2, 88, ROW - 7); g.fillStyle = blink ? '#4a2ab0' : '#35208a'; g.fillRect(W - 194, y0 + 4, 84, ROW - 11);
+          c.ctext(g, 'ENDLESS', W - 152, y0 + 5, 1, '#fff'); c.ctext(g, TW.endBest ? 'BEST ' + TW.endBest : 'TAP HERE', W - 152, y0 + 13, 1, '#c9b8ff');
+        }
+        if (isRush && TW.rushWins > 0) {}
         else if (done) trophy(g, W - 36, y0 + 4, 1);
         else if (open && blink) c.text(g, 'GO!', W - 44, y0 + 6, 2, '#ffe680');
       }
@@ -826,10 +857,11 @@ var PCBoss = (function () {
     return {
       lines: function () {
         if (mode === 'pick') return [];
+        if (rush && rush.end) return [['Bosses beaten', rush.n], ['Endless best', TW.endBest], ['Loop', endLoop() + 1], ['Run time', mmss(rush.t)]];
         if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : [], rush.diff != null && B && B.hp > 0 ? [['Vs saved splits', (rush.diff <= 0 ? 'ahead ' : 'behind ') + fmtDiff(rush.diff) + 's at boss ' + rush.splits.length]] : []);
         return [['Floor', floor], ['Damage dealt', dealt]];
       },
-      label: function () { return mode === 'pick' ? 'TOWER' : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
+      label: function () { return mode === 'pick' ? 'TOWER' : rush && rush.end ? 'ENDLESS ' + (rush.n + 1) : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
       over: function (won) { return won || mode === 'pick' ? null : lose(); },
       update: update,
       draw: function (g) { if (mode === 'pick') drawPicker(g); else drawFight(g); },
@@ -845,11 +877,11 @@ var PCBoss = (function () {
       tap: function (x, y) {
         if (mode !== 'pick') return;
         if (y >= SLOT_Y && y < SLOT_Y + SLOT_H) { for (var i = 0; i < WEAPONS.length; i++) if (x >= slotX(i) && x < slotX(i) + SLOT_W) { pickWeapon(WEAPONS[i]); return; } return; }
-        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; if (f === RUSH && TW.rushWins > 0 && x > W - 108) { startRush(false, true); return; } startFloor(f); return; } }
+        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; if (f === RUSH && TW.rushWins > 0 && x > W - 108) { startRush(false, true); return; } if (f === RUSH && TW.nmWins > 0 && x > W - 196 && x <= W - 108) { startRush(false, 'end'); return; } startFloor(f); return; } }
       },
       _s: function () { return { mode: mode, P: P, B: B, shots: shots, rings: rings, zones: zones, mins: mins, tnts: tnts, puddles: puddles, orbs: orbs, drops: drops, arrows: arrows, G: G, WS: WS, WPN: WPN, rush: rush, floor: floor, fightT: fightT, AX0: AX0, AY0: AY0, AX1: AX1, AY1: AY1, orbPos: orbPos }; },
       _begin: begin,
-      _rush: function (nm) { startRush(true, nm); },
+      _rush: function (nm) { startRush(true, nm); },   // nm: true = Nightmare, 'end' = Endless
       _pick: function (id) { pickWeapon(wdef(id)); }
     };
   }
@@ -878,7 +910,7 @@ var PCBoss = (function () {
   }
 
   return {
-    splitDiff: splitDiff, fmtDiff: fmtDiff, keepSplits: keepSplits, NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
+    ENDLESS: ENDLESS, endScale: endScale, endOrder: endOrder, endBoss: endBoss, splitDiff: splitDiff, fmtDiff: fmtDiff, keepSplits: keepSplits, NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
     open: function () { queued = null; PCCab.start('bosstower'); },
     floor: function (save) { return tower(save).top; },
     _queue: function (f) { queued = f; }
