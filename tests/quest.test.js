@@ -70,4 +70,16 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 // v5.40 highest level per game
 { const st = {}; ok(R.bumpMax(st, 'snake', 3) && st.maxLv.snake === 3, 'first max'); ok(!R.bumpMax(st, 'snake', 2) && st.maxLv.snake === 3, 'lower does not replace');
   ok(R.bumpMax(st, 'snake', 7) && st.maxLv.snake === 7, 'higher replaces'); ok(!R.bumpMax(st, 'x', 0) && !R.bumpMax(st, 'x', 'abc') && !R.bumpMax(null, 'x', 4) && !st.maxLv.x, 'bad input ignored'); }
+// v5.42 strong-player daily quests
+{ const GS = Q.MEDALS.snake[2], hi = { snake: GS * 3 };
+  let sawBeat = 0, okBeat = true, okScore = true, stable = true;
+  for (let d = 1; d <= 90; d++) {
+    const k = '2027-03-' + d, a = R.roll(k, games, {}, hi), b = R.roll(k, games, {}, hi);
+    if (JSON.stringify(a) !== JSON.stringify(b)) stable = false;
+    a.forEach(q => { if (q.beat) { sawBeat++; if (!(q.game === 'snake' && q.n > hi.snake && q.n === R.beatTarget(hi.snake) && q.t === 'score')) okBeat = false; }
+      else if (q.t === 'score' && q.game === 'snake' && !(q.n >= GS && q.n <= hi.snake)) okScore = false; });
+  }
+  ok(stable, 'strong-player quests stable per day'); ok(sawBeat >= 15 && sawBeat <= 50 && okBeat, 'beat-your-best quest about a third of days (' + sawBeat + '/90)'); ok(okScore, 'Gold game score target between Gold and his best');
+  let none = 0; for (let d = 1; d <= 60; d++) none += R.roll('2027-04-' + d, games, {}, {}).filter(q => q.beat).length; ok(none === 0, 'no beat quest without a Gold');
+  ok(R.beatTarget(1000) === 1100 && R.beatTarget(400) === 450 && R.beatTarget(20000) === 21000, 'beat target rounding'); }
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
