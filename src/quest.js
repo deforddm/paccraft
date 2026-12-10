@@ -493,6 +493,8 @@ var PCQuest = (function () {
     if (has.bowling && pl0.bowling > 0 && bw && bw.games > 0 && !(bw.run >= 3)) return { game: 'bowling', title: 'Block Bowling', sub: 'Roll 3 strikes in a row for a Turkey! Best game ' + bw.best };
     var gF = s.stats && s.stats.golf, gB = s.stats && s.stats.golfB, bPar = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26;   // v5.80 Block Golf: beat par on a nine
     var gPro = (gF && gF.best > 0 && gF.best < 27) || (gB && gB.best > 0 && gB.best < bPar);
+    var pS = s.stats && s.stats.pool;   // v5.82 Block Pool: chase Pool Shark (3 wins in a row)
+    if (has.pool && pl0.pool > 0 && pS && pS.games > 0 && !(pS.best >= 3)) return { game: 'pool', title: 'Block Pool', sub: 'Win 3 in a row for Pool Shark - ' + (pS.streak ? 'you have won ' + pS.streak + ' in a row!' : 'your best streak is ' + pS.best) };
     if (has.golf && pl0.golf > 0 && !gPro) return { game: 'golf', title: 'Block Golf', sub: gF && gF.best ? 'Beat par on a nine - your best front nine is ' + gF.best + ' (par 27)' : gB && gB.best ? 'Beat par on a nine - your best back nine is ' + gB.best + ' (par ' + bPar + ')' : 'Finish all nine holes - then try to beat par' };
     var best = null;
     games.forEach(function (g) {
