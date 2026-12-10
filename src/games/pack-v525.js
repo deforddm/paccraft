@@ -9,11 +9,23 @@
   function row(s) { return s >> 3; }
   function white(p) { return p && p === p.toUpperCase(); }
   function side(p) { return !p ? '' : white(p) ? 'w' : 'b'; }
-  function start() {
-    var b = [], back = 'rnbqkbnr';
+  // v5.96 Shuffle Chess: the 960 back ranks (bishops on opposite colours, king between the rooks), numbered the usual way (518 = normal chess)
+  function rank960(n) {
+    n = ((n % 960) + 960) % 960; var r = ['', '', '', '', '', '', '', ''];
+    r[2 * (n % 4) + 1] = 'b'; n = Math.floor(n / 4);
+    r[2 * (n % 4)] = 'b'; n = Math.floor(n / 4);
+    function nth(k) { for (var i = 0, j = -1; i < 8; i++) if (!r[i] && ++j === k) return i; }
+    r[nth(n % 6)] = 'q'; n = Math.floor(n / 6);
+    var KN = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]][n], a = nth(KN[0]), b2 = nth(KN[1]); r[a] = 'n'; r[b2] = 'n';
+    r[nth(0)] = 'r'; r[nth(0)] = 'k'; r[nth(0)] = 'r';
+    return r.join('');
+  }
+  var NORMAL_RANK = 'rnbqkbnr';
+  function start(rank) {
+    var b = [], back = rank || NORMAL_RANK, castles = back === NORMAL_RANK;   // shuffled starts have no castling
     for (var i = 0; i < 64; i++) b.push('');
     for (var f = 0; f < 8; f++) { b[f] = back[f]; b[8 + f] = 'p'; b[48 + f] = 'P'; b[56 + f] = back[f].toUpperCase(); }
-    return { b: b, turn: 'w', castle: { K: true, Q: true, k: true, q: true }, ep: -1, half: 0, full: 1 };
+    return { b: b, turn: 'w', castle: { K: castles, Q: castles, k: castles, q: castles }, ep: -1, half: 0, full: 1 };
   }
   // is square s attacked by side `by`?
   function attacked(b, s, by) {
@@ -251,8 +263,8 @@
   var CLOCKS = [0, 5, 10];   // minutes; 0 = no clock
   // v5.72 resume: a game is saved as its moves from the start; replay rebuilds every position (null if anything is off)
   function snapMoves(mvs) { return mvs.map(function (m) { return [m.from, m.to, m.promo || '']; }); }
-  function replay(list) {
-    var st = start(), hist = [], mvs = [], caps = [0, 0];
+  function replay(list, rank) {
+    var st = start(rank), hist = [], mvs = [], caps = [0, 0];
     for (var i = 0; i < (list || []).length; i++) {
       var x = list[i], m = legal(st).filter(function (q) { return q.from === x[0] && q.to === x[1] && (q.promo || '') === (x[2] || ''); })[0];
       if (!m) return null;
@@ -261,7 +273,7 @@
     }
     return { st: st, hist: hist, mvs: mvs, caps: caps };
   }
-  var engine = { snapMoves: snapMoves, replay: replay, flagResult: flagResult, clockText: clockText, CLOCKS: CLOCKS, hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  var engine = { rank960: rank960, attacked: attacked, snapMoves: snapMoves, replay: replay, flagResult: flagResult, clockText: clockText, CLOCKS: CLOCKS, hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -306,20 +318,23 @@
       var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
       var me = DM && DM.hard.chessSide === 'b' ? 'b' : 'w';       // v5.26: the side the player takes against Rumble
       var clockMin = DM && CLOCKS.indexOf(+DM.hard.clock) >= 0 ? +DM.hard.clock : 0, clk = { w: 0, b: 0 };   // v5.52 clocks (seconds left)
+      var shuffleN = -1;   // v5.96: the 960 number of this game's back rank, -1 = normal start
+      function shuffleOn() { return !!(DM && DM.hard.chessShuffle); }
       var think = 0, played = 0, caps = [0, 0], over = false, hist = [], mvs = [], promoPick = null, rev = null;   // v5.33 mvs = moves played, rev = loss review
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var CR = SV.chessR = SV.chessR || { r: 800, games: 0, streak: 0, streakLv: -1, best: 800, wins: [0, 0, 0, 0] };   // v5.29 rating record
       function keep() {   // v5.72: save the unfinished 1-player game (cleared when it ends)
         if (mode !== 1) return;
-        SV.chessGame = over ? null : { v: 1, lv: lv, me: me, clock: clockMin, clk: { w: Math.round(clk.w), b: Math.round(clk.b) }, moves: E.snapMoves(mvs), at: Date.now() };
+        SV.chessGame = over ? null : { v: 1, lv: lv, me: me, clock: clockMin, clk: { w: Math.round(clk.w), b: Math.round(clk.b) }, moves: E.snapMoves(mvs), at: Date.now(), rank: shuffleN >= 0 ? shuffleN : null };
         if (window.PacCraft && PacCraft.persist) PacCraft.persist();
       }
       var saved = SV.chessGame && SV.chessGame.v === 1 && SV.chessGame.moves && SV.chessGame.moves.length ? SV.chessGame : null;
       function resume() {
-        var r = E.replay(saved.moves); if (!r) { SV.chessGame = null; saved = null; c.say('COULD NOT LOAD', 'THAT GAME', 1.2); return; }
+        var sn = saved.rank != null && saved.rank >= 0 && saved.rank < 960 ? +saved.rank : -1;
+        var r = E.replay(saved.moves, sn >= 0 ? E.rank960(sn) : null); if (!r) { SV.chessGame = null; saved = null; c.say('COULD NOT LOAD', 'THAT GAME', 1.2); return; }
         mode = 1; lv = saved.lv; me = saved.me === 'b' ? 'b' : 'w'; clockMin = saved.clock || 0;
         if (DM) { DM.last.chess = 1; DM.hard.chess = lv; DM.hard.chessSide = me; DM.hard.clock = clockMin; }
-        st = r.st; hist = r.hist; mvs = r.mvs; caps = r.caps; played = mvs.length; last = mvs[mvs.length - 1] || null; moves = E.legal(st);
+        shuffleN = sn; st = r.st; hist = r.hist; mvs = r.mvs; caps = r.caps; played = mvs.length; last = mvs[mvs.length - 1] || null; moves = E.legal(st);
         clk.w = saved.clk ? saved.clk.w : clockMin * 60; clk.b = saved.clk ? saved.clk.b : clockMin * 60;
         if (st.turn !== me) think = 0.8;
         c.fx('click'); c.say('GAME RESUMED', 'MOVE ' + (Math.floor(played / 2) + 1), 1.2);
@@ -339,7 +354,11 @@
       function vs(s) { return flip() ? 63 - s : s; }                 // board square <-> screen square
       function name(sd) { return mode === 1 ? (sd === me ? 'YOU' : 'RUMBLE') : (sd === 'w' ? 'GOLD' : 'PURPLE'); }
       function timed() { return mode === 1 && clockMin > 0; }
-      function begin() { clk.w = clk.b = clockMin * 60; if (mode === 1 && me === 'b') think = 0.6; }
+      function begin() {
+        if (shuffleOn()) { do { shuffleN = Math.floor(Math.random() * 960); } while (shuffleN === 518); } else shuffleN = -1;   // v5.96
+        st = E.start(shuffleN >= 0 ? E.rank960(shuffleN) : null); moves = E.legal(st); hist = []; mvs = [];
+        if (shuffleN >= 0) c.say('SHUFFLE START', 'POSITION ' + shuffleN + ' - NO CASTLING', 1.6);
+        clk.w = clk.b = clockMin * 60; if (mode === 1 && me === 'b') think = 0.6; }
       if (mode) begin();
       function finish(res, loser) {
         over = true;
@@ -454,7 +473,10 @@
         tap: function (x, y) {
           if (!mode) {
             if (saved && y >= 40 && y <= 86 && x > 24 && x < W - 24) { resume(); return; }
-            if (chooseSide(y)) { me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return; }
+            if (chooseSide(y)) {
+              if (x >= W / 2) { if (DM) DM.hard.chessShuffle = !shuffleOn(); c.fx('click'); return; }   // v5.96 SHUFFLE START
+              me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return;
+            }
             if (y >= 388 && y <= 412) {
               if (x < W / 2) { if (DM) DM.hard.coach = !coachOn(); }
               else { clockMin = CLOCKS[(CLOCKS.indexOf(clockMin) + 1) % CLOCKS.length]; if (DM) DM.hard.clock = clockMin; }   // v5.52
@@ -493,10 +515,12 @@
             var sug = CR.streak >= 2 && CR.streakLv < 3 ? CR.streakLv + 1 : -1;
             btns().forEach(function (b) { g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, 40); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, 34); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + 29, W - 54, 8); c.ctext(g, b.t, W / 2, b.y + 7, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 26, 1, '#1a1420'); });
             btns().forEach(function (b) { if (b.m === 1 && b.lv === sug) { g.fillStyle = '#1a1420'; g.fillRect(W - 84, b.y - 8, 56, 18); g.fillStyle = '#fff'; g.fillRect(W - 82, b.y - 6, 52, 14); c.ctext(g, 'NEXT!', W - 56, b.y - 3, 1, '#c0302a'); } });   // suggested level after 2 wins in a row
-            g.fillStyle = '#2a2236'; g.fillRect(24, 352, W - 48, 32);
-            c.ctext(g, 'VS RUMBLE YOU PLAY: ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 2, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
-            c.ctext(g, 'TAP TO SWAP', W / 2, 372, 1, '#888');
-            g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 32, 356, 24, 24);
+            g.fillStyle = '#2a2236'; g.fillRect(24, 352, W / 2 - 28, 32); g.fillStyle = shuffleOn() ? '#5a3a8a' : '#2a2236'; g.fillRect(W / 2 + 4, 352, W / 2 - 28, 32);
+            g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 28, 356, 24, 24);
+            c.ctext(g, 'YOU PLAY ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 4 + 22, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
+            c.ctext(g, 'TAP TO SWAP', W / 4 + 22, 372, 1, '#888');
+            c.ctext(g, 'SHUFFLE START: ' + (shuffleOn() ? 'ON' : 'OFF'), 3 * W / 4 - 12, 358, 1, shuffleOn() ? '#ffe680' : '#888');
+            c.ctext(g, 'MIXED-UP BACK ROW', 3 * W / 4 - 12, 372, 1, shuffleOn() ? '#fff' : '#888');
             g.fillStyle = '#2a2236'; g.fillRect(24, 390, W / 2 - 28, 20); g.fillRect(W / 2 + 4, 390, W / 2 - 28, 20);
             c.ctext(g, 'COACH TIPS: ' + (coachOn() ? 'ON' : 'OFF'), W / 4 + 12, 396, 1, coachOn() ? '#7dff8a' : '#888');
             c.ctext(g, 'CLOCK: ' + (clockMin ? clockMin + ' MIN' : 'OFF'), 3 * W / 4 - 12, 396, 1, clockMin ? '#ffe680' : '#888');
