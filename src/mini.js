@@ -13,6 +13,13 @@ var PCMini = (function () {
   'use strict';
   var ORE_ODDS = ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'];
 
+  // v5.37 QA hook: only on a local dev server (localhost / 127.0.0.1), never on the live site or the artifact
+  function qaLevel(loc) {
+    try {
+      if (!loc || !/^(localhost|127\.0\.0\.1)$/.test(loc.hostname || '')) return 0;
+      var m = /[?&]qaLevel=(\d{1,2})(&|$)/.exec(loc.search || ''); return m ? Math.max(1, Math.min(30, +m[1])) : 0;
+    } catch (e) { return 0; }
+  }
   function make(d, ctx) {
     var W = d.w || 320, H = d.h || 420, tex = ctx.tex, T = window.PCWorld.TILE, K = PCCab.kit(), heroSet = PCTex.hero(ctx.look), game;
     var c = {
@@ -56,6 +63,7 @@ var PCMini = (function () {
     c.gold = function (g, x, y, s) { g.fillStyle = '#9c7410'; g.fillRect(x, y, s, s); g.fillStyle = '#f7c936'; g.fillRect(x, y, s - 3, s - 3); g.fillStyle = '#fff0a0'; g.fillRect(x, y, s - 3, 3); g.fillRect(x, y, 3, s - 3); };
     c.oreIcon = function (g, kind, x, y, s) { g.drawImage(tex.ores[kind], Math.round(x), Math.round(y), s, s); };
     c.oreTile = function (kind) { return T[kind.toUpperCase()]; };
+    var qa = qaLevel(window.location); if (qa) c.level = qa;   // v5.37 QA only: ?qaLevel=N on localhost starts cabinets at level N
     game = d.make(c);
 
     return {
@@ -113,5 +121,5 @@ var PCMini = (function () {
       create: function (ctx) { return make(d, ctx); }
     });
   }
-  return { reg: reg, swipe: swipe, DX: [0, -1, 0, 1], DY: [-1, 0, 1, 0] };
+  return { reg: reg, swipe: swipe, qaLevel: qaLevel, DX: [0, -1, 0, 1], DY: [-1, 0, 1, 0] };
 })();
