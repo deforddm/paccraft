@@ -3895,6 +3895,11 @@ var PCQuest = (function () {
     if (has.crate && pl0.crate > 0 && crS < crN) return { game: 'crate', title: 'Crate Push', sub: 'Level ' + (crS + 1) + ' is waiting' };   // v5.62
     var dB = (s.stats && s.stats.defBest) || {}, dTop = Math.max.apply(null, [0].concat(Object.keys(dB).map(function (k) { return dB[k] || 0; })));
     if (has.defense && pl0.defense > 0 && dTop < 15) return { game: 'defense', title: 'Creeper Defense', sub: 'Reach wave 15' + (dTop ? ' - your best is wave ' + dTop : '') };   // v5.75
+    var bw = s.stats && s.stats.bowl;   // v5.80 Block Bowling: chase the Turkey (3 strikes in a row)
+    if (has.bowling && pl0.bowling > 0 && bw && bw.games > 0 && !(bw.run >= 3)) return { game: 'bowling', title: 'Block Bowling', sub: 'Roll 3 strikes in a row for a Turkey! Best game ' + bw.best };
+    var gF = s.stats && s.stats.golf, gB = s.stats && s.stats.golfB, bPar = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26;   // v5.80 Block Golf: beat par on a nine
+    var gPro = (gF && gF.best > 0 && gF.best < 27) || (gB && gB.best > 0 && gB.best < bPar);
+    if (has.golf && pl0.golf > 0 && !gPro) return { game: 'golf', title: 'Block Golf', sub: gF && gF.best ? 'Beat par on a nine - your best front nine is ' + gF.best + ' (par 27)' : gB && gB.best ? 'Beat par on a nine - your best back nine is ' + gB.best + ' (par ' + bPar + ')' : 'Finish all nine holes - then try to beat par' };
     var best = null;
     games.forEach(function (g) {
       var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
@@ -14383,7 +14388,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.79.0';
+  var VERSION = '5.80.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
