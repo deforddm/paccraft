@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.72.0';
+  var VERSION = '5.73.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1407,6 +1407,7 @@
   function logRun(id, score, win) {
     var s = save.stats; s.log = s.log || [];
     s.log.unshift([id, score || 0, win ? 1 : 0, Date.now()]); if (s.log.length > 80) s.log.length = 80;
+    if (PCQuest.pushHist) PCQuest.pushHist(s, id, score || 0);   // v5.73 per-game score history for trends
   }
   function mins(secs) { secs = secs || 0; if (secs > 0 && secs < 60) return '<1m'; var h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return h ? h + 'h ' + m + 'm' : m + 'm'; }
   function mmss(secs) { return Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2); }
@@ -1452,8 +1453,21 @@
     D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '') + (r.maxLv ? ' / top lv ' + r.maxLv : '')); });
     var never = D.rows.filter(function (r) { return !r.plays && !r.best; }).map(function (r) { return r.id; });
     if (never.length) L.push('Never played: ' + never.join(', '));
+    var tr = trendRows(D, 10);   // v5.73
+    if (tr.length) L.push('Score trends, last runs oldest to newest (trend = last 3 vs earlier): ' + tr.map(function (r) { return r.id + ' ' + r.hist.join(',') + ' (avg ' + r.t.avg + ', best ' + r.t.best + (r.t.dir ? ', ' + r.t.dir : '') + ')'; }).join('; '));
     if (D.log.length) L.push('Recent runs (newest first): ' + D.log.slice(0, 25).map(function (r) { return r[0] + ' ' + r[1] + (r[2] ? 'W' : ''); }).join(', '));
     return L.join('\n');
+  }
+  function trendRows(D, n) {   // v5.73: the most played games with 3+ runs in their score history
+    if (save.stats && !save.stats.hist && (save.stats.log || []).length) save.stats.log.slice().reverse().forEach(function (r) { PCQuest.pushHist(save.stats, r[0], r[1]); });   // first time: seed from the run log
+    var H = (save.stats && save.stats.hist) || {};
+    return D.rows.filter(function (r) { return (H[r.id] || []).length >= 3; }).slice(0, n).map(function (r) { return { id: r.id, name: r.name, hist: H[r.id], t: PCQuest.trendOf(H[r.id]) }; });
+  }
+  function spark(a) {   // a tiny inline SVG line of the scores, highest at the top
+    var w = 84, h = 22, mx = Math.max.apply(null, a), mn = Math.min.apply(null, a), rg = mx - mn || 1;
+    var pts = a.map(function (v, i) { return (a.length === 1 ? w / 2 : i * (w - 4) / (a.length - 1) + 2).toFixed(1) + ',' + (h - 3 - (v - mn) / rg * (h - 6)).toFixed(1); }).join(' ');
+    var lastPt = pts.split(' ').pop().split(',');
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><polyline points="' + pts + '" fill="none" stroke="#7ec8ff" stroke-width="2" stroke-linejoin="round"/><circle cx="' + lastPt[0] + '" cy="' + lastPt[1] + '" r="2.5" fill="#ffe680"/></svg>';
   }
   function ago(t) { if (!t) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
   function renderStats() {
@@ -1473,6 +1487,12 @@
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
+    var trs = trendRows(D, 8);   // v5.73 score trends
+    if (trs.length) {
+      h += '<div class="panel"><h3>Score trends <small>last runs of the most played games</small></h3><table class="stat-table trend-table"><tr><th>Game</th><th>Trend</th><th>Last</th><th>Avg</th><th></th></tr>';
+      trs.forEach(function (r) { var d = r.t.dir; h += '<tr><td>' + r.name + '<small>' + r.t.n + ' runs - best ' + r.t.best + '</small></td><td>' + spark(r.hist) + '</td><td>' + r.t.last + '</td><td>' + r.t.avg + '</td><td class="tdir ' + d + '">' + (d === 'up' ? '▲' : d === 'down' ? '▼' : d === 'flat' ? '▶' : '') + '</td></tr>'; });
+      h += '</table><div class="hint">▲ improving, ▼ dipping, ▶ steady - the last 3 runs against the ones before (up to 12 runs per game).</div></div>';
+    }
     h += '<div class="panel"><h3>Every game <small>' + D.rows.filter(function (r) { return r.plays; }).length + ' / ' + D.rows.length + ' played</small></h3><table class="stat-table"><tr><th>Game</th><th>Plays</th><th>Best</th><th>Top lv</th><th>Medal</th><th>Time</th></tr>';
     D.rows.forEach(function (r) {
       var next = r.targets && r.tier < 3 ? 'next ' + r.targets[r.tier] : (r.targets ? 'all gold' : '');

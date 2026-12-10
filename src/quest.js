@@ -433,6 +433,21 @@ var PCQuest = (function () {
 
   function init(a) { api = a; prog(); }
   // v5.40 highest level or wave reached per game (stats.maxLv); returns true when it is a new high
+  // v5.73 score history per game (last 12 runs, oldest first) and a simple trend for the grown-ups' stats page
+  function pushHist(stats, id, score) {
+    if (!stats || !id || typeof score !== 'number' || !isFinite(score)) return;
+    var h = stats.hist = stats.hist || {}, a = h[id] = h[id] || []; a.push(Math.round(score)); if (a.length > 12) a.splice(0, a.length - 12);
+  }
+  function trendOf(a) {   // { n, last, best, avg, dir: 'up' | 'down' | 'flat' | '' } - dir needs 5+ runs: last 3 vs the runs before
+    a = a || []; if (!a.length) return { n: 0, last: 0, best: 0, avg: 0, dir: '' };
+    var sum = 0, best = 0; a.forEach(function (x) { sum += x; best = Math.max(best, x); });
+    var out = { n: a.length, last: a[a.length - 1], best: best, avg: Math.round(sum / a.length), dir: '' };
+    if (a.length >= 5) {
+      var recent = a.slice(-3), before = a.slice(0, -3), ra = recent.reduce(function (p, x) { return p + x; }, 0) / 3, ba = before.reduce(function (p, x) { return p + x; }, 0) / before.length;
+      out.dir = ra > ba * 1.15 + 1 ? 'up' : ra < ba * 0.85 - 1 ? 'down' : 'flat';
+    }
+    return out;
+  }
   function bumpMax(stats, id, lv) {
     lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
     var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
@@ -492,12 +507,12 @@ var PCQuest = (function () {
   function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
     upNext: upNext, whatsNewDue: function (key) { var s = api.save(); return whatsNewDue(s.stats, key, realProgress(s, prog()) || Object.keys((s.stats && s.stats.plays) || {}).length > 0); }, backupDue: function () { var s = api.save(); return backupDue(s.stats, dayKey(new Date()), realProgress(s, prog())); }, addDays: addDays,
-    bumpMax: bumpMax,
+    bumpMax: bumpMax, pushHist: pushHist, trendOf: trendOf,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;

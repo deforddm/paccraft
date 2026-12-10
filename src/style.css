@@ -509,3 +509,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wn-row small { color: #c9c2d6; }
 .menu-row.wn-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .menu-row.wn-btns .btn { width: 100%; margin: 0; }
+
+/* v5.73 score trends */
+.trend-table svg { display: block; }
+.tdir { font-weight: 800; text-align: center; }
+.tdir.up { color: #5ef08a; }
+.tdir.down { color: #ff7a6a; }
+.tdir.flat { color: #9fd4ff; }
