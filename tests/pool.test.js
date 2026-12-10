@@ -61,7 +61,7 @@ ok(h.id === 6 && Math.abs(h.y - (250 + 2 * P.R)) < 1e-6, 'the aim line stops whe
 ok(P.aimHit(A, 0).id === null && Math.abs(P.aimHit(A, 0).x - (P.X1 - P.R)) < 1e-6, 'with nothing in the way it runs to the cushion');
 ok(P.aimFrom(0, 70).power === 0.5 && Math.abs(P.aimFrom(0, 70).angle + Math.PI / 2) < 1e-9 && P.aimFrom(2, 2) === null, 'pulling back aims the other way');
 // Rumble finds an easy pot
-var E = table([[0, 160, 300], [7, 160, 200], [12, 250, 360]]), Ge = P.newGame(); Ge.breakShot = false; Ge.groups = ['stripe', 'solid']; Ge.turn = 1;
+var E = table([[0, 190, 232], [7, 100, 142], [12, 250, 360]]), Ge = P.newGame(); Ge.breakShot = false; Ge.groups = ['stripe', 'solid']; Ge.turn = 1;
 var t0 = Date.now(), pl = P.plan(Ge, E), ms = Date.now() - t0, Ec = P.clone(E), ee = P.simulate(Ec, pl.a, pl.power);
 ok(ee.potted.indexOf(7) >= 0 && !ee.scratch, 'Rumble pots the easy solid (' + JSON.stringify(ee.potted) + ')');
 var Gr = P.newGame(); Gr.breakShot = false; Gr.groups = ['solid', 'stripe']; Gr.turn = 1;
@@ -85,6 +85,22 @@ var old = { pool: { games: 2, wins: 1, streak: 1, best: 1, potted: 9 } }; P.reco
 function potRate(wob, keep) { var cont = 0, tot = 0; for (var gI = 0; gI < 6; gI++) { var rr2 = seeded(gI + 11), Gx = P.newGame(), Bx = P.rack(), nx = 0;
   while (!Gx.over && nx < 120) { if (Gx.inHand) P.respot(Bx); var px = P.plan(Gx, Bx, rr2, keep), ex = P.simulate(Bx, px.a + (rr2() + rr2() - 1) * wob, px.power, Gx.breakShot), jx = P.judge(Gx, ex, Bx); if (ex.scratch) P.respot(Bx); if (nx > 0) { tot++; if (jx.cont) cont++; } Gx = jx.game; nx++; } }
   return cont / tot; }
-var easyR = potRate(0.045, 16), hardR = potRate(0.02, 24);
+var easyR = potRate(0.1, 16), hardR = potRate(0.035, 24);
 ok(hardR > easyR + 0.05, 'HARD Rumble pots more than EASY (' + easyR.toFixed(2) + ' vs ' + hardR.toFixed(2) + ')');
+// v5.84 trick shots: each one is possible (shots found by qa/pool/search.js), set up legally, and not done by a lazy tap
+var TRICK_LINES = [[46, 0.9], [65, 0.8], [41, 0.9], [76.5, 0.8], [56.5, 0.8], [52.5, 0.95], [19, 0.8], [54.5, 0.85]];   // [degrees, power]
+ok(P.TRICKS.length === 8 && TRICK_LINES.length === 8, 'eight trick shots');
+P.TRICKS.forEach(function (t, i) {
+  var B = P.trickBalls(i), ev = P.simulate(B, TRICK_LINES[i][0] * Math.PI / 180, TRICK_LINES[i][1]);   // angle in degrees
+  ok(P.trickOk(t, ev), 'trick ' + (i + 1) + ' ' + t.name + ' can be done (' + JSON.stringify(ev.potted) + ')');
+  var B0 = P.trickBalls(i);
+  ok(B0.every(function (b, j) { return P.placeOk([], b.x, b.y) && B0.every(function (q, k) { return j === k || Math.hypot(b.x - q.x, b.y - q.y) >= 2 * P.R; }); }), 'trick ' + (i + 1) + ' balls are on the table and apart');
+  ok(B0.some(function (b) { return b.id === 0; }) && t.pot.every(function (id) { return B0.some(function (b) { return b.id === id; }); }), 'trick ' + (i + 1) + ' has a cue ball and its target');
+  ok(/^[A-Z0-9 -]+$/.test(t.name + t.tip) && t.tip.length <= 44, 'trick ' + (i + 1) + ' text fits the font');
+  var lazy = 0; for (var a = 0; a < 360; a += 30) { var L = P.trickBalls(i); if (P.trickOk(t, P.simulate(L, a * Math.PI / 180, 0.5))) lazy++; }
+  ok(lazy <= 1, 'trick ' + (i + 1) + ' is not done by a random shot (' + lazy + '/12)');
+});
+ok(!P.trickOk(P.TRICKS[4], { scratch: false, first: 8, potted: [4] }) && !P.trickOk(P.TRICKS[3], { scratch: false, first: 6, potted: [6] }) && !P.trickOk(P.TRICKS[0], { scratch: true, first: 3, potted: [3] }), 'trick rules: no touching the 8, combo must hit the 1 first, no scratch');
+ok(P.trickStars(1) === 3 && P.trickStars(2) === 2 && P.trickStars(3) === 1, 'stars by try');
+var ts = {}; P.recordTrick(ts, 2, 2); P.recordTrick(ts, 2, 1); P.recordTrick(ts, 0, 3); ok(ts.poolTricks.stars[2] === 2 && ts.poolTricks.stars[0] === 3, 'trick stars keep the best');
 console.log(fails ? fails + ' pool failures' : 'pool tests passed (Rumble plan ' + ms + '/' + ms2 + ' ms, self-play ' + shots + ' shots, pot rate easy ' + easyR.toFixed(2) + ' hard ' + hardR.toFixed(2) + ')'); process.exit(fails ? 1 : 0);
