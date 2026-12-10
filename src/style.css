@@ -516,3 +516,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tdir.up { color: #5ef08a; }
 .tdir.down { color: #ff7a6a; }
 .tdir.flat { color: #9fd4ff; }
+
+/* v5.83 how-to cards keep the controls on their own line */
+#modal-text { white-space: pre-line; }

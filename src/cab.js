@@ -134,7 +134,7 @@ var PCCab = (function () {
     if (c.dpad === 'lr') bits.push('Joystick: left and right'); else if (c.dpad) bits.push('Joystick: move');
     if (c.a) bits.push('Green button: ' + c.a); if (c.b) bits.push('Blue button: ' + c.b);
     if (!c.dpad && !c.a && !c.b) bits.push('Tap and swipe on the game');
-    return def.blurb + '  ·  ' + bits.join('  ·  ');
+    return def.blurb + '\n\n🎮 ' + bits.join('  ·  ');   // v5.83 controls on their own line
   }
   function start(id, ready) {
     var def = games[id]; if (!def) return;
