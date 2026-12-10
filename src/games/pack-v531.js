@@ -1,0 +1,147 @@
+// v5.31 Opening School (Brain): learn real chess openings move by move. Max plays the moves, Rumble plays the
+// other side's book replies. Stars like Mate Puzzles: a wrong move or a hint costs a star; a wrong move also costs a heart.
+(function () {
+  'use strict';
+  // [name, side Max plays, moves in from-to form, tip]  (tips use only letters, digits, spaces and - . / : ! ?)
+  var OPEN = [
+    ['ITALIAN GAME', 'w', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4', 'AIM THE BISHOP AT F7 AND BUILD A BIG CENTRE'],
+    ['SCOTCH GAME', 'w', 'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4', 'OPEN THE CENTRE FAST WITH D4'],
+    ['RUY LOPEZ', 'w', 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1', 'PRESS THE KNIGHT THAT GUARDS E5 - THEN CASTLE'],
+    ['VIENNA GAME', 'w', 'e2e4 e7e5 b1c3 g8f6 f2f4', 'KNIGHT OUT FIRST - THEN ATTACK WITH F4'],
+    ['LONDON SYSTEM', 'w', 'd2d4 d7d5 g1f3 g8f6 c1f4 e7e6 e2e3 c7c5 c2c3', 'ONE SOLID SETUP AGAINST ALMOST ANYTHING'],
+    ['QUEENS GAMBIT', 'w', 'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3', 'OFFER THE C PAWN TO WIN THE CENTRE'],
+    ['SCANDINAVIAN', 'b', 'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 g8f6', 'HIT E4 AT ONCE AND TAKE BACK WITH THE QUEEN'],
+    ['FRENCH DEFENCE', 'b', 'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6', 'A SOLID PAWN CHAIN: E6 THEN D5'],
+    ['CARO-KANN', 'b', 'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5', 'C6 THEN D5 - AND THE BISHOP GETS OUT EARLY'],
+    ['SICILIAN NAJDORF', 'b', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 'A6 KEEPS WHITE PIECES OFF B5'],
+    ['KINGS INDIAN', 'b', 'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8', 'LET WHITE TAKE THE CENTRE - CASTLE - THEN STRIKE']
+  ];
+  function sq(t) { return (8 - +t[1]) * 8 + (t.charCodeAt(0) - 97); }
+  function parse(u) { return { from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }; }
+  function lineMoves(o) { return o[2].split(' ').map(parse); }
+  function mine(o) { return lineMoves(o).filter(function (_, i) { return (i % 2 === 0) === (o[1] === 'w'); }).length; }
+  // plays a line through the engine; returns the final state, or null if any move is not legal
+  function playLine(E, o) {
+    var st = E.start(), ms = lineMoves(o);
+    for (var i = 0; i < ms.length; i++) {
+      var m = E.legal(st).filter(function (x) { return x.from === ms[i].from && x.to === ms[i].to; })[0];
+      if (!m) return null; st = E.make(st, m);
+    }
+    return st;
+  }
+  var api = { OPEN: OPEN, parse: parse, lineMoves: lineMoves, mine: mine, playLine: playLine };
+  if (typeof window !== 'undefined') window.PCOpenings = api;
+  if (typeof PCMini === 'undefined' || !PCMini.reg) return;
+
+  var ROW = 30, LY = 44;
+  PCMini.reg({
+    id: 'chessopen', name: 'Opening School', cat: 'brain', medals: [800, 3000, 6500], music: 'meadow', lives: 3, noLevel: true,
+    w: 320, h: 420,
+    blurb: 'Learn the chess openings the pros play! Pick one, then play its moves while Rumble answers from the book. A wrong move costs a heart and a star.',
+    controls: { dpad: false, a: null, b: null },
+    pet: [18, 418],
+    thumb: function (g) {
+      for (var y = 0; y < 4; y++) for (var x = 0; x < 6; x++) { g.fillStyle = (x + y) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(2 + x * 10, 4 + y * 10, 10, 10); }
+      var E = window.PCChess; if (!E || !E.sprite) return;
+      g.imageSmoothingEnabled = false; g.drawImage(E.sprite('n'), 22, 4, 11, 11); g.drawImage(E.sprite('B'), 32, 24, 11, 11); g.drawImage(E.sprite('P'), 22, 24, 11, 11); g.drawImage(E.sprite('p'), 32, 14, 11, 11);
+      PCTex.drawText(g, 'A', 52, 2, 2, '#7dff8a', '#000');
+    },
+    make: function (c) {
+      var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess, sprite = E.sprite;
+      var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
+      var prog = SV.chessOpen = SV.chessOpen || { stars: {} };
+      var picking = true, idx = 0, line = [], ply = 0, me = 'w', st = null, moves = [], sel = -1, last = null, stars = 3, hintOn = false, wait = 0, flash = 0, learned = 0, replyDue = false;
+      function flip() { return me === 'b'; }
+      function vs(s) { return flip() ? 63 - s : s; }
+      function load(i) {
+        idx = i; line = lineMoves(OPEN[i]); me = OPEN[i][1]; st = E.start(); moves = E.legal(st); ply = 0; sel = -1; last = null; stars = 3; hintOn = false; picking = false; flash = 0;
+        replyDue = me === 'b'; wait = replyDue ? 1.2 : 0;
+        c.say(OPEN[i][0], 'YOU PLAY ' + (me === 'w' ? 'GOLD' : 'PURPLE'), 1.4);
+      }
+      function apply(want) {
+        var m = moves.filter(function (x) { return x.from === want.from && x.to === want.to; })[0];
+        st = E.make(st, m); last = m; moves = E.legal(st); sel = -1; ply++; hintOn = false;
+        c.fx(m.castle ? 'place' : m.cap ? 'bonk' : 'click');
+      }
+      function finished() {
+        var n = mine(OPEN[idx]), pts = 50 * n * stars;
+        c.add(pts, W / 2, H / 2, '#ffe680'); c.fx('extralife'); c.buzz([30, 40, 30]);
+        prog.stars[idx] = Math.max(prog.stars[idx] || 0, stars); learned++;
+        if (stars === 3) c.ore(c.pick(['gold', 'iron', 'diamond']), W / 2, H / 2 - 40);
+        if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+        c.say('LEARNED!', stars === 3 ? 'PERFECT - 3 STARS' : stars + (stars === 1 ? ' STAR' : ' STARS'), 1.6);
+        wait = 1.9;
+      }
+      function tryMove(m) {
+        var want = line[ply];
+        if (m.from !== want.from || m.to !== want.to) {
+          stars = Math.max(1, stars - 1); flash = 0.5; sel = -1; c.fx('nope');
+          if (c.hit(OX + 4 * CS, OY + 4 * CS)) return;
+          c.say('NOT THE BOOK MOVE', 'TRY AGAIN OR TAP HINT', 1.2); return;
+        }
+        apply(want);
+        if (ply >= line.length) { finished(); return; }
+        replyDue = true; wait = 0.6;
+      }
+      function total() { var t = 0; Object.keys(prog.stars).forEach(function (k) { t += prog.stars[k]; }); return t; }
+      return {
+        tap: function (x, y) {
+          if (picking) {
+            var i = Math.floor((y - LY) / ROW);
+            if (y >= LY && i >= 0 && i < OPEN.length && x > 10 && x < W - 10) { c.fx('click'); load(i); }
+            return;
+          }
+          if (wait > 0 || replyDue || st.turn !== me) return;
+          if (y > OY + 8 * CS + 4 && x > W - 96) { if (!hintOn) { hintOn = true; stars = Math.max(1, stars - 1); c.fx('click'); } return; }
+          var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); if (cx < 0 || cx > 7 || cy < 0 || cy > 7) { sel = -1; return; }
+          var s = vs(cy * 8 + cx);
+          if (sel >= 0) { var pick = moves.filter(function (m) { return m.from === sel && m.to === s; }); if (pick.length) { tryMove(pick[0]); return; } }
+          if (moves.some(function (m) { return m.from === s; })) { sel = s; c.fx('click'); } else sel = -1;
+        },
+        lines: function () { return [['Openings learned', learned], ['Stars', total() + ' / ' + OPEN.length * 3]]; },
+        label: function () { return picking ? 'PICK AN OPENING' : OPEN[idx][0]; },
+        update: function (dt) {
+          if (flash > 0) flash -= dt;
+          if (wait > 0) {
+            wait -= dt; if (wait > 0) return;
+            if (replyDue) { replyDue = false; apply(line[ply]); if (ply >= line.length) finished(); return; }
+            if (ply >= line.length) { picking = true; if (Object.keys(prog.stars).length >= OPEN.length && learned >= OPEN.length) c.end(true, 'ALL ' + OPEN.length + ' OPENINGS LEARNED!'); }
+          }
+        },
+        draw: function (g) {
+          g.fillStyle = flash > 0 ? '#3a1420' : '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
+          if (picking) {
+            OPEN.forEach(function (o, i) {
+              var y0 = LY + i * ROW, sn = prog.stars[i] || 0;
+              g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(10, y0, W - 20, ROW - 4);
+              g.fillStyle = o[1] === 'w' ? '#f7c936' : '#9d7ad0'; g.fillRect(10, y0, 6, ROW - 4);
+              c.text(g, o[0], 24, y0 + 4, 1, '#fff');
+              c.text(g, 'YOU PLAY ' + (o[1] === 'w' ? 'GOLD' : 'PURPLE') + ' - ' + mine(o) + ' MOVES', 24, y0 + 14, 1, sn ? '#7dff8a' : '#bbb');
+              for (var k = 0; k < 3; k++) { var sx = W - 74 + k * 20, sy = y0 + 5; g.fillStyle = k < sn ? '#ffe680' : '#4a3d55'; g.fillRect(sx + 5, sy, 4, 14); g.fillRect(sx, sy + 5, 14, 4); g.fillRect(sx + 3, sy + 3, 8, 8); }
+            });
+            c.ctext(g, 'STARS ' + total() + ' / ' + OPEN.length * 3, W / 2, LY + OPEN.length * ROW + 4, 1, '#999');
+            return;
+          }
+          var hint = hintOn && st.turn === me ? line[ply] : null;
+          for (var q = 0; q < 64; q++) {
+            var s = vs(q), x = OX + (q & 7) * CS, y = OY + (q >> 3) * CS;
+            g.fillStyle = ((q & 7) + (q >> 3)) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(x, y, CS, CS);
+            if (last && (s === last.from || s === last.to)) { g.fillStyle = 'rgba(255,230,128,0.35)'; g.fillRect(x, y, CS, CS); }
+            if (hint && (s === hint.from || s === hint.to)) { g.fillStyle = 'rgba(90,180,255,' + (0.35 + Math.sin(c.time * 6) * 0.2) + ')'; g.fillRect(x, y, CS, CS); }
+            if (s === sel) { g.strokeStyle = '#7dff8a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, CS - 3, CS - 3); }
+            if (st.b[s]) g.drawImage(sprite(st.b[s]), x + 1, y + 1, CS - 2, CS - 2);
+          }
+          if (sel >= 0) moves.forEach(function (m) { if (m.from !== sel) return; var v = vs(m.to), x2 = OX + (v & 7) * CS, y2 = OY + (v >> 3) * CS; g.fillStyle = m.cap ? 'rgba(255,90,60,0.6)' : 'rgba(125,255,138,0.6)'; g.fillRect(x2 + 14, y2 + 14, 10, 10); });
+          g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
+          var myDone = Math.floor((ply + (me === 'w' ? 1 : 0)) / 2), n = mine(OPEN[idx]);
+          c.text(g, 'MOVE ' + Math.min(n, myDone + 1) + ' OF ' + n, 8, 30, 2, '#ffe680');
+          for (var k = 0; k < 3; k++) { var sx = W - 74 + k * 22, sy = 28; g.fillStyle = k < stars ? '#ffe680' : '#4a3d55'; g.fillRect(sx + 6, sy, 4, 16); g.fillRect(sx, sy + 6, 16, 4); g.fillRect(sx + 3, sy + 3, 10, 10); }
+          var by = OY + 8 * CS + 10;
+          c.text(g, OPEN[idx][3], 8, by + 2, 1, '#bbb');
+          c.text(g, st.turn === me && ply < line.length ? 'YOUR MOVE' : 'RUMBLE...', 8, by + 14, 1, st.turn === me ? '#7dff8a' : '#9d7ad0');
+          if (!hintOn && st.turn === me && wait <= 0 && !replyDue && ply < line.length) { g.fillStyle = '#3a2f48'; g.fillRect(W - 96, by + 10, 88, 22); c.ctext(g, 'HINT', W - 52, by + 14, 2, '#9fd4ff'); }
+        }
+      };
+    }
+  });
+})();

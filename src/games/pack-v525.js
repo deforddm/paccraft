@@ -220,6 +220,7 @@
     for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) if (a[y][x] === '#') { g.fillStyle = (y < 2 || (a[y][x - 1] !== '#')) ? light : body; g.fillRect(x + 1, y + 1, 1, 1); }
     SPR[p] = cv; return cv;
   }
+  engine.sprite = sprite;   // v5.31: shared with Opening School
   var LV = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'];
   var VALUE_ORDER = 'qrbnp';
   function btns() {
