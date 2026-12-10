@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.1.0';
+  var VERSION = '6.2.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -349,13 +349,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.99', WHATS_NEW = [
-    ['♟', "Rumble's Chess Challenge", 'NEW! 5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
+  var WN_KEY = '6.2', WHATS_NEW = [
+    ['👑', 'Boss Tower ENDLESS', 'NEW! Beat the Nightmare to unlock - how many bosses can you beat?', 'bosstower'],
+    ['♟', "Rumble's Chess Challenge", '5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
     ['♞', "Knight's Tour", 'Jump a chess knight to every square - 10 boards', 'knight'],
     ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
     ['🎯', 'Block Darts', 'Flick to throw - 301 vs Rumble, or AROUND THE CLOCK', 'darts'],
     ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
-    ['🏒', 'Air Hockey', 'Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
   ];
   var wnTries = 0;
   function whatsNew() {
@@ -1459,7 +1459,7 @@
     L.push('Crate Push: ' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + ' levels solved, stars ' + Object.keys((save.cratePush && save.cratePush.stars) || {}).reduce(function (t, k) { return t + save.cratePush.stars[k]; }, 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length * 3 : 54));   // v5.62
     L.push('Block Stack Sprint 40: ' + (save.stats.sprint40 ? 'best ' + PCStack.clockText(save.stats.sprint40) + ' in ' + (save.stats.sprintRuns || 0) + ' finished sprints' : 'not finished yet'));   // v5.58
     L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
-    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
+    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0) + (D.tw.endRuns || D.tw.endBest ? '; Endless best ' + (D.tw.endBest || 0) + ' bosses in ' + (D.tw.endRuns || 0) + ' runs' : ''));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + '); Puzzle Rush best ' + D.chess.rush.best + ' in 3 min (' + D.chess.rush.runs + ' rushes, ' + D.chess.rush.total + ' puzzles in all)' + (D.chess.rush.survRuns ? ', Survival best ' + (D.chess.rush.survBest || 0) + ' (' + D.chess.rush.survRuns + ' runs)' : '') + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
@@ -1495,7 +1495,7 @@
       '<div><b>' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + '</b><small>Crate Push levels</small></div>' +
       '<div><b>' + (save.stats.sprint40 && window.PCStack ? PCStack.clockText(save.stats.sprint40) : '-') + '</b><small>Sprint 40 best</small></div>' +
       '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
-      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
+      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + (D.tw.endBest ? ' - Endless ' + D.tw.endBest : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div><div><b>' + D.chess.opLearned + '/' + D.chess.opTotal + '</b><small>Openings learned</small></div><div><b>' + Object.keys((save.chessEnd && save.chessEnd.stars) || {}).length + '/' + (window.PCEndgame ? PCEndgame.DRILLS.length : 8) + '</b><small>Endgame mates</small></div><div><b>' + D.chess.day.best + '</b><small>Best daily streak' + (D.chess.day.solved ? ' - ' + D.chess.day.solved + ' solved' : '') + '</small></div><div><b>' + D.chess.rush.best + '</b><small>Best Puzzle Rush' + (D.chess.rush.runs ? ' - ' + D.chess.rush.runs + (D.chess.rush.runs === 1 ? ' rush' : ' rushes') : '') + (D.chess.rush.survRuns ? ' - Survival ' + (D.chess.rush.survBest || 0) : '') + '</small></div>' + (function () { var kn = save.stats.knight, kd = kn ? Object.keys(kn.stars || {}).length : 0, kt = window.PCKnight ? PCKnight.LEVELS.length : 10, ks = 0; if (kn) Object.keys(kn.stars).forEach(function (k) { ks += kn.stars[k]; }); return '<div><b>' + kd + '/' + kt + '</b><small>Knight tours' + (kd ? ' - stars ' + ks + '/' + kt * 3 : '') + '</small></div>'; })() + '</div></div>';   // v5.98 Knight's Tour tile
     // v5.85 the newest sport games: bowling, golf and pool at a glance
