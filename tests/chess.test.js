@@ -129,4 +129,38 @@ ok(ord.every(function (p, i) { return !i || E.puzzles[ord[i - 1]][1] <= E.puzzle
   var svv = {}; ok(RU.finishSurv(svv, 7) && svv.chessRush.survBest === 7 && svv.chessRush.survRuns === 1 && !RU.finishSurv(svv, 5) && svv.chessRush.survBest === 7 && svv.chessRush.survRuns === 2 && svv.chessRush.total === 12 && svv.chessRush.best === 0, 'survival best and runs, rush best untouched'); }
 var rs = {}; ok(RU.finish(rs, 4) && rs.chessRush.best === 4 && !RU.finish(rs, 3) && rs.chessRush.best === 4 && rs.chessRush.runs === 2 && rs.chessRush.total === 7, 'rush best and run counts');
 ok(RU.clock(180) === '3:00' && RU.clock(65.2) === '1:06' && RU.clock(0) === '0:00' && RU.clock(-2) === '0:00', 'rush clock text');
+// v5.96 Shuffle Chess
+var ranks = {}, rankOk = true, perftOk = true, n960 = 0;
+for (var n = 0; n < 960; n++) {
+  var rk = E.rank960(n); ranks[rk] = 1;
+  var bi = [], ki = rk.indexOf('k'), r1 = rk.indexOf('r'), r2 = rk.lastIndexOf('r');
+  for (var i = 0; i < 8; i++) if (rk[i] === 'b') bi.push(i);
+  if (rk.length !== 8 || bi.length !== 2 || (bi[0] + bi[1]) % 2 !== 1 || !(r1 < ki && ki < r2) || rk.split('q').length !== 2 || rk.split('n').length !== 3) rankOk = false;
+  var s9 = E.start(rk), p1 = E.perft(s9, 1);
+  if ((n !== 518 && (s9.castle.K || s9.castle.Q || s9.castle.k || s9.castle.q)) || p1 < 18 || p1 > 21 || E.perft(s9, 2) !== p1 * p1) perftOk = false;
+  n960++;
+}
+ok(Object.keys(ranks).length === 960 && rankOk, 'all 960 back ranks are valid and different');
+ok(E.rank960(518) === 'rnbqkbnr' && E.rank960(0) === 'bbqnnrkr' && E.rank960(959) === 'rkrnnqbb', 'the usual numbering (518 is normal chess)');
+ok(perftOk, 'every shuffled start: 18-21 first moves, mirrored replies, no castling rights (518 is normal chess)');
+ok(E.start().castle.K && E.start('rnbqkbnr').castle.q, 'normal chess still castles');
+// random games from shuffled starts never castle and always leave the mover's king safe
+var seed = 5, rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }, castled = false, unsafe = false;
+for (var gg = 0; gg < 40; gg++) {
+  var sx = E.start(E.rank960(Math.floor(rnd() * 960)));
+  for (var ply = 0; ply < 60; ply++) {
+    var lms = E.legal(sx); if (!lms.length) break;
+    var mv = lms[Math.floor(rnd() * lms.length)]; if (mv.castle) castled = true;
+    var mover = sx.turn; sx = E.make(sx, mv);
+    var kk = sx.b.indexOf(mover === 'w' ? 'K' : 'k'); if (kk < 0 || E.attacked(sx.b, kk, sx.turn)) unsafe = true;
+  }
+}
+ok(!castled, 'no castling in shuffle games');
+ok(!unsafe, 'shuffle games never leave the mover in check');
+// resume: the saved moves replay from the same shuffled rank
+var rk7 = E.rank960(7), sa = E.start(rk7), list = [];
+for (var k = 0; k < 12; k++) { var lm = E.legal(sa); if (!lm.length) break; var pick = lm[(k * 7) % lm.length]; list.push(pick); sa = E.make(sa, pick); }
+var rp = E.replay(E.snapMoves(list), rk7);
+ok(rp && rp.st.b.join() === sa.b.join() && rp.mvs.length === list.length, 'resume replays a shuffled game');
+ok(E.replay(E.snapMoves(list), null) === null || E.replay(E.snapMoves(list), null).st.b.join() !== sa.b.join(), 'replaying from the wrong start does not give the same game');
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
