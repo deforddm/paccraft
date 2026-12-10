@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.12.0';
+  var VERSION = '5.13.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -20,7 +20,7 @@
       ores: { coal: 0, iron: 0, gold: 0, diamond: 0, ember: 0 },
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
-      settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true },
+      settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true, sfxVol: 1, musicVol: 1 },
       levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: []
     };
   }
@@ -116,6 +116,7 @@
     try { var s = JSON.parse(decodeURIComponent(escape(atob(code.slice(i + 11))))); return s && typeof s === 'object' && s.ores ? s : null; } catch (e) { return null; }
   }
   function applySettings() {
+    A.setSfxVol(save.settings.sfxVol == null ? 1 : save.settings.sfxVol); A.setMusicVol(save.settings.musicVol == null ? 1 : save.settings.musicVol);
     A.setSfx(save.settings.sfx); A.setMusic(save.settings.music); A.setHaptics(save.settings.haptics);
     var c = $('controls');
     c.classList.toggle('lefty', !!save.settings.lefty);
@@ -1350,6 +1351,16 @@
       var sw = document.createElement('button'); sw.className = 'switch' + (save.settings[s.k] ? ' on' : ''); sw.setAttribute('aria-label', s.t);
       sw.addEventListener('click', function () { save.settings[s.k] = !save.settings[s.k]; applySettings(); persist(); A.play('click'); renderSettings(); });
       row.appendChild(sw); box.appendChild(row);
+      // v5.13 volume slider under the sound and music switches
+      if (s.k === 'sfx' || s.k === 'music') {
+        var vk = s.k + 'Vol', vr = document.createElement('div'); vr.className = 'row vol-row' + (save.settings[s.k] ? '' : ' off');
+        var val = save.settings[vk] == null ? 1 : save.settings[vk];
+        vr.innerHTML = '<div class="d">' + (s.k === 'sfx' ? 'Effects volume' : 'Music volume') + '</div><input type="range" min="0" max="100" step="10" aria-label="' + (s.k === 'sfx' ? 'Effects volume' : 'Music volume') + '"><span class="vol-num"></span>';
+        var rg = vr.querySelector('input'), num = vr.querySelector('.vol-num'); rg.value = Math.round(val * 100); num.textContent = rg.value + '%';
+        rg.addEventListener('input', function () { save.settings[vk] = rg.value / 100; num.textContent = rg.value + '%'; applySettings(); });
+        rg.addEventListener('change', function () { persist(); if (s.k === 'sfx') { A.unlock(); A.play('gem'); } });
+        box.appendChild(vr);
+      }
     });
     $('ver').textContent = VERSION;
   }

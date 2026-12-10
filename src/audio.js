@@ -3,7 +3,7 @@
 var PCAudio = (function () {
   'use strict';
   var ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
-  var sfxOn = true, musicOn = true, hapticsOn = true;
+  var sfxOn = true, musicOn = true, hapticsOn = true, sfxVol = 1, musicVol = 1;   // v5.13 volume levels 0..1
 
   function ensure() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
@@ -12,8 +12,8 @@ var PCAudio = (function () {
     try {
       ctx = new AC();
       master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
-      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.45; sfxBus.connect(master);
-      musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.16 : 0; musicBus.connect(master);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.45 * sfxVol; sfxBus.connect(master);
+      musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.16 * musicVol : 0; musicBus.connect(master);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
       var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { ctx = null; }
@@ -196,7 +196,9 @@ var PCAudio = (function () {
     play: play, buzz: buzz, unlock: ensure, sirenOn: sirenOn, sirenOff: sirenOff,
     startMusic: startMusic, stopMusic: stopMusic,
     setSfx: function (v) { sfxOn = !!v; if (!v) sirenOff(); },
-    setMusic: function (v) { musicOn = !!v; if (musicBus) musicBus.gain.value = v ? 0.16 : 0; },
+    setMusic: function (v) { musicOn = !!v; if (musicBus) musicBus.gain.value = v ? 0.16 * musicVol : 0; },
+    setSfxVol: function (v) { sfxVol = Math.max(0, Math.min(1, +v || 0)); if (sfxBus) sfxBus.gain.value = 0.45 * sfxVol; },
+    setMusicVol: function (v) { musicVol = Math.max(0, Math.min(1, +v || 0)); if (musicBus) musicBus.gain.value = musicOn ? 0.16 * musicVol : 0; },
     setHaptics: function (v) { hapticsOn = !!v; }
   };
 })();
