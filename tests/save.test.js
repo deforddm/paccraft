@@ -29,4 +29,15 @@ Object.assign(full.stats, { maxLv: { racer: 16 }, seenHow: { snake: 1 }, secs: {
 const back = shape(JSON.parse(JSON.stringify(full)));
 ok(JSON.stringify(back) === JSON.stringify(full), 'full save survives JSON + shape()');
 ok(shape(null).stats && shape(undefined).hi && shape({ junk: 1 }).junk === undefined, 'shape() fills defaults and ignores unknown keys');
+// v5.57 a backup code of a save with every current key restores identically
+{ const readBackup = new Function(grab('readBackup') + '; return readBackup;')();
+  const backupCode = new Function('save', grab('backupCode') + '; return backupCode;');
+  const all = JSON.parse(JSON.stringify(full));
+  Object.assign(all, { chessR: { r: 1010, games: 9, best: 1040, wins: [1, 2, 1, 0], streak: 0, streakLv: -1, clockWins: 2 }, chessRush: { best: 12, runs: 4, total: 30 }, ggStages: [['................'], null],
+    tower: { top: 10, rush: 118, rushWins: 2, nm: 240, nmWins: 1, rushSplits: [10, 20.5], nmSplits: [] } });
+  all.prog.marHardBest = 520; all.prog.marHardRuns = 2; all.stats.lastBackup = '2026-12-09'; all.ores.diamond = 3; all.name = 'Max 🎮';
+  const code = backupCode(all)(), got = readBackup('  ' + code.slice(0, 30) + '\n' + code.slice(30));
+  ok(code.indexOf('BLOCKCADE1:') === 0 && got && JSON.stringify(shape(got)) === JSON.stringify(shape(all)), 'backup code round trip keeps every key (emoji too)');
+  ok(readBackup('BLOCKCADE1:nonsense') === null && readBackup('') === null && readBackup(code.slice(0, 40)) === null, 'broken backup codes rejected');
+}
 console.log(fails ? fails + ' FAILED' : 'save audit passed (' + keys.length + ' default keys, ' + Object.keys(written).length + ' written keys checked in ' + files.length + ' files)'); process.exit(fails ? 1 : 0);

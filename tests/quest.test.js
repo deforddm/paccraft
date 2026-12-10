@@ -131,4 +131,13 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(Object.assign({ chessRush: { best: 10 }, stats: { plays: { chessrush: 2 } } }, done), {}, today, gs).game === 'snake', 'puzzle rush skipped at 10, never-played game next');
   ok(N(done, {}, today, gs.filter(g => g.id !== 'chessrush')).game === 'snake', 'no puzzle rush cabinet, no puzzle rush step');
 }
+// v5.57 backup reminder
+{ const D = R.backupDue, today = '2026-12-09';
+  ok(!D({}, today, false), 'no reminder without progress');
+  ok(D({}, today, true), 'never backed up: due');
+  ok(!D({ lastBackup: '2026-12-03' }, today, true) && D({ lastBackup: '2026-12-02' }, today, true), 'due after 7 days');
+  ok(!D({ backupSnooze: '2026-12-16' }, today, true) && D({ backupSnooze: '2026-12-09' }, today, true), 'snooze hides it until the date');
+  ok(D({ lastBackup: '2026-11-28' }, '2027-01-02', true) && R.addDays('2026-12-28', 7) === '2027-01-04', 'across the new year');
+  ok(!R.realProgress({}, { lvl: 2 }) && R.realProgress({}, { lvl: 3 }) && R.realProgress({ tower: { top: 1 } }, {}) && R.realProgress({ chessR: { games: 1 } }, {}), 'what counts as real progress');
+}
 console.log(fails ? fails + ' FAILED' : 'quest tests passed'); process.exit(fails ? 1 : 0);
