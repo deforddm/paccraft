@@ -26,7 +26,10 @@ PCCab.register((function () {
     if (!canHold || !cur) return null;
     return { held: { name: cur.name, ore: cur.ore || null }, cur: held ? { name: held.name, ore: held.ore || null } : null, canHold: false };
   }
-  if (typeof window !== 'undefined') window.PCStack = { holdSwap: holdSwap, SPRINT: SPRINT, sprintDone: sprintDone, betterTime: betterTime, clockText: clockText };
+  // v5.60 the next n pieces: `next`, then the bag from its end (pieces are popped off the end)
+  function peekNext(next, bag, n) { var out = [next]; for (var i = bag.length - 1; i >= 0 && out.length < n; i--) out.push(bag[i]); return out; }
+  function shuffled() { var b = NAMES.slice(); for (var i = b.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = b[i]; b[i] = b[j]; b[j] = t; } return b; }
+  if (typeof window !== 'undefined') window.PCStack = { peekNext: peekNext, shuffled: shuffled, holdSwap: holdSwap, SPRINT: SPRINT, sprintDone: sprintDone, betterTime: betterTime, clockText: clockText };
 
   function create(ctx) {
     var tex = ctx.tex, Wd = window.PCWorld, T = Wd.TILE;
@@ -51,7 +54,7 @@ PCCab.register((function () {
       newPiece(); ctx.A.play('ready');
       ctx.pet.reset(0, 0, 1);
     }
-    function draw1() { if (!S.bag.length) { S.bag = NAMES.slice(); for (var i = S.bag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = S.bag[i]; S.bag[i] = S.bag[j]; S.bag[j] = t; } } return S.bag.pop(); }
+    function draw1() { if (!S.bag.length) S.bag = shuffled(); var p = S.bag.pop(); if (S.bag.length < 3) S.bag = shuffled().concat(S.bag); return p; }   // v5.60: the next bag queues early, so the preview can see 3 ahead (still a fair 7-bag)
     function newPiece() {
       var name = S.next; S.next = draw1();
       S.cur = { name: name, r: 0, x: 3, y: -1, ore: Math.random() < 0.28 ? { cell: Math.floor(Math.random() * 4), kind: ORES[Math.min(ORES.length - 1, Math.floor(Math.random() * (3 + S.level)))] } : null };
@@ -171,8 +174,13 @@ PCCab.register((function () {
       // side panel: next, stats, wolf
       PCTex.drawText(g, 'NEXT', 240, OY + 6, 2, '#fff', '#000');
       var np = { name: S.next, r: 0, x: 0, y: 0 }, ncs = cells(np), minx = Math.min.apply(null, ncs.map(function (c) { return c[0]; })), maxx = Math.max.apply(null, ncs.map(function (c) { return c[0]; }));
-      var nw = (maxx - minx + 1) * 16, nx0 = 267 - nw / 2;
-      ncs.forEach(function (c) { var X = nx0 + (c[0] - minx) * 16, Y = OY + 34 + c[1] * 16; g.drawImage(tex.blocks[T[PIECES[S.next].tex]].top, 0, 0, 16, 16, X, Y, 16, 16); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 14, 16, 2); });
+      var nw = (maxx - minx + 1) * 16, nx0 = 267 - nw / 2, nyo = S.mode === 'sprint' ? -10 : 0;
+      if (S.mode === 'sprint') peekNext(S.next, S.bag, 3).slice(1).forEach(function (nm, k) {    // v5.60: two more, small, in Sprint
+        var pc = cells({ name: nm, r: 0 }), mn = Math.min.apply(null, pc.map(function (c) { return c[0]; })), mx = Math.max.apply(null, pc.map(function (c) { return c[0]; }));
+        var x0 = 245 + k * 44 - (mx - mn + 1) * 4.5;
+        g.globalAlpha = 0.8; pc.forEach(function (c) { g.drawImage(tex.blocks[T[PIECES[nm].tex]].top, 0, 0, 16, 16, x0 + (c[0] - mn) * 9, OY + 68 + c[1] * 9, 9, 9); }); g.globalAlpha = 1;
+      });
+      ncs.forEach(function (c) { var X = nx0 + (c[0] - minx) * 16, Y = OY + 34 + nyo + c[1] * 16; g.drawImage(tex.blocks[T[PIECES[S.next].tex]].top, 0, 0, 16, 16, X, Y, 16, 16); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 14, 16, 2); });
       if (S.mode === 'sprint') {     // v5.58 sprint panel: time and lines left
         PCTex.drawText(g, 'TIME', 240, OY + 112, 1.5, '#7ec8ff', '#000'); PCTex.drawText(g, clockText(S.sprintT), 230, OY + 126, 2, '#fff', '#000');
         PCTex.drawText(g, 'LEFT', 240, OY + 146, 1.5, '#7ec8ff', '#000'); PCTex.drawText(g, String(Math.max(0, SPRINT - S.lines)), 240, OY + 160, 2, '#fff', '#000');
