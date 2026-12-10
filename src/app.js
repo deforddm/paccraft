@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.61.0';
+  var VERSION = '5.62.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1416,6 +1416,7 @@
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    L.push('Crate Push: ' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + ' levels solved, stars ' + Object.keys((save.cratePush && save.cratePush.stars) || {}).reduce(function (t, k) { return t + save.cratePush.stars[k]; }, 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length * 3 : 54));   // v5.62
     L.push('Block Stack Sprint 40: ' + (save.stats.sprint40 ? 'best ' + PCStack.clockText(save.stats.sprint40) + ' in ' + (save.stats.sprintRuns || 0) + ' finished sprints' : 'not finished yet'));   // v5.58
     L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
@@ -1438,6 +1439,7 @@
       '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
       '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
+      '<div><b>' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + '</b><small>Crate Push levels</small></div>' +
       '<div><b>' + (save.stats.sprint40 && window.PCStack ? PCStack.clockText(save.stats.sprint40) : '-') + '</b><small>Sprint 40 best</small></div>' +
       '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +

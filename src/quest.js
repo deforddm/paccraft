@@ -54,6 +54,7 @@ var PCQuest = (function () {
     { id: 'rush20', name: 'Puzzle Machine', desc: '20 puzzles in one Puzzle Rush', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 20); } },
     { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
+    { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
@@ -460,6 +461,8 @@ var PCQuest = (function () {
     var pl0 = (s.stats && s.stats.plays) || {}, rb = (s.chessRush && s.chessRush.best) || 0;
     if (has.chessrush && (!(pl0.chessrush > 0) || rb < 10)) return { game: 'chessrush', title: 'Puzzle Rush', sub: rb ? 'Your best is ' + rb + ' - can you solve 10 in 3 minutes?' : 'How many mates can you find in 3 minutes?' };
     if (has.stack && pl0.stack > 0 && !(s.stats && s.stats.sprint40)) return { game: 'stack', title: 'Sprint 40', sub: 'Clear 40 lines - beat the clock!' };   // v5.60
+    var crN = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, crS = (s.cratePush && s.cratePush.solved) || 0;
+    if (has.crate && pl0.crate > 0 && crS < crN) return { game: 'crate', title: 'Crate Push', sub: 'Level ' + (crS + 1) + ' is waiting' };   // v5.62
     var best = null;
     games.forEach(function (g) {
       var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
@@ -474,7 +477,7 @@ var PCQuest = (function () {
       for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
     }
     if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
-    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush'].indexOf(g.id) < 0; });
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush', 'crate'].indexOf(g.id) < 0; });
     if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
     return null;
   }
