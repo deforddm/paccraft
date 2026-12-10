@@ -65,7 +65,22 @@
     }
     return d;
   }
-  var api = { ORDER: ORDER, score: score, targetPoint: targetPoint, aimValue: aimValue, rumbleAim: rumbleAim, rumbleThrow: rumbleThrow, drift: drift, applyDart: applyDart, newPlayer: newPlayer, record: record, gauss: gauss, CX: CX, CY: CY, R: R, DRIFT: DRIFT, RINGS: { BULL: BULL, OUTER: OUTER, T0: T0, T1: T1, D0: D0 } };
+  // v5.94 AROUND THE CLOCK: hit 1 to 20 in order (any ring), then the bull (21 = bull, 22 = done)
+  function atcHit(t, s) {
+    if (t <= 20) return s.n === t ? t + 1 : t;
+    if (t === 21) return s.n === 25 || s.n === 50 ? 22 : t;
+    return t;
+  }
+  function atcName(t) { return t <= 20 ? String(t) : t === 21 ? 'BULL' : 'DONE'; }
+  var ATC_MAX = 99;   // darts allowed in one run
+  function recordAtc(stats, darts, done) {
+    var d = stats.darts || (stats.darts = { games: 0, wins: 0, hardWins: 0, bestTurn: 0, fewest: 0 });
+    d.atcRuns = (d.atcRuns || 0) + 1;
+    if (done && (!d.atc || darts < d.atc)) { d.atc = darts; return true; }
+    return false;
+  }
+  function atcPoints(hits, darts, done) { return hits * 50 + (done ? Math.max(0, 600 - 10 * darts) : 0); }
+  var api = { atcHit: atcHit, atcName: atcName, recordAtc: recordAtc, atcPoints: atcPoints, ATC_MAX: ATC_MAX, ORDER: ORDER, score: score, targetPoint: targetPoint, aimValue: aimValue, rumbleAim: rumbleAim, rumbleThrow: rumbleThrow, drift: drift, applyDart: applyDart, newPlayer: newPlayer, record: record, gauss: gauss, CX: CX, CY: CY, R: R, DRIFT: DRIFT, RINGS: { BULL: BULL, OUTER: OUTER, T0: T0, T1: T1, D0: D0 } };
   if (typeof window !== 'undefined') window.PCDarts = api;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -104,15 +119,17 @@
       var SV = window.PacCraft && PacCraft.save ? PacCraft.save() : { stats: {} }; SV.stats = SV.stats || {};
       var P = [], cur = 0, inTurn = 0, turnPts = 0, onBoard = [], flying = null, wait = 0, over = false, aim = null, hist = [], last = [], bestTurn = 0, msgT = 0, rumbleT = 0, hint = 0, endFn = null, endT = 0;
       function names() { return mode === 1 ? ['YOU', 'RUMBLE'] : ['GOLD', 'BLUE']; }
-      function begin() { startN = PCDuelMode.hard.dartsStart || 301; P = [K.newPlayer(startN), K.newPlayer(startN)]; cur = 0; inTurn = 0; turnPts = 0; onBoard = []; last = []; wait = 0.6; rumbleT = 0.9; }
+      var atc = null;   // v5.94 AROUND THE CLOCK run: { t, darts, hits }
+      function begin() { if (mode === 3) { atc = { t: 1, darts: 0, hits: 0 }; P = [K.newPlayer(0), K.newPlayer(0)]; cur = 0; inTurn = 0; turnPts = 0; onBoard = []; last = []; wait = 0.6; return; } startN = PCDuelMode.hard.dartsStart || 301; P = [K.newPlayer(startN), K.newPlayer(startN)]; cur = 0; inTurn = 0; turnPts = 0; onBoard = []; last = []; wait = 0.6; rumbleT = 0.9; }
       if (mode) begin();
       function isRumble() { return mode === 1 && cur === 1; }
       function nextTurn() {
         var p = P[cur]; p.best = Math.max(p.best, turnPts);
         if (cur === 0 && mode === 1) bestTurn = Math.max(bestTurn, turnPts);
-        cur = 1 - cur; P[cur].start = P[cur].rem; inTurn = 0; turnPts = 0; onBoard = []; last = []; wait = 0.5; rumbleT = 0.9;
+        if (mode !== 3) cur = 1 - cur; P[cur].start = P[cur].rem; inTurn = 0; turnPts = 0; onBoard = []; last = []; wait = 0.5; rumbleT = 0.9;
       }
       function land(x, y) {   // board-relative landing point
+        if (mode === 3) return landAtc(x, y);
         var p = P[cur], s = K.score(x, y, K.R), res = K.applyDart(p, s.pts);
         p.darts++; inTurn++; onBoard.push({ x: x, y: y, who: cur }); last.push(res === 'bust' ? 'BUST' : s.label);
         if (res === 'bust') { c.fx('shieldhit'); c.buzz([40, 30, 40]); c.say('BUST!', names()[cur] + ' BACK TO ' + p.rem, 1.3); turnPts = 0; wait = 1.3; inTurn = 3; return; }
@@ -133,6 +150,20 @@
         }
         if (inTurn >= 3) { if (turnPts >= 100) c.say(turnPts === 180 ? 'ONE HUNDRED AND EIGHTY!' : 'A TON! ' + turnPts, names()[cur], 1.3); wait = 1.1; }
       }
+      function landAtc(x, y) {
+        var s = K.score(x, y, K.R), t0 = atc.t; atc.t = K.atcHit(atc.t, s); atc.darts++; inTurn++; onBoard.push({ x: x, y: y, who: 0 }); last.push(s.label);
+        if (atc.t > t0) {
+          atc.hits++; c.add(50, K.CX + x, K.CY + y - 10, '#f7c936'); c.fx('bonk');
+          if (atc.t === 22) {
+            over = true; c.add(Math.max(0, 600 - 10 * atc.darts)); var rec = K.recordAtc(SV.stats, atc.darts, true); if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+            if (atc.darts <= 40) c.ore(c.oreRoll(), c.W / 2, 200); c.fx('extralife'); c.buzz([30, 40, 30, 40, 60]);
+            endFn = function () { c.end(true, rec ? 'NEW RECORD - ' + atc.darts + ' DARTS!' : 'ALL THE WAY ROUND!', [['Darts', atc.darts], ['Best', SV.stats.darts.atc + ' darts']], {}); }; endT = 0.7; return;
+          }
+          c.say('NEXT: ' + K.atcName(atc.t), atc.darts + (atc.darts === 1 ? ' DART' : ' DARTS'), 0.8);
+        } else c.fx('hop');
+        if (atc.darts >= K.ATC_MAX) { over = true; K.recordAtc(SV.stats, atc.darts, false); if (window.PacCraft && PacCraft.persist) PacCraft.persist(); endFn = function () { c.end(false, 'OUT OF DARTS!', [['Reached', K.atcName(atc.t)], ['Best', SV.stats.darts.atc ? SV.stats.darts.atc + ' darts' : '-']], {}); }; endT = 0.7; return; }
+        if (inTurn >= 3) wait = 0.7;
+      }
       function throwAt(px, py) {   // screen point where the dart should go (before hand wobble)
         var e = SIGMA.you;   // a tiny shake of the hand
         flying = { x0: c.W / 2, y0: c.H + 10, x: px - K.CX + K.gauss(Math.random) * e, y: py - K.CY + K.gauss(Math.random) * e, t: 0 }; c.fx('click');
@@ -143,6 +174,7 @@
         tap: function (x, y) {
           if (!mode) {
             var ry = c.H / 2 + 92; if (y > ry && y < ry + 34 && x > 24 && x < c.W - 24) { PCDuelMode.hard.dartsStart = (PCDuelMode.hard.dartsStart || 301) === 301 ? 501 : 301; c.fx('click'); return; }
+            var ay = c.H / 2 + 134; if (y > ay && y < ay + 38 && x > 24 && x < c.W - 24) { mode = 3; PCDuelMode.last.darts = 3; PCDuelMode.hard.darts = false; c.fx('click'); begin(); return; }   // v5.94 AROUND THE CLOCK
             mode = PCDuelMode.pick(c, x, y, 'darts'); if (mode) begin(); return;
           }
           if (!canThrow()) return;
@@ -159,10 +191,11 @@
           } else if (canThrow()) hint = 1.6;
           aim = null;
         },
-        lines: function () { return mode ? [[names()[0] + ' left', P[0].rem], [names()[1] + ' left', P[1].rem]] : []; },
-        label: function () { return mode ? names()[cur] + ' TO THROW' : 'WHO IS PLAYING?'; },
+        lines: function () { if (mode === 3) return over ? [] : [['Target', K.atcName(atc.t)], ['Darts', atc.darts]]; return mode ? [[names()[0] + ' left', P[0].rem], [names()[1] + ' left', P[1].rem]] : []; },
+        label: function () { if (mode === 3) return 'AROUND THE CLOCK'; return mode ? names()[cur] + ' TO THROW' : 'WHO IS PLAYING?'; },
         update: function (dt) {
           if (!mode) { if (c.a) { mode = PCDuelMode.easy1P('darts'); begin(); } return; }
+          if (mode === 3 && c.a && !aim && canThrow()) { var tq = atc.t <= 20 ? K.targetPoint(atc.t, 'S', K.R) : { x: 0, y: 0 }, dq = K.drift(c.time); throwAt(K.CX + tq.x + dq.x, K.CY + tq.y + dq.y); return; }
           if (hint > 0) hint -= dt;
           if (flying) { flying.t += dt; if (flying.t >= 0.22) { var f = flying; flying = null; land(f.x, f.y); } return; }
           if (over) { if (endFn) { endT -= dt; if (endT <= 0) { var ef = endFn; endFn = null; ef(); } } return; }
@@ -180,7 +213,8 @@
           g.fillStyle = '#4a3624'; for (var yy = 0; yy < H; yy += 16) g.fillRect(0, yy, W, 1);
           g.fillStyle = '#6b6b6b'; g.fillRect(K.CX - K.R - 18, K.CY - K.R - 18, K.R * 2 + 36, K.R * 2 + 36); g.fillStyle = '#4c4c4c'; g.fillRect(K.CX - K.R - 14, K.CY - K.R - 14, K.R * 2 + 28, K.R * 2 + 28);
           g.drawImage(boardCanvas(), K.CX - K.R - 2, K.CY - K.R - 2);
-          for (var i = 0; i < 20; i++) { var th = i * Math.PI / 10, rr = K.R + 8; c.ctext(g, K.ORDER[i], K.CX + Math.sin(th) * rr, K.CY - Math.cos(th) * rr - 3, 1, '#fff'); }
+          for (var i = 0; i < 20; i++) { var th = i * Math.PI / 10, rr = K.R + 8, tgt = mode === 3 && atc && atc.t === K.ORDER[i]; c.ctext(g, K.ORDER[i], K.CX + Math.sin(th) * rr, K.CY - Math.cos(th) * rr - 3, 1, tgt ? '#ffe680' : '#fff'); if (tgt) { g.strokeStyle = '#ffe680'; g.lineWidth = 2; g.strokeRect(K.CX + Math.sin(th) * rr - 9, K.CY - Math.cos(th) * rr - 6, 18, 12); g.lineWidth = 1; } }
+          if (mode === 3 && atc && atc.t === 21) { g.strokeStyle = '#ffe680'; g.lineWidth = 2; g.beginPath(); g.arc(K.CX, K.CY, K.R * 0.13 + 3, 0, 7); g.stroke(); g.lineWidth = 1; }
           onBoard.forEach(function (d) { var x = K.CX + d.x, y = K.CY + d.y; g.strokeStyle = d.who ? '#c9a0ff' : '#f7c936'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 7, y + 9); g.stroke(); g.lineWidth = 1; g.fillStyle = '#fff'; g.fillRect(x - 1, y - 1, 3, 3); });
           if (flying) { var k = Math.min(1, flying.t / 0.22), fx = flying.x0 + (K.CX + flying.x - flying.x0) * k, fy = flying.y0 + (K.CY + flying.y - flying.y0) * k, sz = 14 - 9 * k; g.fillStyle = flying.y0 < 0 ? '#c9a0ff' : '#f7c936'; g.fillRect(fx - sz / 4, fy - sz / 4, sz / 2, sz / 2); }
           if (!mode) {
@@ -188,11 +222,23 @@
             var ry = H / 2 + 94, n = PCDuelMode.hard.dartsStart || 301;
             g.fillStyle = '#1a1420'; g.fillRect(24, ry, W - 48, 34); g.fillStyle = '#ff9a3a'; g.fillRect(27, ry + 3, W - 54, 28);
             c.ctext(g, 'GAME: ' + n + ' - TAP TO SWITCH', W / 2, ry + 7, 1, '#fff'); c.ctext(g, n === 301 ? 'SHORTER GAME' : 'LONGER GAME', W / 2, ry + 19, 1, '#1a1420');
+            var ay = H / 2 + 136, ab = SV.stats.darts && SV.stats.darts.atc;
+            g.fillStyle = '#1a1420'; g.fillRect(24, ay, W - 48, 38); g.fillStyle = '#c9a0ff'; g.fillRect(27, ay + 3, W - 54, 32);
+            c.ctext(g, 'AROUND THE CLOCK', W / 2, ay + 7, 2, '#1a1420'); c.ctext(g, ab ? 'SOLO - YOUR BEST ' + ab + ' DARTS' : 'SOLO - HIT 1 TO 20 THEN THE BULL', W / 2, ay + 25, 1, '#1a1420');
             return;
           }
           if (aim) { var p = aimPoint(c.time); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 7, 0, 7); g.stroke(); g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y + 11); g.stroke(); g.lineWidth = 1; }
           // the scoreboard
           var by = 318;
+          if (mode === 3) {
+            var best = SV.stats.darts && SV.stats.darts.atc;
+            g.fillStyle = '#1a1420'; g.fillRect(8, by, W - 16, 54); g.fillStyle = '#7a4ad0'; g.fillRect(10, by + 2, W - 20, 50);
+            c.ctext(g, 'TARGET', 70, by + 6, 1, '#fff'); c.ctext(g, K.atcName(atc.t), 70, by + 18, 3, '#ffe680');
+            c.ctext(g, 'DARTS', W - 90, by + 6, 1, '#fff'); c.ctext(g, atc.darts, W - 90, by + 18, 3, '#fff');
+            c.ctext(g, (last.concat(['-', '-', '-']).slice(0, 3).join('  ')) + (best ? '   BEST ' + best : ''), W / 2, by + 60, 1, '#ffe680');
+            c.ctext(g, hint > 0 ? 'FLICK UP TO THROW!' : atc.darts === 0 ? 'HIT 1 FIRST - ANY RING COUNTS' : 'HIT ' + K.atcName(atc.t) + ' NEXT', W / 2, by + 74, 1, hint > 0 ? '#ff9a3a' : '#fff');
+            return;
+          }
           [0, 1].forEach(function (k) {
             var x = k ? W / 2 + 4 : 8, w = W / 2 - 12, on = cur === k && !over;
             g.fillStyle = '#1a1420'; g.fillRect(x, by, w, 54); g.fillStyle = on ? (k ? '#7a4ad0' : '#c89614') : '#3a3040'; g.fillRect(x + 2, by + 2, w - 4, 50);
