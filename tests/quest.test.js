@@ -104,7 +104,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(!T('chess1200').test({ chessR: { r: 1100, best: 1150 } }, P0) && T('chess1200').test({ chessR: { r: 1000, best: 1210 } }, P0), 'chess 1200 trophy uses best');
   ok(!T('puzzles').test({ chessPuz: { solved: 40 } }, P0) && T('puzzles').test({ chessPuz: { solved: 41 } }, P0), 'all puzzles trophy');
   ok(!T('daily10').test({ chessDay: { best: 9 } }, P0) && T('daily10').test({ chessDay: { best: 10 } }, P0), 'daily streak trophy');
-  const st = {}; for (let i = 0; i < 11; i++) st[i] = 3;
+  const st = {}; for (let i = 0; i < 17; i++) st[i] = 3;
   ok(T('openings').test({ chessOpen: { stars: st } }, P0) && !T('openings').test({ chessOpen: { stars: Object.assign({}, st, { 4: 2 }) } }, P0), 'openings trophy');
   ok(!T('lv15').test({ stats: { maxLv: { snake: 14 } } }, P0) && T('lv15').test({ stats: { maxLv: { snake: 3, racer: 15 } } }, P0), 'level 15 trophy');
   ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => { try { return T(id).test({}, P0) === false; } catch (e) { return false; } }), 'empty save earns none and never throws'); }
@@ -118,7 +118,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(near.game === 'snake' && /SILVER/.test(near.title) && /10 more/.test(near.sub), 'closest medal (' + near.title + ' / ' + near.sub + ')');
   const op = N(Object.assign({ hi: { stack: 1 } }, done), {}, today, gs);
   ok(op.game === 'chessopen', 'opening school when no medal is close');
-  const st = {}; for (let i = 0; i < 11; i++) st[i] = 3;
+  const st = {}; for (let i = 0; i < 17; i++) st[i] = 3;
   ok(N(Object.assign({ hi: { stack: 1 }, chessOpen: { stars: st } }, done), {}, today, gs).game === 'stack', 'far medal as fallback');
   ok(N(Object.assign({ chessOpen: { stars: st } }, done), {}, today, gs).game === 'snake', 'untried game last');
   const allGold = { snake: 3, stack: 3 }; ok(N(Object.assign({ hi: { snake: 1e6, stack: 1e6 }, chessOpen: { stars: st }, stats: { plays: { snake: 1, stack: 1, chessday: 1, bosstower: 1, chessopen: 1 }, sprint40: 100 } }, done), { medals: allGold }, today, gs) === null, 'nothing left gives null'); }

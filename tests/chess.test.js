@@ -54,7 +54,7 @@ ok(E.RUMBLE_R.join() === '600,900,1200,1500', 'Rumble level ratings');
 // v5.31 Opening School: every line is legal from the start, Max's side ends the line, names fit the font
 require('../src/games/pack-v531.js');
 const OP = global.window && window.PCOpenings ? window.PCOpenings : globalThis.PCOpenings;
-ok(OP && OP.OPEN.length >= 10, 'at least 10 openings');
+ok(OP && OP.OPEN.length >= 17, 'at least 17 openings');
 OP.OPEN.forEach(o => {
   ok(OP.playLine(E, o), o[0] + ' is a legal line');
   const n = OP.lineMoves(o).length;
