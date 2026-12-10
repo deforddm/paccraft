@@ -38,6 +38,14 @@ ok(shape(null).stats && shape(undefined).hi && shape({ junk: 1 }).junk === undef
   all.prog.marHardBest = 520; all.prog.marHardRuns = 2; all.stats.lastBackup = '2026-12-09'; all.ores.diamond = 3; all.name = 'Max 🎮';
   const code = backupCode(all)(), got = readBackup('  ' + code.slice(0, 30) + '\n' + code.slice(30));
   ok(code.indexOf('BLOCKCADE1:') === 0 && got && JSON.stringify(shape(got)) === JSON.stringify(shape(all)), 'backup code round trip keeps every key (emoji too)');
+  // v6.1 backup file: header line, Windows line endings, read back through the same path
+  const fname = new Function(grab('backupFileName') + '; return backupFileName;')(), ftext = new Function(grab('backupFileName') + ';' + grab('backupFileText') + '; return backupFileText;')();
+  const d = new Date(2026, 11, 10), file = ftext(code, 7, d);
+  ok(fname(d) === 'blockcade-backup-2026-12-10.txt', 'backup file name');
+  ok(/^Blockcade backup - level 7 - 2026-12-10 /.test(file) && file.indexOf('\r\n' + code + '\r\n') > 0, 'backup file text has a header line and the code');
+  const fromFile = readBackup(file), fromCRLF = readBackup(file.replace(/\r\n/g, '\n') + '\n\n');
+  ok(fromFile && JSON.stringify(shape(fromFile)) === JSON.stringify(shape(all)) && fromCRLF && JSON.stringify(shape(fromCRLF)) === JSON.stringify(shape(all)), 'backup file restores every key (CRLF or LF)');
+  ok(readBackup('Blockcade backup - level 3\r\nnot a code\r\n') === null && readBackup('hello') === null, 'a file without a code is rejected');
   ok(readBackup('BLOCKCADE1:nonsense') === null && readBackup('') === null && readBackup(code.slice(0, 40)) === null, 'broken backup codes rejected');
 }
 console.log(fails ? fails + ' FAILED' : 'save audit passed (' + keys.length + ' default keys, ' + Object.keys(written).length + ' written keys checked in ' + files.length + ' files)'); process.exit(fails ? 1 : 0);
