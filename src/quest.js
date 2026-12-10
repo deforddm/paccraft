@@ -212,6 +212,7 @@ var PCQuest = (function () {
     { id: 'hockeyHard', game: 'hockey', text: 'Beat HARD Rumble at Air Hockey', count: function (s) { return (s.stats && s.stats.hockey && s.stats.hockey.hardWins) || 0; } },
     { id: 'trick3', game: 'pool', text: 'Get 3 stars on a new pool trick shot', count: tricks3, open: function (s) { return tricks3(s) < 8; } }
   ];
+  function sportsRibbon(P, id) { var SP = ensureSports(P), d = SP && !SP.done && sportsDef(SP.id); return !!(d && d.game === id); }
   function sportsDef(id) { return SPORTS.filter(function (d) { return d.id === id; })[0]; }
   function rollSports(key, s) {
     var pool = SPORTS.filter(function (d) { return !d.open || d.open(s); }); if (!pool.length) return null;
@@ -362,6 +363,7 @@ var PCQuest = (function () {
     if (MEDALS[id]) { var m = document.createElement('div'); m.className = 'cab-medals'; m.innerHTML = pips(P.medals[id] || 0); card.appendChild(m); }
     var W = ensureWeek(P);
     if (W && W.game === id && !W.done) { var w = document.createElement('div'); w.className = 'cab-ribbon weekly'; w.textContent = '⭐ WEEKLY'; card.appendChild(w); }
+    else if (sportsRibbon(P, id)) { var sr = document.createElement('div'); sr.className = 'cab-ribbon weekly'; sr.textContent = '🏅 SPORTS'; card.appendChild(sr); }   // v5.92
     else if (id === 'chessday' && window.PCDaily && !PCDaily.doneToday(api.save())) { var dd = document.createElement('div'); dd.className = 'cab-ribbon weekly'; dd.textContent = '♟ TODAY'; card.appendChild(dd); }   // v5.32
     else if (P.quests.some(function (q) { return q.game === id && !q.done; })) { var r = document.createElement('div'); r.className = 'cab-ribbon'; r.textContent = 'QUEST'; card.appendChild(r); }
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
@@ -518,6 +520,8 @@ var PCQuest = (function () {
       return { game: 'chessday', title: 'Daily Puzzle', sub: st ? 'Keep your ' + st + '-day streak going!' : 'A new chess puzzle is waiting' };
     }
     if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
+    var SPd = P.sports && !P.sports.done && sportsDef(P.sports.id);   // v5.92 this week's sports goal (not checked against games: Air Hockey is 2P and filtered out)
+    if (SPd) return { game: SPd.game, title: 'Sports Week', sub: SPd.text + ' - win 2 diamonds' };
     // v5.56: point him at the newer modes once
     if (hardUnlocked(P) && !(P.marHardRuns > 0)) return { game: 'marhard', title: 'Marathon Hard', sub: 'Unlocked! 8 games, 45 seconds each, from level 8' };
     var pl0 = (s.stats && s.stats.plays) || {}, rb = (s.chessRush && s.chessRush.best) || 0;
