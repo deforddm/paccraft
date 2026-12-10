@@ -82,7 +82,7 @@
         update: function (dt) { if (wait > 0) { wait -= dt; if (wait <= 0) setup(); } },
         draw: function (g) {
           g.fillStyle = '#1b1822'; g.fillRect(0, 0, W, H); g.fillStyle = '#0c080f'; g.fillRect(OX - 6, OY - 6, CS * N + 12, CS * N + 12);
-          cells.forEach(function (v, i) { if (!v) return; var x = OX + (i % N) * CS, y = OY + Math.floor(i / N) * CS, ok = v === i + 1; c.block(g, SKIN[Math.floor((v - 1) / N) % 4], x + 2, y + 2, CS - 4); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(x + 2, y + 2, CS - 4, 4); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 2, y + CS - 7, CS - 4, 5); c.ctext(g, v, x + CS / 2, y + CS / 2 - 14, 4, ok ? '#7dff8a' : '#fff'); });
+          cells.forEach(function (v, i) { if (!v) return; var x = OX + (i % N) * CS, y = OY + Math.floor(i / N) * CS, ok = v === i + 1; c.block(g, SKIN[Math.floor((v - 1) / N) % 4], x + 2, y + 2, CS - 4); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(x + 2, y + 2, CS - 4, 4); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 2, y + CS - 7, CS - 4, 5); c.ctext(g, v, x + CS / 2, y + CS / 2 - (N === 5 ? 10 : 14), N === 5 ? 3 : 4, ok ? '#7dff8a' : '#fff'); });
           c.text(g, 'MOVES ' + moves, OX, 34, 2, '#ffe680'); c.text(g, '1 GOES TOP LEFT', OX, 54, 1, '#fff');
         }
       };
