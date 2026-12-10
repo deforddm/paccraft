@@ -112,7 +112,7 @@
   }
   function recordGame(stats, rolls) {   // kept in save.stats.bowl: games, best, total, longest strike run
     var b = stats.bowl = stats.bowl || { games: 0, best: 0, total: 0, run: 0 }, t = score(rolls).total;
-    b.games++; b.total += t; b.best = Math.max(b.best, t); b.run = Math.max(b.run, strikeRun(rolls)); return b;
+    b.games++; b.total += t; b.best = Math.max(b.best, t); if (t >= 170) b.big = (b.big || 0) + 1; b.run = Math.max(b.run, strikeRun(rolls)); return b;   // v5.90 b.big: games of 170+, for Sports Week
   }
   var api = { rumbleLaunch: rumbleLaunch, strikeRun: strikeRun, recordGame: recordGame, rack: rack, score: score, progress: progress, mark: mark, makeRoll: makeRoll, stepRoll: stepRoll, knocked: knocked, simRoll: simRoll, launchFrom: launchFrom, LANE_L: LANE_L, LANE_R: LANE_R, FOUL_Y: FOUL_Y };
   if (typeof window !== 'undefined') window.PCBowling = api;

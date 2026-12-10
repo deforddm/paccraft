@@ -121,7 +121,7 @@
     key = key || 'golf';
     var g = stats[key] = stats[key] || { rounds: 0, best: 0, aces: 0, holes: [] }, t = 0;
     cards.forEach(function (s, i) { t += s; if (s === 1) g.aces++; if (!g.holes[i] || s < g.holes[i]) g.holes[i] = s; });
-    if (cards.length === 9) { g.rounds++; if (!g.best || t < g.best) g.best = t; }
+    if (cards.length === 9) { g.rounds++; if (!g.best || t < g.best) g.best = t; if (t <= (key === 'golfB' ? api.BACK_PAR : api.PAR)) g.parRounds = (g.parRounds || 0) + 1; }   // v5.90 rounds at or under par
     return g;
   }
   var api = { STEP: STEP, HOLES: HOLES, BACK: BACK, BACK_PAR: BACK.reduce(function (a, h) { return a + h.par; }, 0), moverRect: moverRect, PAR: PARS.reduce(function (a, b) { return a + b; }, 0), MAX_STROKES: MAX_STROKES, BALL_R: BALL_R, CUP_R: CUP_R, X0: X0, Y0: Y0, X1: X1, Y1: Y1,
