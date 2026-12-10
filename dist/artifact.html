@@ -5815,12 +5815,29 @@ PCCab.register((function () {
   };
   var NAMES = Object.keys(PIECES), LINE_PTS = [0, 100, 300, 500, 800];
   var ORES = ['coal', 'coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'];
+  // v5.58 Sprint 40: clear 40 lines as fast as possible
+  var SPRINT = 40;
+  function sprintDone(lines) { return lines >= SPRINT; }
+  function betterTime(best, t) { return t > 0 && (!best || t < best); }
+  function clockText(t) { t = Math.round(Math.max(0, t || 0) * 10) / 10; var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+  if (typeof window !== 'undefined') window.PCStack = { SPRINT: SPRINT, sprintDone: sprintDone, betterTime: betterTime, clockText: clockText };
 
   function create(ctx) {
     var tex = ctx.tex, Wd = window.PCWorld, T = Wd.TILE;
     var S = {}, bg = null;
+    // v5.58 mode: an Arcade Marathon run always plays the normal game; Play Again keeps the last choice; otherwise ask
+    var DM = window.PCDuelMode, inMar = !!(window.PCQuest && PCQuest.marathonFor && PCQuest.marathonFor('stack'));
+    S.mode = inMar ? 'marathon' : DM && DM.last && DM.last.stack ? DM.last.stack : null;
+    function pick(m) { S.mode = m; if (DM && !inMar) { DM.last = DM.last || {}; DM.last.stack = m; } ctx.fx('click'); S.msg = { text: m === 'sprint' ? 'SPRINT 40!' : 'BLOCK STACK', t: 1.2 }; S.hintT = m === 'sprint' ? 0 : 1.5; }
+    function sprintEnd() {
+      S.overF = true; var sv = ctx.save, st = sv.stats, t = Math.round(S.sprintT * 10) / 10, nb = betterTime(st.sprint40, t);
+      st.sprintRuns = (st.sprintRuns || 0) + 1; if (nb) st.sprint40 = t;
+      ctx.pet.bark('WOOF WOOF!'); ctx.addOre('diamond', 1);
+      ctx.over({ win: true, title: nb ? 'NEW SPRINT RECORD!' : 'SPRINT DONE!', lines: [['Time', clockText(t)], ['Best sprint', clockText(st.sprint40)], ['Lines', S.lines]] });
+    }
     function idx(x, y) { return y * COLS + x; }
     function reset() {
+      S.sprintT = 0;
       S.level = 1; S.lines = 0; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = { text: 'BLOCK STACK', t: 1.4 }; S.clearing = null; S.overF = false;
       S.grid = new Array(COLS * ROWS).fill(null); S.bag = []; S.next = draw1(); S.held = null;
       S.das = 0; S.dasDir = 0; S.lockT = 0;
@@ -5833,7 +5850,7 @@ PCCab.register((function () {
       var name = S.next; S.next = draw1();
       S.cur = { name: name, r: 0, x: 3, y: -1, ore: Math.random() < 0.28 ? { cell: Math.floor(Math.random() * 4), kind: ORES[Math.min(ORES.length - 1, Math.floor(Math.random() * (3 + S.level)))] } : null };
       S.fallT = 0; S.lockT = 0;
-      if (collides(S.cur, 0, 0, S.cur.r)) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]] }); }
+      if (collides(S.cur, 0, 0, S.cur.r)) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]].concat(S.mode === 'sprint' ? [['Sprint', (SPRINT - S.lines) + ' lines short']] : []) }); }
     }
     function cells(p, r) { var rot = PIECES[p.name].rot; return rot[((r == null ? p.r : r) % rot.length + rot.length) % rot.length]; }
     function collides(p, dx, dy, r) {
@@ -5851,7 +5868,7 @@ PCCab.register((function () {
     function hardDrop() { if (S.clearing || S.overF) return; var n = 0; while (!collides(S.cur, 0, 1)) { S.cur.y++; n++; } addScore(n * 2); lock(); ctx.buzz(12); }
     function lock() {
       var p = S.cur, cs = cells(p);
-      for (var i = 0; i < 4; i++) { var x = p.x + cs[i][0], y = p.y + cs[i][1]; if (y < 0) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]] }); return; } S.grid[idx(x, y)] = { tex: PIECES[p.name].tex, ore: p.ore && p.ore.cell === i ? p.ore.kind : null }; }
+      for (var i = 0; i < 4; i++) { var x = p.x + cs[i][0], y = p.y + cs[i][1]; if (y < 0) { S.overF = true; ctx.over({ lines: [['Lines', S.lines], ['Level', S.level]].concat(S.mode === 'sprint' ? [['Sprint', (SPRINT - S.lines) + ' lines short']] : []) }); return; } S.grid[idx(x, y)] = { tex: PIECES[p.name].tex, ore: p.ore && p.ore.cell === i ? p.ore.kind : null }; }
       ctx.fx('drop');
       var full = [];
       for (var yy = 0; yy < ROWS; yy++) { var ok = true; for (var xx = 0; xx < COLS; xx++) if (!S.grid[idx(xx, yy)]) { ok = false; break; } if (ok) full.push(yy); }
@@ -5868,7 +5885,9 @@ PCCab.register((function () {
       S.lines += n;
       var lv = 1 + Math.floor(S.lines / 10);
       if (lv > S.level) { S.level = lv; S.msg = { text: 'LEVEL ' + lv, t: 1.4 }; ctx.addOre('coal', 1 + Math.floor(lv / 3)); ctx.fx('clear'); }
-      S.clearing = null; newPiece();
+      S.clearing = null;
+      if (S.mode === 'sprint' && sprintDone(S.lines)) { sprintEnd(); return; }
+      newPiece();
     }
     function gravity() { return Math.max(0.08, 0.8 * Math.pow(0.82, S.level - 1)); }
     function burst(x, y, col, n) { for (var i = 0; i < n; i++) S.parts.push({ x: x, y: y, vx: (Math.random() - 0.5) * 140, vy: -Math.random() * 100 - 10, g: 260, life: 0.4 + Math.random() * 0.3, t: 0, col: col, s: 2 + Math.random() * 3 }); }
@@ -5877,11 +5896,12 @@ PCCab.register((function () {
     function update(dt) {
       S.time += dt;
       if (S.msg) { S.msg.t -= dt; if (S.msg.t <= 0) S.msg = null; }
-      if (S.hintT > 0) { S.hintT -= dt; if (S.hintT <= 0) S.msg = { text: 'FILL A ROW!', t: 2 }; }
+      if (S.hintT > 0 && S.mode) { S.hintT -= dt; if (S.hintT <= 0) S.msg = { text: 'FILL A ROW!', t: 2 }; }
       ctx.pet.sit(dt); if (S.clearing) ctx.pet.wagT = 1;
       S.parts.forEach(function (q) { q.t += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; }); S.parts = S.parts.filter(function (q) { return q.t < q.life; });
       S.pops.forEach(function (q) { q.t += dt; }); S.pops = S.pops.filter(function (q) { return q.t < 1.2; });
-      if (S.overF) return;
+      if (S.overF || !S.mode) return;
+      if (S.mode === 'sprint') S.sprintT += dt;
       if (S.clearing) { S.clearing.t -= dt; if (S.clearing.t <= 0) finishClear(); return; }
       // sideways auto-repeat
       var hd = ctx.held.dir;
@@ -5926,7 +5946,7 @@ PCCab.register((function () {
       // settled blocks
       for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) { var c = S.grid[idx(x, y)]; if (!c) continue; var flash = S.clearing && S.clearing.rows.indexOf(y) >= 0 && Math.floor(S.time * 16) % 2; drawCell(g, OX + x * CS, OY + y * CS, c, flash ? 0.25 : 1); }
       // ghost + current
-      if (!S.clearing && !S.overF && S.cur) {
+      if (!S.clearing && !S.overF && S.cur && S.mode) {
         var p = S.cur, gy = 0; while (!collides(p, 0, gy + 1)) gy++;
         var cs = cells(p);
         for (var i = 0; i < 4; i++) { var X = OX + (p.x + cs[i][0]) * CS, Y = OY + (p.y + gy + cs[i][1]) * CS; if (p.y + gy + cs[i][1] >= 0) { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(X + 2, Y + 2, CS - 4, CS - 4); } }
@@ -5937,17 +5957,37 @@ PCCab.register((function () {
       var np = { name: S.next, r: 0, x: 0, y: 0 }, ncs = cells(np), minx = Math.min.apply(null, ncs.map(function (c) { return c[0]; })), maxx = Math.max.apply(null, ncs.map(function (c) { return c[0]; }));
       var nw = (maxx - minx + 1) * 16, nx0 = 267 - nw / 2;
       ncs.forEach(function (c) { var X = nx0 + (c[0] - minx) * 16, Y = OY + 34 + c[1] * 16; g.drawImage(tex.blocks[T[PIECES[S.next].tex]].top, 0, 0, 16, 16, X, Y, 16, 16); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 14, 16, 2); });
-      PCTex.drawText(g, 'LEVEL', 240, OY + 112, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.level), 240, OY + 126, 2, '#fff', '#000');
-      PCTex.drawText(g, 'LINES', 240, OY + 146, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.lines), 240, OY + 160, 2, '#fff', '#000');
+      if (S.mode === 'sprint') {     // v5.58 sprint panel: time and lines left
+        PCTex.drawText(g, 'TIME', 240, OY + 112, 1.5, '#7ec8ff', '#000'); PCTex.drawText(g, clockText(S.sprintT), 230, OY + 126, 2, '#fff', '#000');
+        PCTex.drawText(g, 'LEFT', 240, OY + 146, 1.5, '#7ec8ff', '#000'); PCTex.drawText(g, String(Math.max(0, SPRINT - S.lines)), 240, OY + 160, 2, '#fff', '#000');
+      } else {
+        PCTex.drawText(g, 'LEVEL', 240, OY + 112, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.level), 240, OY + 126, 2, '#fff', '#000');
+        PCTex.drawText(g, 'LINES', 240, OY + 146, 1.5, '#ffe680', '#000'); PCTex.drawText(g, String(S.lines), 240, OY + 160, 2, '#fff', '#000');
+      }
       ctx.pet.draw(g, 267, OY + 386, 30, 1);
       S.parts.forEach(function (q) { g.globalAlpha = 1 - q.t / q.life; g.fillStyle = q.col; g.fillRect(q.x, q.y, q.s, q.s); }); g.globalAlpha = 1;
       S.pops.forEach(function (q) { g.globalAlpha = 1 - q.t / 1.2; PCTex.drawText(g, q.text, q.x - PCTex.textWidth(q.text, 1) / 2, q.y - q.t * 20, 1, q.col, '#000'); }); g.globalAlpha = 1;
       // top strip
-      PCTex.drawText(g, 'BLOCK STACK', OX, 8, 2, '#fff', '#000');
+      PCTex.drawText(g, S.mode === 'sprint' ? 'SPRINT 40' : 'BLOCK STACK', OX, 8, 2, '#fff', '#000');
+      if (!S.mode) {      // v5.58 choose a mode
+        g.fillStyle = 'rgba(10,6,16,0.85)'; g.fillRect(OX, OY, COLS * CS, ROWS * CS);
+        var bx = OX + 10, bw = COLS * CS - 20, best = ctx.save.stats.sprint40;
+        PCTex.drawText(g, 'PICK A MODE', OX + COLS * CS / 2 - PCTex.textWidth('PICK A MODE', 2) / 2, OY + 70, 2, '#fff', '#000');
+        [[OY + 110, 'MARATHON', 'ENDLESS - GETS FASTER', '#f7c936'], [OY + 200, 'SPRINT 40', best ? 'BEST ' + clockText(best) : '40 LINES - RACE THE CLOCK', '#7ec8ff']].forEach(function (b) {
+          g.fillStyle = '#1a1420'; g.fillRect(bx, b[0], bw, 64); g.fillStyle = b[3]; g.fillRect(bx + 3, b[0] + 3, bw - 6, 58);
+          PCTex.drawText(g, b[1], OX + COLS * CS / 2 - PCTex.textWidth(b[1], 2) / 2, b[0] + 14, 2, '#1a1420');
+          PCTex.drawText(g, b[2], OX + COLS * CS / 2 - PCTex.textWidth(b[2], 1) / 2, b[0] + 40, 1, '#1a1420');
+        });
+      }
       if (S.msg) { var s = S.msg.text.length > 12 ? 2 : 3, tw = PCTex.textWidth(S.msg.text, s), cx = OX + COLS * CS / 2; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(cx - tw / 2 - 10, H / 2 - 20, tw + 20, 36); PCTex.drawText(g, S.msg.text, cx - tw / 2, H / 2 - 10, s, '#ffe680', '#000'); }
     }
     var touch = null;
     function input(e) {
+      if (!S.mode) {      // v5.58 mode card: tap a button, or A = marathon, B = sprint
+        if (e.type === 'a' && e.down) pick('marathon'); else if (e.type === 'b' && e.down) pick('sprint');
+        else if (e.type === 'touch' && e.phase === 'down') { if (e.y >= OY + 110 && e.y < OY + 174) pick('marathon'); else if (e.y >= OY + 200 && e.y < OY + 264) pick('sprint'); }
+        return;
+      }
       if (e.type === 'a' && e.down) rotate();
       else if (e.type === 'b' && e.down) hardDrop();
       else if (e.type === 'dir' && e.dir === 0) rotate();
@@ -12923,7 +12963,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.57.0';
+  var VERSION = '5.58.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -14338,6 +14378,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    L.push('Block Stack Sprint 40: ' + (save.stats.sprint40 ? 'best ' + PCStack.clockText(save.stats.sprint40) + ' in ' + (save.stats.sprintRuns || 0) + ' finished sprints' : 'not finished yet'));   // v5.58
     L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
@@ -14359,6 +14400,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
       '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
+      '<div><b>' + (save.stats.sprint40 && window.PCStack ? PCStack.clockText(save.stats.sprint40) : '-') + '</b><small>Sprint 40 best</small></div>' +
       '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
