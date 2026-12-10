@@ -522,6 +522,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .menu-row.wn-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .menu-row.wn-btns .btn { width: 100%; margin: 0; }
 
+/* v5.73 score trends */
+.trend-table svg { display: block; }
+.tdir { font-weight: 800; text-align: center; }
+.tdir.up { color: #5ef08a; }
+.tdir.down { color: #ff7a6a; }
+.tdir.flat { color: #9fd4ff; }
+
 </style>
 </head>
 <body>
@@ -3841,6 +3848,21 @@ var PCQuest = (function () {
 
   function init(a) { api = a; prog(); }
   // v5.40 highest level or wave reached per game (stats.maxLv); returns true when it is a new high
+  // v5.73 score history per game (last 12 runs, oldest first) and a simple trend for the grown-ups' stats page
+  function pushHist(stats, id, score) {
+    if (!stats || !id || typeof score !== 'number' || !isFinite(score)) return;
+    var h = stats.hist = stats.hist || {}, a = h[id] = h[id] || []; a.push(Math.round(score)); if (a.length > 12) a.splice(0, a.length - 12);
+  }
+  function trendOf(a) {   // { n, last, best, avg, dir: 'up' | 'down' | 'flat' | '' } - dir needs 5+ runs: last 3 vs the runs before
+    a = a || []; if (!a.length) return { n: 0, last: 0, best: 0, avg: 0, dir: '' };
+    var sum = 0, best = 0; a.forEach(function (x) { sum += x; best = Math.max(best, x); });
+    var out = { n: a.length, last: a[a.length - 1], best: best, avg: Math.round(sum / a.length), dir: '' };
+    if (a.length >= 5) {
+      var recent = a.slice(-3), before = a.slice(0, -3), ra = recent.reduce(function (p, x) { return p + x; }, 0) / 3, ba = before.reduce(function (p, x) { return p + x; }, 0) / before.length;
+      out.dir = ra > ba * 1.15 + 1 ? 'up' : ra < ba * 0.85 - 1 ? 'down' : 'flat';
+    }
+    return out;
+  }
   function bumpMax(stats, id, lv) {
     lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
     var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
@@ -3900,12 +3922,12 @@ var PCQuest = (function () {
   function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
     upNext: upNext, whatsNewDue: function (key) { var s = api.save(); return whatsNewDue(s.stats, key, realProgress(s, prog()) || Object.keys((s.stats && s.stats.plays) || {}).length > 0); }, backupDue: function () { var s = api.save(); return backupDue(s.stats, dayKey(new Date()), realProgress(s, prog())); }, addDays: addDays,
-    bumpMax: bumpMax,
+    bumpMax: bumpMax, pushHist: pushHist, trendOf: trendOf,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
@@ -13602,7 +13624,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.72.0';
+  var VERSION = '5.73.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -15008,6 +15030,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   function logRun(id, score, win) {
     var s = save.stats; s.log = s.log || [];
     s.log.unshift([id, score || 0, win ? 1 : 0, Date.now()]); if (s.log.length > 80) s.log.length = 80;
+    if (PCQuest.pushHist) PCQuest.pushHist(s, id, score || 0);   // v5.73 per-game score history for trends
   }
   function mins(secs) { secs = secs || 0; if (secs > 0 && secs < 60) return '<1m'; var h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return h ? h + 'h ' + m + 'm' : m + 'm'; }
   function mmss(secs) { return Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2); }
@@ -15053,8 +15076,21 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '') + (r.maxLv ? ' / top lv ' + r.maxLv : '')); });
     var never = D.rows.filter(function (r) { return !r.plays && !r.best; }).map(function (r) { return r.id; });
     if (never.length) L.push('Never played: ' + never.join(', '));
+    var tr = trendRows(D, 10);   // v5.73
+    if (tr.length) L.push('Score trends, last runs oldest to newest (trend = last 3 vs earlier): ' + tr.map(function (r) { return r.id + ' ' + r.hist.join(',') + ' (avg ' + r.t.avg + ', best ' + r.t.best + (r.t.dir ? ', ' + r.t.dir : '') + ')'; }).join('; '));
     if (D.log.length) L.push('Recent runs (newest first): ' + D.log.slice(0, 25).map(function (r) { return r[0] + ' ' + r[1] + (r[2] ? 'W' : ''); }).join(', '));
     return L.join('\n');
+  }
+  function trendRows(D, n) {   // v5.73: the most played games with 3+ runs in their score history
+    if (save.stats && !save.stats.hist && (save.stats.log || []).length) save.stats.log.slice().reverse().forEach(function (r) { PCQuest.pushHist(save.stats, r[0], r[1]); });   // first time: seed from the run log
+    var H = (save.stats && save.stats.hist) || {};
+    return D.rows.filter(function (r) { return (H[r.id] || []).length >= 3; }).slice(0, n).map(function (r) { return { id: r.id, name: r.name, hist: H[r.id], t: PCQuest.trendOf(H[r.id]) }; });
+  }
+  function spark(a) {   // a tiny inline SVG line of the scores, highest at the top
+    var w = 84, h = 22, mx = Math.max.apply(null, a), mn = Math.min.apply(null, a), rg = mx - mn || 1;
+    var pts = a.map(function (v, i) { return (a.length === 1 ? w / 2 : i * (w - 4) / (a.length - 1) + 2).toFixed(1) + ',' + (h - 3 - (v - mn) / rg * (h - 6)).toFixed(1); }).join(' ');
+    var lastPt = pts.split(' ').pop().split(',');
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><polyline points="' + pts + '" fill="none" stroke="#7ec8ff" stroke-width="2" stroke-linejoin="round"/><circle cx="' + lastPt[0] + '" cy="' + lastPt[1] + '" r="2.5" fill="#ffe680"/></svg>';
   }
   function ago(t) { if (!t) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
   function renderStats() {
@@ -15074,6 +15110,12 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
+    var trs = trendRows(D, 8);   // v5.73 score trends
+    if (trs.length) {
+      h += '<div class="panel"><h3>Score trends <small>last runs of the most played games</small></h3><table class="stat-table trend-table"><tr><th>Game</th><th>Trend</th><th>Last</th><th>Avg</th><th></th></tr>';
+      trs.forEach(function (r) { var d = r.t.dir; h += '<tr><td>' + r.name + '<small>' + r.t.n + ' runs - best ' + r.t.best + '</small></td><td>' + spark(r.hist) + '</td><td>' + r.t.last + '</td><td>' + r.t.avg + '</td><td class="tdir ' + d + '">' + (d === 'up' ? '▲' : d === 'down' ? '▼' : d === 'flat' ? '▶' : '') + '</td></tr>'; });
+      h += '</table><div class="hint">▲ improving, ▼ dipping, ▶ steady - the last 3 runs against the ones before (up to 12 runs per game).</div></div>';
+    }
     h += '<div class="panel"><h3>Every game <small>' + D.rows.filter(function (r) { return r.plays; }).length + ' / ' + D.rows.length + ' played</small></h3><table class="stat-table"><tr><th>Game</th><th>Plays</th><th>Best</th><th>Top lv</th><th>Medal</th><th>Time</th></tr>';
     D.rows.forEach(function (r) {
       var next = r.targets && r.tier < 3 ? 'next ' + r.targets[r.tier] : (r.targets ? 'all gold' : '');
