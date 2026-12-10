@@ -90,6 +90,10 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
 }
 // v5.43 expert trophies
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
+  ok(!T('marhard500').test({}, { marHardBest: 499 }) && T('marhard500').test({}, { marHardBest: 500 }) && !T('marhard500').test({}, P0), 'marathon hard trophy');
+  ok(!T('nm180').test({ tower: { nm: 0 } }, P0) && !T('nm180').test({ tower: { nm: 181 } }, P0) && T('nm180').test({ tower: { nm: 180 } }, P0) && !T('nm180').test({}, P0), 'nightmare sprint trophy');
+  ok(!T('rush20').test({ chessRush: { best: 19 } }, P0) && T('rush20').test({ chessRush: { best: 20 } }, P0), 'puzzle machine trophy');
+  ok(!T('clockwin').test({ chessR: { r: 900 } }, P0) && T('clockwin').test({ chessR: { clockWins: 1 } }, P0), 'beat the clock trophy');
   ok(T('rush10') && !T('rush10').test({ chessRush: { best: 9 } }, P0) && T('rush10').test({ chessRush: { best: 10 } }, P0) && !T('rush10').test({}, P0), 'rush trophy');
   ok(['nightmare', 'chess1200', 'puzzles', 'daily10', 'openings', 'lv15'].every(id => T(id)), 'expert trophies exist');
   ok(!T('nightmare').test({ tower: { nmWins: 0 } }, P0) && T('nightmare').test({ tower: { nmWins: 1 } }, P0), 'nightmare trophy');
