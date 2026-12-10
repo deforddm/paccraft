@@ -85,4 +85,17 @@ ok(DY.solve(sv, '2027-01-01') === 1 && DY.solve(sv, '2027-01-02') === 2, 'streak
   const mb = E.mistake(states, moves, 'b');
   ok(mb && mb.i !== 3 || (mb && mb.drop < 100), 'taking the queen is not black\'s mistake');
 }
+// v5.46 coach: a hanging piece after the player's move
+{
+  const pos = (fen) => E.fromFen(fen);
+  // white knight on e5 attacked by black pawn d6 - a cheaper piece wins it
+  ok(E.hanging(pos('4k3/8/3p4/4N3/8/8/8/4K3 b - - 0 1'), 28) === 'KNIGHT', 'knight attacked by a pawn is hanging');
+  // white rook on d5, attacked by black rook d8, defended by white rook d1 - equal trade, not hanging
+  ok(E.hanging(pos('3rk3/8/8/3R4/8/8/8/3RK3 b - - 0 1'), 27) === null, 'defended rook vs rook is fine');
+  // same but undefended - hanging
+  ok(E.hanging(pos('3rk3/8/8/3R4/8/8/8/4K3 b - - 0 1'), 27) === 'ROOK', 'undefended rook is hanging');
+  // queen on h5 not attacked - fine; pawns and kings are ignored
+  ok(E.hanging(pos('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1'), 31) === null, 'safe queen');
+  ok(E.hanging(pos('4k3/8/3p4/4P3/8/8/8/4K3 b - - 0 1'), 28) === null, 'pawns are not coached');
+}
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
