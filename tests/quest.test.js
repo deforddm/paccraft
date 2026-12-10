@@ -249,6 +249,7 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(T('poolshark').test({ stats: { pool: { best: 3 } } }, P0) && !T('poolshark').test({ stats: { pool: { best: 2 } } }, P0) && !T('poolshark').test({}, P0), 'pool shark trophy');
   const st8 = {}; for (let k = 0; k < 8; k++) st8[k] = 3;
   ok(T('trickshot').test({ stats: { poolTricks: { stars: st8 } } }, P0) && !T('trickshot').test({ stats: { poolTricks: { stars: Object.assign({}, st8, { 5: 2 }) } } }, P0) && !T('trickshot').test({}, P0), 'trick shot trophy');
+  ok(T('ton').test({ stats: { darts: { bestTurn: 100 } } }, {}) && !T('ton').test({ stats: { darts: { bestTurn: 99 } } }, {}) && !T('ton').test({}, {}), 'ton trophy');
   ok(T('sportsfan').test({}, { sportsWon: 3 }) && !T('sportsfan').test({}, { sportsWon: 2 }) && !T('sportsfan').test({}, {}), 'sports fan trophy');
   ok(T('hattrick').test({ stats: { hockey: { bestRunHard: 3 } } }, P0) && !T('hattrick').test({ stats: { hockey: { bestRunHard: 2 } } }, P0) && !T('hattrick').test({}, P0), 'hat trick trophy'); }
 // v5.63 What's new pop-up
