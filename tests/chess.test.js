@@ -111,6 +111,16 @@ require('../src/games/pack-v549.js');
 var RU = window.PCRush, ord = RU.order(E.puzzles, (function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; })());
 ok(ord.length === E.puzzles.length && new Set(ord).size === ord.length, 'rush order uses every puzzle once');
 ok(ord.every(function (p, i) { return !i || E.puzzles[ord[i - 1]][1] <= E.puzzles[p][1]; }), 'rush goes mate in 1, then 2, then 3');
+// v5.72 resume: replaying the saved moves rebuilds the same game, special moves included
+{ var sqn = function (a) { return (8 - +a[1]) * 8 + (a.charCodeAt(0) - 97); };
+  var line = 'e2e4 d7d5 e4d5 c7c5 d5c6 b8a6 c6b7 g8f6 b7a8 e7e6 g1f3 f8e7 f1e2 e8g8 e1g1'.split(' '), s2 = E.start(), played2 = [];
+  line.forEach(function (u) { var m = E.legal(s2).filter(function (q) { return q.from === sqn(u.slice(0, 2)) && q.to === sqn(u.slice(2, 4)) && (!q.promo || q.promo === 'Q'); })[0]; ok(!!m, 'resume line move ' + u); played2.push(m); s2 = E.make(s2, m); });
+  var snap = JSON.parse(JSON.stringify(E.snapMoves(played2))), rr = E.replay(snap);
+  ok(rr && JSON.stringify(rr.st) === JSON.stringify(s2) && rr.hist.length === line.length && rr.mvs.length === line.length, 'replay rebuilds the exact position (en passant, promotion and castling)');
+  ok(rr && rr.caps[0] === 4 && rr.caps[1] === 0, 'replay counts captures (' + (rr && rr.caps) + ')');
+  ok(snap[8][2] === 'Q', 'promotion piece is saved');
+  ok(E.replay([[52, 28, ''], [12, 28, '']]) === null, 'an impossible move list is rejected');
+  ok(E.replay([]).hist.length === 0, 'empty list gives the start position'); }
 // v5.68 Puzzle Rush Survival
 { var SO = RU.survOrder(E.puzzles, function () { return 0.37; }), kinds = SO.map(function (i) { return E.puzzles[i][1]; }).join('');
   ok(/^1{8}2{12}3{10}/.test(kinds), 'survival goes 8 mate-in-1, 12 mate-in-2, then every mate-in-3 (' + kinds.slice(0, 30) + ')');
