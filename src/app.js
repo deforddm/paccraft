@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.15.0';
+  var VERSION = '5.16.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -352,7 +352,7 @@
     $('hub-bank').innerHTML = bank;
     var box = $('cabinets'); box.innerHTML = '';
     var all = CABINETS.map(function (c) { c.cat = 'classic'; return c; }).concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) {
-      return { id: d.id, cls: d.id, cat: d.cat || 'classic', isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
+      return { id: d.id, cls: d.id, cat: d.cat || 'classic', twoP: !!d.twoP, isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
     }));
     function makeCard(c) {
       var card = document.createElement('button'); card.className = 'cab-card ' + c.cls + (c.cat ? ' cat-' + c.cat : '');
@@ -370,6 +370,7 @@
       var b = document.createElement('div'); b.className = 'cab-blurb'; b.textContent = c.blurb; card.appendChild(b);
       var best = document.createElement('div'); best.className = 'cab-best'; best.textContent = c.best ? 'BEST ' + c.best() : c.tag; card.appendChild(best);
       if (c.cat) PCQuest.decorate(card, c.id, c.isNew);
+      if (c.twoP) { var tp = document.createElement('div'); tp.className = 'cab-2p'; tp.textContent = '👥 2P'; card.appendChild(tp); }   // v5.16
       if (c.cat) {     // v5.2 favourites: tap the star to pin a game to the Faves tab
         var fav = save.faves.indexOf(c.id) >= 0, st = document.createElement('span');
         st.className = 'cab-fav' + (fav ? ' on' : ''); st.setAttribute('role', 'button'); st.setAttribute('aria-label', fav ? 'Remove from favourites' : 'Add to favourites');
@@ -414,9 +415,9 @@
         PCTex.drawText(g, '?', 32 - Math.round(PCTex.textWidth('?', 3) / 2), 14, 3, '#ffe680', '#000');
       } }));
     // tabs: the 48 cabinets sorted onto floors
-    var TABS = [['fav', '★ Faves'], ['recent', 'Recent'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain']];
+    var TABS = [['fav', '★ Faves'], ['recent', 'Recent'], ['all', 'All'], ['classic', 'Classics'], ['action', 'Action'], ['skill', 'Skill'], ['puzzle', 'Puzzle'], ['brain', 'Brain'], ['2p', '👥 2 Players']];
     var recent = save.stats.recent || [];
-    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : t === 'recent' ? recent.indexOf(c.id) >= 0 : c.cat === t); }
+    function inTab(c, t) { return t === 'all' || (t === 'fav' ? save.faves.indexOf(c.id) >= 0 : t === 'recent' ? recent.indexOf(c.id) >= 0 : t === '2p' ? !!c.twoP : c.cat === t); }
     var tab = save.settings.hubTab || 'all'; if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'all';
     var tb = $('hub-tabs'); tb.innerHTML = '';
     TABS.forEach(function (t) {
@@ -1437,7 +1438,7 @@
   drawLogo();
   // marathon-friendly = quick to get going: the action and skill cabinets plus the reflex classics
   var MAR_CLASSIC = { dash: 1, breaker: 1, invaders: 1, crossing: 1, snake: 1, caveworm: 1, skyguard: 1, meteor: 1, minecart: 1, bonk: 1, digger: 1, tower: 1 };
-  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) { return { id: d.id, name: d.name, mar: d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id] }; })); }
+  function allGames() { return [{ id: 'paccraft', name: 'PacCraft' }].concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) { return { id: d.id, name: d.name, twoP: !!d.twoP, mar: !d.twoP && (d.cat === 'action' || d.cat === 'skill' || !!MAR_CLASSIC[d.id]) }; })); }
   PCQuest.init({
     save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img, modal: modal,
     show: function (id) { show(id); }, games: allGames,

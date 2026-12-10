@@ -81,6 +81,7 @@ var PCQuest = (function () {
    * games: [{id, name}], plays: {id: count}, hi: {id: best}. Same key → same quests. */
   function roll(key, games, plays, hi) {
     var r = rng(hash('blockcade-' + key));
+    games = games.filter(function (g) { return !g.twoP; });   // v5.16: quests are for one player
     var byPlays = games.slice().sort(function (a, b) { return ((plays[a.id] || 0) - (plays[b.id] || 0)) || (a.id < b.id ? -1 : 1); });
     var g1 = byPlays[Math.floor(r() * Math.min(5, byPlays.length))];
     var rest = games.filter(function (g) { return g.id !== g1.id; });
@@ -144,7 +145,7 @@ var PCQuest = (function () {
   var WEEK_XP = 300, WEEK_ORE = { diamond: 2, ember: 1 };
   function weekKey(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return dayKey(m); }
   function rollWeek(key, games, bests) {
-    var pool = games.filter(function (g) { return MEDALS[g.id]; }); if (!pool.length) return null;
+    var pool = games.filter(function (g) { return MEDALS[g.id] && !g.twoP; }); if (!pool.length) return null;
     var g = pool[hash('week' + key) % pool.length], m = MEDALS[g.id], best = bests[g.id] || 0;
     var n = best >= m[1] * 1.2 ? m[2] : m[1];                  // Silver, or Gold once he's already well past Silver
     return { key: key, game: g.id, name: g.name, n: n, done: false };
@@ -291,7 +292,7 @@ var PCQuest = (function () {
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
   }
   function mystery() {                // the Mystery Box card: a random cabinet at double XP
-    var list = api.games().filter(function (g) { return g.id !== 'paccraft'; });
+    var list = api.games().filter(function (g) { return g.id !== 'paccraft' && !g.twoP; });
     var pick = list[Math.floor(Math.random() * list.length)];
     bonus = pick.id;
     api.toast('Mystery Box: ' + pick.name + ' — double XP!', 2600);

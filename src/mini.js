@@ -107,7 +107,7 @@ var PCMini = (function () {
   function reg(d) {
     if (d.medals) PCQuest.MEDALS[d.id] = d.medals;
     PCCab.register({
-      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, special: !!d.special, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
+      id: d.id, name: d.name, blurb: d.blurb, cat: d.cat, isNew: true, special: !!d.special, twoP: !!d.twoP, view: { w: d.w || 320, h: d.h || 420 }, music: d.music || 'meadow',
       controls: d.controls || { dpad: false, a: null, b: null },
       thumb: function (g, w, h, tex) { d.thumb(g, w, h, tex, window.PCWorld.TILE); },
       create: function (ctx) { return make(d, ctx); }

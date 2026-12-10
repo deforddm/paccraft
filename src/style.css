@@ -455,3 +455,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hub-search { display: block; width: 100%; margin: 10px 0 2px; padding: 10px 12px; font: 600 16px var(--body, sans-serif); color: #fff; background: #1b1622; border: 3px solid var(--line); border-radius: 8px; }
 .hub-search::placeholder { color: var(--muted); }
 .hub-tabs.dim { opacity: 0.4; }
+/* v5.16 two-player badge on hub cards */
+.cab-2p { position: absolute; top: 28px; left: 6px; font-family: var(--head); font-size: 10px; color: #fff; background: #3f8fe0; border: 2px solid var(--line); border-radius: 3px; padding: 2px 5px; text-shadow: 1px 1px 0 #000; }
