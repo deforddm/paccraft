@@ -200,7 +200,14 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   const g3 = N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 0, best: 0, aces: 0, holes: [3, 3] } } }, base), {}, today, gs);
   ok(g3 && g3.game === 'golf' && /Finish all nine/.test(g3.sub), 'golf step before a finished round');
   ok(N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } } }, base), {}, today, gs) === null, 'no golf or bowling step once both are done');
-  ok(N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 2, best: 90, total: 150, run: 0 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } } }, base), {}, today, gs).game === 'bowling', 'bowling step until the turkey'); }
+  ok(N(Object.assign({ stats: { plays: { golf: 1, bowling: 1 }, bowl: { games: 2, best: 90, total: 150, run: 0 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } } }, base), {}, today, gs).game === 'bowling', 'bowling step until the turkey');
+  // v5.82 pool step comes before golf, until Pool Shark
+  const gp = gs.concat([{ id: 'pool', name: 'Block Pool' }]), done = { bowl: { games: 1, best: 200, total: 200, run: 3 }, golf: { rounds: 1, best: 26, aces: 0, holes: [] } };
+  const p1 = N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 2 }, pool: { games: 2, wins: 2, streak: 2, best: 2, potted: 14 } }, done) }, base), {}, today, gp);
+  ok(p1 && p1.game === 'pool' && /won 2 in a row/.test(p1.sub), 'pool step shows the current streak');
+  const p2 = N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 2 }, pool: { games: 4, wins: 2, streak: 0, best: 2, potted: 14 } }, done) }, base), {}, today, gp);
+  ok(p2 && p2.game === 'pool' && /best streak is 2/.test(p2.sub), 'pool step shows the best streak');
+  ok(N(Object.assign({ stats: Object.assign({ plays: { golf: 1, bowling: 1, pool: 5 }, pool: { games: 5, wins: 3, streak: 3, best: 3, potted: 21 } }, done) }, base), {}, today, gp) === null, 'no pool step after Pool Shark'); }
 // v5.77 Turkey trophy
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank();
   ok(T('turkey').test({ stats: { bowl: { run: 3 } } }, P0) && !T('turkey').test({ stats: { bowl: { run: 2 } } }, P0) && !T('turkey').test({}, P0), 'turkey trophy');

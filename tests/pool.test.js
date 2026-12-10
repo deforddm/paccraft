@@ -78,5 +78,13 @@ while (!GG.over && shots < 120) {
 ok(GG.over, 'a full Rumble-vs-Rumble game ends (' + shots + ' shots, winner ' + GG.winner + ')');
 // records
 var st = {}; P.recordGame(st, true, 7); P.recordGame(st, true, 5); P.recordGame(st, false, 2);
-ok(st.pool.games === 3 && st.pool.wins === 2 && st.pool.best === 2 && st.pool.streak === 0 && st.pool.potted === 14, 'records: games, wins, best streak, balls potted');
-console.log(fails ? fails + ' pool failures' : 'pool tests passed (Rumble plan ' + ms + '/' + ms2 + ' ms, self-play ' + shots + ' shots)'); process.exit(fails ? 1 : 0);
+ok(st.pool.games === 3 && st.pool.wins === 2 && st.pool.best === 2 && st.pool.streak === 0 && st.pool.potted === 14 && st.pool.hardWins === 0, 'records: games, wins, best streak, balls potted');
+P.recordGame(st, true, 7, true); P.recordGame(st, false, 3, true); ok(st.pool.hardWins === 1 && st.pool.games === 5, 'wins against HARD Rumble are counted');
+var old = { pool: { games: 2, wins: 1, streak: 1, best: 1, potted: 9 } }; P.recordGame(old, true, 7, true); ok(old.pool.hardWins === 1 && old.pool.best === 2, 'an older record gains a hard-win count');
+// v5.82 HARD Rumble: more candidates and a steadier hand pot more often than EASY
+function potRate(wob, keep) { var cont = 0, tot = 0; for (var gI = 0; gI < 6; gI++) { var rr2 = seeded(gI + 11), Gx = P.newGame(), Bx = P.rack(), nx = 0;
+  while (!Gx.over && nx < 120) { if (Gx.inHand) P.respot(Bx); var px = P.plan(Gx, Bx, rr2, keep), ex = P.simulate(Bx, px.a + (rr2() + rr2() - 1) * wob, px.power, Gx.breakShot), jx = P.judge(Gx, ex, Bx); if (ex.scratch) P.respot(Bx); if (nx > 0) { tot++; if (jx.cont) cont++; } Gx = jx.game; nx++; } }
+  return cont / tot; }
+var easyR = potRate(0.045, 16), hardR = potRate(0.02, 24);
+ok(hardR > easyR + 0.05, 'HARD Rumble pots more than EASY (' + easyR.toFixed(2) + ' vs ' + hardR.toFixed(2) + ')');
+console.log(fails ? fails + ' pool failures' : 'pool tests passed (Rumble plan ' + ms + '/' + ms2 + ' ms, self-play ' + shots + ' shots, pot rate easy ' + easyR.toFixed(2) + ' hard ' + hardR.toFixed(2) + ')'); process.exit(fails ? 1 : 0);
