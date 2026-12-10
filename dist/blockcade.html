@@ -14808,7 +14808,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.84.0';
+  var VERSION = '5.85.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -16297,6 +16297,21 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div><div><b>' + D.chess.opLearned + '/' + D.chess.opTotal + '</b><small>Openings learned</small></div><div><b>' + Object.keys((save.chessEnd && save.chessEnd.stars) || {}).length + '/' + (window.PCEndgame ? PCEndgame.DRILLS.length : 8) + '</b><small>Endgame mates</small></div><div><b>' + D.chess.day.best + '</b><small>Best daily streak' + (D.chess.day.solved ? ' - ' + D.chess.day.solved + ' solved' : '') + '</small></div><div><b>' + D.chess.rush.best + '</b><small>Best Puzzle Rush' + (D.chess.rush.runs ? ' - ' + D.chess.rush.runs + ' rushes' : '') + (D.chess.rush.survRuns ? ' - Survival ' + (D.chess.rush.survBest || 0) : '') + '</small></div></div></div>';
+    // v5.85 the newest sport games: bowling, golf and pool at a glance
+    var sb = save.stats.bowl, sg = save.stats.golf, sgb = save.stats.golfB, sp = save.stats.pool, spt = save.stats.poolTricks && save.stats.poolTricks.stars, gPar = window.PCGolf ? PCGolf.PAR : 27, gbPar = window.PCGolf ? PCGolf.BACK_PAR : 26;
+    if (sb || sg || sgb || sp || spt) {
+      var tStars = 0, tDone = 0; if (spt) Object.keys(spt).forEach(function (k) { tStars += spt[k]; tDone++; });
+      var nine = function (g, par) { if (!g || !g.best) return '-'; var d = g.best - par; return g.best + ' (' + (d === 0 ? 'even' : d > 0 ? '+' + d : d) + ')'; };
+      h += '<div class="panel"><h3>Bowling, Golf and Pool</h3><div class="stat-tiles">' +
+        '<div><b>' + (sb && sb.games ? sb.best : '-') + '</b><small>Best bowling game' + (sb && sb.games ? ' - avg ' + Math.round(sb.total / sb.games) + ' in ' + sb.games : '') + '</small></div>' +
+        '<div><b>' + (sb && sb.run ? sb.run : '-') + '</b><small>Longest strike run</small></div>' +
+        '<div><b>' + nine(sg, gPar) + '</b><small>Golf front nine (par ' + gPar + ')' + (sg && sg.aces ? ' - ' + sg.aces + (sg.aces === 1 ? ' ace' : ' aces') : '') + '</small></div>' +
+        '<div><b>' + nine(sgb, gbPar) + '</b><small>Golf back nine (par ' + gbPar + ')' + (sgb && sgb.aces ? ' - ' + sgb.aces + (sgb.aces === 1 ? ' ace' : ' aces') : '') + '</small></div>' +
+        '<div><b>' + (sp && sp.games ? sp.wins + '/' + sp.games : '-') + '</b><small>Pool wins vs Rumble' + (sp && sp.hardWins ? ' - ' + sp.hardWins + ' on HARD' : '') + '</small></div>' +
+        '<div><b>' + (sp && sp.best ? sp.best : '-') + '</b><small>Best pool win streak</small></div>' +
+        '<div><b>' + (tDone ? tStars + '/24' : '-') + '</b><small>Trick shot stars' + (tDone ? ' - ' + tDone + ' of 8 done' : '') + '</small></div>' +
+        '</div></div>';
+    }
     h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
     D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
     h += '</div></div>';
