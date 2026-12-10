@@ -11464,7 +11464,19 @@ var PCMini = (function () {
   }
   function clockText(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
   var CLOCKS = [0, 5, 10];   // minutes; 0 = no clock
-  var engine = { flagResult: flagResult, clockText: clockText, CLOCKS: CLOCKS, hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
+  // v5.72 resume: a game is saved as its moves from the start; replay rebuilds every position (null if anything is off)
+  function snapMoves(mvs) { return mvs.map(function (m) { return [m.from, m.to, m.promo || '']; }); }
+  function replay(list) {
+    var st = start(), hist = [], mvs = [], caps = [0, 0];
+    for (var i = 0; i < (list || []).length; i++) {
+      var x = list[i], m = legal(st).filter(function (q) { return q.from === x[0] && q.to === x[1] && (q.promo || '') === (x[2] || ''); })[0];
+      if (!m) return null;
+      if (m.cap) caps[st.turn === 'w' ? 0 : 1]++;
+      hist.push(st); mvs.push(m); st = make(st, m);
+    }
+    return { st: st, hist: hist, mvs: mvs, caps: caps };
+  }
+  var engine = { snapMoves: snapMoves, replay: replay, flagResult: flagResult, clockText: clockText, CLOCKS: CLOCKS, hanging: hanging, mistake: mistake, sqName: sqName, RUMBLE_R: RUMBLE_R, rate: rate, puzzles: PUZZLES, canMate: canMate, mateNMoves: mateNMoves, mateMoves: mateMoves, mate2Moves: mate2Moves, fromFen: fromFen, start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -11512,7 +11524,23 @@ var PCMini = (function () {
       var think = 0, played = 0, caps = [0, 0], over = false, hist = [], mvs = [], promoPick = null, rev = null;   // v5.33 mvs = moves played, rev = loss review
       var SV = window.PacCraft && window.PacCraft.save ? window.PacCraft.save() : {};
       var CR = SV.chessR = SV.chessR || { r: 800, games: 0, streak: 0, streakLv: -1, best: 800, wins: [0, 0, 0, 0] };   // v5.29 rating record
-      function rated(score) {        // after a 1-player game: update the rating and the win streak, return lines for the result card
+      function keep() {   // v5.72: save the unfinished 1-player game (cleared when it ends)
+        if (mode !== 1) return;
+        SV.chessGame = over ? null : { v: 1, lv: lv, me: me, clock: clockMin, clk: { w: Math.round(clk.w), b: Math.round(clk.b) }, moves: E.snapMoves(mvs), at: Date.now() };
+        if (window.PacCraft && PacCraft.persist) PacCraft.persist();
+      }
+      var saved = SV.chessGame && SV.chessGame.v === 1 && SV.chessGame.moves && SV.chessGame.moves.length ? SV.chessGame : null;
+      function resume() {
+        var r = E.replay(saved.moves); if (!r) { SV.chessGame = null; saved = null; c.say('COULD NOT LOAD', 'THAT GAME', 1.2); return; }
+        mode = 1; lv = saved.lv; me = saved.me === 'b' ? 'b' : 'w'; clockMin = saved.clock || 0;
+        if (DM) { DM.last.chess = 1; DM.hard.chess = lv; DM.hard.chessSide = me; DM.hard.clock = clockMin; }
+        st = r.st; hist = r.hist; mvs = r.mvs; caps = r.caps; played = mvs.length; last = mvs[mvs.length - 1] || null; moves = E.legal(st);
+        clk.w = saved.clk ? saved.clk.w : clockMin * 60; clk.b = saved.clk ? saved.clk.b : clockMin * 60;
+        if (st.turn !== me) think = 0.8;
+        c.fx('click'); c.say('GAME RESUMED', 'MOVE ' + (Math.floor(played / 2) + 1), 1.2);
+      }
+      function rated(score) {
+        SV.chessGame = null;   // v5.72: a finished game is no longer resumable        // after a 1-player game: update the rating and the win streak, return lines for the result card
         if (mode !== 1) return [];
         var old = CR.r; CR.r = E.rate(CR.r, E.RUMBLE_R[lv], score, CR.games); CR.games++; CR.best = Math.max(CR.best, CR.r);
         if (score === 1 && clockMin > 0 && lv >= 2) CR.clockWins = (CR.clockWins || 0) + 1;   // v5.55 for the Beat the Clock trophy
@@ -11569,6 +11597,7 @@ var PCMini = (function () {
         var res = E.status(st);
         if (res) { finish(res, st.turn); return; }
         if (E.inCheck(st)) { c.say('CHECK!', null, 0.9); c.buzz([20, 30, 20]); }
+        keep();
         if (mode === 1 && st.turn !== me) {
           think = 0.45;
           if (who === me && lv <= 1 && coachOn()) { var hp = E.hanging(st, m.to); if (hp) { c.say('CAREFUL!', 'YOUR ' + hp + ' CAN BE TAKEN', 1.8); think = 1.8; c.fx('nope'); } }   // v5.46 coach tip
@@ -11592,7 +11621,7 @@ var PCMini = (function () {
           else promoPick = null;
           return;
         }
-        if (mode === 1 && y > undoY - 2 && y < undoY + 22 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; mvs.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); return; }
+        if (mode === 1 && y > undoY - 2 && y < undoY + 22 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; mvs.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); keep(); return; }
         var s = sqAt(x, y);
         if (s < 0) { sel = -1; return; }
         if (sel >= 0) {
@@ -11639,6 +11668,7 @@ var PCMini = (function () {
       return {
         tap: function (x, y) {
           if (!mode) {
+            if (saved && y >= 40 && y <= 86 && x > 24 && x < W - 24) { resume(); return; }
             if (chooseSide(y)) { me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return; }
             if (y >= 388 && y <= 412) {
               if (x < W / 2) { if (DM) DM.hard.coach = !coachOn(); }
@@ -11669,7 +11699,12 @@ var PCMini = (function () {
         draw: function (g) {
           g.fillStyle = '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
           if (!mode) {
-            c.ctext(g, 'BLOCK CHESS', W / 2, 28, 3, '#ffe680'); c.ctext(g, 'YOUR CHESS RATING ' + CR.r + (CR.games ? '' : ' - NEW'), W / 2, 56, 1, '#9fd4ff'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 72, 2, '#fff');
+            c.ctext(g, 'BLOCK CHESS', W / 2, saved ? 14 : 28, 3, '#ffe680');
+            if (saved) {   // v5.72: carry on the last unfinished game against Rumble
+              g.fillStyle = '#1a1420'; g.fillRect(24, 44, W - 48, 40); g.fillStyle = '#c9a0ff'; g.fillRect(27, 47, W - 54, 34); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, 73, W - 54, 8);
+              c.ctext(g, 'RESUME GAME', W / 2, 51, 2, '#1a1420'); c.ctext(g, 'VS ' + LV[saved.lv] + ' AS ' + (saved.me === 'b' ? 'PURPLE' : 'GOLD') + ' - MOVE ' + (Math.floor(saved.moves.length / 2) + 1) + (saved.clock ? ' - ' + saved.clock + ' MIN' : ''), W / 2, 70, 1, '#1a1420');
+              c.ctext(g, 'OR START A NEW GAME - RATING ' + CR.r, W / 2, 88, 1, '#9fd4ff');
+            } else { c.ctext(g, 'YOUR CHESS RATING ' + CR.r + (CR.games ? '' : ' - NEW'), W / 2, 56, 1, '#9fd4ff'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 72, 2, '#fff'); }
             var sug = CR.streak >= 2 && CR.streakLv < 3 ? CR.streakLv + 1 : -1;
             btns().forEach(function (b) { g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, 40); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, 34); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + 29, W - 54, 8); c.ctext(g, b.t, W / 2, b.y + 7, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 26, 1, '#1a1420'); });
             btns().forEach(function (b) { if (b.m === 1 && b.lv === sug) { g.fillStyle = '#1a1420'; g.fillRect(W - 84, b.y - 8, 56, 18); g.fillStyle = '#fff'; g.fillRect(W - 82, b.y - 6, 52, 14); c.ctext(g, 'NEXT!', W - 56, b.y - 3, 1, '#c0302a'); } });   // suggested level after 2 wins in a row
@@ -13559,7 +13594,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.71.0';
+  var VERSION = '5.72.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -13580,7 +13615,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true, sfxVol: 1, musicVol: 1 },
       levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: [],
-      chessR: null, chessPuz: null, chessOpen: null, chessDay: null, chessRush: null, cratePush: null, chessEnd: null, ggStages: []   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
+      chessR: null, chessPuz: null, chessOpen: null, chessDay: null, chessRush: null, cratePush: null, chessEnd: null, chessGame: null, ggStages: []   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
     };
   }
   function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
