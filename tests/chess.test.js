@@ -73,4 +73,16 @@ ok(DY.solve(sv, '2026-12-09') === 1 && DY.solve(sv, '2026-12-09') === 1, 'same d
 ok(DY.solve(sv, '2026-12-10') === 2 && DY.solve(sv, '2026-12-11') === 3, 'days in a row grow the streak');
 ok(DY.solve(sv, '2026-12-14') === 1 && sv.chessDay.best === 3 && sv.chessDay.solved === 4, 'a missed day resets the streak, best kept');
 ok(DY.solve(sv, '2027-01-01') === 1 && DY.solve(sv, '2027-01-02') === 2, 'streak across a new year');
+// v5.33 learn from a loss: 1.e4 d5 2.Qg4?? hangs the queen to Bxg4 - the finder must pick move index 2 and suggest something else
+{
+  const mv = (st, f, t) => E.legal(st).find(m => m.from === f && m.to === t);
+  const sq = n => (8 - +n[1]) * 8 + (n.charCodeAt(0) - 97);
+  let st = E.start(); const states = [], moves = [];
+  [['e2', 'e4'], ['d7', 'd5'], ['d1', 'g4'], ['c8', 'g4']].forEach(p => { const m = mv(st, sq(p[0]), sq(p[1])); states.push(st); moves.push(m); st = E.make(st, m); });
+  const mk = E.mistake(states, moves, 'w');
+  ok(mk && mk.i === 2 && mk.drop > 500 && !(mk.best.from === sq('d1') && mk.best.to === sq('g4')), 'mistake finder picks Qg4?? (' + JSON.stringify(mk && { i: mk.i, drop: mk.drop }) + ')');
+  ok(E.sqName(sq('g4')) === 'g4' && E.sqName(0) === 'a8', 'square names');
+  const mb = E.mistake(states, moves, 'b');
+  ok(mb && mb.i !== 3 || (mb && mb.drop < 100), 'taking the queen is not black\'s mistake');
+}
 console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
