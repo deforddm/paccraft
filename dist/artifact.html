@@ -3476,6 +3476,7 @@ var PCQuest = (function () {
     { id: 'sportsfan', name: 'Sports Fan', desc: 'Win 3 Sports Weeks', xp: 500, test: function (s, P) { return (P.sportsWon || 0) >= 3; } },   // v5.91
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
+    { id: 'endless15', name: 'Endless Hero', desc: 'Beat 15 bosses in one Boss Tower ENDLESS run', xp: 600, test: function (s) { return !!(s.tower && s.tower.endBest >= 15); } },   // v6.2
     { id: 'chesschamp', name: 'Chess Champ', desc: "Clear Rumble's Chess Challenge 4 weeks", xp: 500, test: function (s, P) { return (P.chessWeeksWon || 0) >= 4; } },   // v6.0
     { id: 'tourguide', name: 'Tour Guide', desc: "Finish the 8x8 FULL BOARD in Knight's Tour", xp: 400, test: function (s) { return !!(s.stats && s.stats.knight && s.stats.knight.stars && s.stats.knight.stars[8]); } },   // v5.98
     { id: 'tourmaster', name: 'Tour Master', desc: "Every Knight's Tour board at 3 stars", xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCKnight ? window.PCKnight.LEVELS.length : 10, st = (s.stats && s.stats.knight && s.stats.knight.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.98
@@ -14763,6 +14764,16 @@ var PCMini = (function () {
 var PCBoss = (function () {
   // v5.30 Nightmare Rush (opens after the first Boss Rush win): tougher, quicker bosses, 2 hearts, 1 heart back between bosses
   var NIGHTMARE = { hp: 1.5, agg: 1.25, hearts: 2, heal: 1 };
+  // v6.2 Endless (opens after the first Nightmare Rush win): bosses in a shuffled order that never ends, each loop of 10 tougher
+  var ENDLESS = { hp: 1.2, agg: 1.15, hpStep: 0.4, aggStep: 0.15, heal: 1, trophy: 15 };   // tuned with the test bot: max gear reaches ~25-45 bosses
+  function endScale(loop) { loop = Math.max(0, loop || 0); return { hp: ENDLESS.hp * (1 + ENDLESS.hpStep * loop), agg: ENDLESS.agg * (1 + ENDLESS.aggStep * loop) }; }
+  function endOrder(seed, loop, n) {   // a shuffled list of boss indexes for this loop
+    var a = []; for (var i = 0; i < (n || 10); i++) a.push(i);
+    var x = ((seed >>> 0) ^ Math.imul(loop + 1, 2654435761)) >>> 0;
+    for (var j = a.length - 1; j > 0; j--) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; var k = x % (j + 1), t = a[j]; a[j] = a[k]; a[k] = t; }
+    return a;
+  }
+  function endBoss(seed, n, count) { count = count || 10; return endOrder(seed, Math.floor(n / count), count)[n % count]; }   // boss index for the (n+1)th fight
   'use strict';
   var queued = null;                         // floor to jump straight into (Next Boss / Try Again); null = floor picker
   var AX0 = 10, AY0 = 46, AX1 = 310, AY1 = 412;   // the arena, inside its wall
@@ -14819,6 +14830,8 @@ var PCBoss = (function () {
     if (typeof t.nmFar !== 'number') t.nmFar = 0;
     if (!Array.isArray(t.rushSplits)) t.rushSplits = [];       // v5.54 seconds at each boss of the reference (best) Boss Rush
     if (!Array.isArray(t.nmSplits)) t.nmSplits = [];           // v5.54 same for the Nightmare Rush
+    if (typeof t.endBest !== 'number') t.endBest = 0;          // v6.2 most bosses beaten in one Endless run
+    if (typeof t.endRuns !== 'number') t.endRuns = 0;
     return t;
   }
   // v5.54 splits: how far ahead (negative) or behind (positive) of the saved run after boss i, or null with nothing to compare
@@ -14936,29 +14949,33 @@ var PCBoss = (function () {
     c.lives = G.hearts;
     c.level = 1;
 
-    if (queued === 'rush' || queued === 'nm') { var qn = queued === 'nm'; queued = null; startRush(true, qn); }
+    if (queued === 'rush' || queued === 'nm' || queued === 'end') { var qn = queued === 'nm' ? true : queued === 'end' ? 'end' : false; queued = null; startRush(true, qn); }
     else if (queued) { floor = queued; queued = null; begin(floor); }
 
     function unlocked(f) { return f <= TW.top + 1; }
+    function endLoop() { return rush && rush.end ? Math.floor(rush.n / BOSSES.length) : 0; }
     function begin(f) {
+      if (rush && rush.end) f = endBoss(rush.seed, rush.n, BOSSES.length) + 1;   // v6.2 Endless picks the next boss itself
       floor = Math.max(1, Math.min(BOSSES.length, f)); c.level = floor;
       var d = BOSSES[floor - 1];
-      var bhp = Math.round(d.hp * (rush && rush.nm ? NIGHTMARE.hp : 1));
+      var bhp = Math.round(d.hp * (rush && rush.nm ? NIGHTMARE.hp : rush && rush.end ? endScale(endLoop()).hp : 1));
       B = { d: d, x: W / 2, y: 140, hp: bhp, max: bhp, r: d.r, state: 'intro', t: 0, next: null, i: 0, flash: 0, angry: false, face: 2, vx: 0, vy: 0, alpha: 1,
         tgx: 0, tgy: 0, cdx: 0, cdy: 0, wp: null, last: null, z: 0, spin: 0, swing: 0 };
       bg = null; mode = 'intro'; fightT = 0; hitsTaken = 0; dealt = 0; tipT = rush || TW.wins[floor - 1] ? 0 : 6;
       P.x = W / 2; P.y = AY1 - 46; P.face = 0; P.inv = 0; P.dash = 0; P.shield = G.shield;
       shots = []; rings = []; zones = []; mins = []; drops = []; puddles = []; orbs = []; tnts = []; arrows = []; booms = [];
       if (pet.on) pet.reset(P.x - 24, P.y + 6, 0);
-      c.say(d.name, rush ? (rush.nm ? 'NIGHTMARE ' : 'BOSS ') + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
+      c.say(d.name, rush && rush.end ? 'ENDLESS BOSS ' + (rush.n + 1) + (endLoop() ? ' - LOOP ' + (endLoop() + 1) : '') : rush ? (rush.nm ? 'NIGHTMARE ' : 'BOSS ') + floor + ' OF ' + BOSSES.length : 'FLOOR ' + floor, 2.2);
       ctx.fx('ready');
       if (d.music && ctx.A && ctx.A.startMusic) ctx.A.startMusic(d.music);
     }
 
     function startRush(quiet, nm) {
       if (TW.top < BOSSES.length) { ctx.fx('nope'); c.say('LOCKED', 'BEAT FLOOR ' + BOSSES.length + ' FIRST', 1.4); return; }
+      if (nm === 'end' && !TW.nmWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE NIGHTMARE FIRST', 1.4); return; }
       if (nm && !TW.rushWins) { ctx.fx('nope'); c.say('LOCKED', 'CLEAR THE BOSS RUSH FIRST', 1.4); return; }
       if (!quiet) ctx.fx('click');
+      if (nm === 'end') { rush = { t: 0, nm: false, end: true, n: 0, seed: (Math.random() * 4294967296) >>> 0, splits: [], diff: null }; c.lives = maxLives(); begin(1); return; }   // v6.2
       rush = { t: 0, nm: !!nm, splits: [], diff: null }; c.lives = maxLives(); begin(1);
     }
     function maxLives() { return rush && rush.nm ? Math.min(G.hearts, NIGHTMARE.hearts) : G.hearts; }
@@ -14992,7 +15009,7 @@ var PCBoss = (function () {
       var a = Math.atan2(P.y - y, P.x - x); P.x += Math.cos(a) * 14; P.y += Math.sin(a) * 14; inArena(P, 10);
     }
     function phase() { return B.angry ? 1 : 0; }
-    function agg() { return (1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0)) * (rush && rush.nm ? NIGHTMARE.agg : 1); }   // bosses higher up (and angry ones) move and shoot quicker
+    function agg() { return (1 + (floor - 1) * 0.05 + (B.angry ? 0.18 : 0)) * (rush && rush.nm ? NIGHTMARE.agg : rush && rush.end ? endScale(endLoop()).agg : 1); }   // bosses higher up (and angry ones) move and shoot quicker
     function shoot(x, y, ang, sp, kind, r) { shots.push({ x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: r || 5, kind: kind || B.d.shot, t: 0 }); }
     function toHero(x, y) { return Math.atan2(P.y - 8 - y, P.x - x); }
 
@@ -15215,6 +15232,14 @@ var PCBoss = (function () {
     function win() {
       if (c.done) return;
       var first = !rush && floor > TW.top, secs = Math.round(fightT), lines;
+      if (rush && rush.end) {   // v6.2 Endless: count it, heal 1, straight on to the next boss
+        rush.n++; TW.endBest = Math.max(TW.endBest || 0, rush.n);
+        c.add((500 + 100 * rush.n) * (1 + endLoop()) + (hitsTaken === 0 ? 1000 : 0));
+        if (rush.n % BOSSES.length === 0) { c.say('LOOP ' + (endLoop() + 1) + '!', 'THE BOSSES GET TOUGHER', 1.6); ctx.addOre('diamond', 1); }
+        var eh = Math.min(ENDLESS.heal, maxLives() - c.lives);
+        if (eh > 0) { c.lives += eh; K.pop(P.x, P.y - 30, '+1 HEART', '#ff7a6a'); ctx.fx('extralife'); }
+        begin(); return;
+      }
       if (rush) {
         if (rush.nm) TW.nmFar = Math.max(TW.nmFar || 0, floor); else TW.rushFar = Math.max(TW.rushFar || 0, floor);
         rush.splits[floor - 1] = Math.round(rush.t * 10) / 10;     // v5.54 split for this boss, and how it compares with the saved run
@@ -15269,6 +15294,7 @@ var PCBoss = (function () {
       });
     }
     function lose() {
+      if (rush && rush.end) { TW.endRuns = (TW.endRuns || 0) + 1; TW.endBest = Math.max(TW.endBest || 0, rush.n); queued = 'end'; return { boss: { floor: floor, win: false, rush: true, end: true, n: rush.n }, again: 'Try Again', title: B.d.name + ' WINS! ' + rush.n + (rush.n === 1 ? ' BOSS' : ' BOSSES') }; }
       if (rush && rush.nm) { TW.nmFar = Math.max(TW.nmFar || 0, floor - 1); queued = 'nm'; return { boss: { floor: floor, win: false, rush: true, nm: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       if (rush) { TW.rushFar = Math.max(TW.rushFar || 0, floor - 1); queued = 'rush'; return { boss: { floor: floor, win: false, rush: true }, again: 'Try Again', title: B.d.name + ' WINS!' }; }
       queued = floor;
@@ -15409,6 +15435,7 @@ var PCBoss = (function () {
         if (isRush) {
           name = 'BOSS RUSH';
           sub = done ? 'CLEARED x' + TW.rushWins + ' - ' + mmss(TW.rush) : open ? (TW.rushFar ? 'ALL 10 IN A ROW - BEST ' + TW.rushFar + '/10' : 'ALL 10 BOSSES IN A ROW') : 'BEAT FLOOR 10 TO OPEN';
+          if (TW.nmWins > 0) { name = 'RUSH'; sub = mmss(TW.rush); }   // v6.2: two chips on this row, so keep the text short
           if (open) { drawBossArt(g, tex, T, BOSSES[0], 28, y0 + 22, 16, c.time, 2); drawBossArt(g, tex, T, BOSSES[BOSSES.length - 1], 58, y0 + 22, 14, c.time + 3, 2); }
           else { g.fillStyle = '#000'; g.fillRect(48, y0 + 3, 20, 19); c.ctext(g, '?', 58, y0 + 6, 2, '#6a6274'); }
         } else {
@@ -15424,6 +15451,11 @@ var PCBoss = (function () {
           g.fillStyle = '#1a0a10'; g.fillRect(W - 104, y0 + 2, 88, ROW - 7); g.fillStyle = blink ? '#a3122a' : '#7a0e20'; g.fillRect(W - 102, y0 + 4, 84, ROW - 11);
           c.ctext(g, 'NIGHTMARE', W - 60, y0 + 5, 1, '#fff'); c.ctext(g, TW.nm ? 'BEST ' + mmss(TW.nm) : TW.nmFar ? TW.nmFar + '/10' : 'TAP HERE', W - 60, y0 + 13, 1, '#ffb0b8');
         }
+        if (isRush && TW.nmWins > 0) {      // v6.2 Endless chip, left of the Nightmare one
+          g.fillStyle = '#0a0a1a'; g.fillRect(W - 196, y0 + 2, 88, ROW - 7); g.fillStyle = blink ? '#4a2ab0' : '#35208a'; g.fillRect(W - 194, y0 + 4, 84, ROW - 11);
+          c.ctext(g, 'ENDLESS', W - 152, y0 + 5, 1, '#fff'); c.ctext(g, TW.endBest ? 'BEST ' + TW.endBest : 'TAP HERE', W - 152, y0 + 13, 1, '#c9b8ff');
+        }
+        if (isRush && TW.rushWins > 0) {}
         else if (done) trophy(g, W - 36, y0 + 4, 1);
         else if (open && blink) c.text(g, 'GO!', W - 44, y0 + 6, 2, '#ffe680');
       }
@@ -15577,10 +15609,11 @@ var PCBoss = (function () {
     return {
       lines: function () {
         if (mode === 'pick') return [];
+        if (rush && rush.end) return [['Bosses beaten', rush.n], ['Endless best', TW.endBest], ['Loop', endLoop() + 1], ['Run time', mmss(rush.t)]];
         if (rush) return [['Bosses beaten', beaten() + ' / ' + BOSSES.length]].concat(B && B.hp > 0 ? [['Rush time', mmss(rush.t)]] : [], rush.diff != null && B && B.hp > 0 ? [['Vs saved splits', (rush.diff <= 0 ? 'ahead ' : 'behind ') + fmtDiff(rush.diff) + 's at boss ' + rush.splits.length]] : []);
         return [['Floor', floor], ['Damage dealt', dealt]];
       },
-      label: function () { return mode === 'pick' ? 'TOWER' : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
+      label: function () { return mode === 'pick' ? 'TOWER' : rush && rush.end ? 'ENDLESS ' + (rush.n + 1) : rush ? (rush.nm ? 'NIGHTMARE ' : 'RUSH ') + floor + '/' + BOSSES.length : 'FLOOR ' + floor; },
       over: function (won) { return won || mode === 'pick' ? null : lose(); },
       update: update,
       draw: function (g) { if (mode === 'pick') drawPicker(g); else drawFight(g); },
@@ -15596,11 +15629,11 @@ var PCBoss = (function () {
       tap: function (x, y) {
         if (mode !== 'pick') return;
         if (y >= SLOT_Y && y < SLOT_Y + SLOT_H) { for (var i = 0; i < WEAPONS.length; i++) if (x >= slotX(i) && x < slotX(i) + SLOT_W) { pickWeapon(WEAPONS[i]); return; } return; }
-        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; if (f === RUSH && TW.rushWins > 0 && x > W - 108) { startRush(false, true); return; } startFloor(f); return; } }
+        for (var f = 1; f <= RUSH; f++) { var y0 = rowY(f); if (y >= y0 && y < y0 + ROW) { if (f === RUSH ? rushOpen() : unlocked(f)) sel = f; if (f === RUSH && TW.rushWins > 0 && x > W - 108) { startRush(false, true); return; } if (f === RUSH && TW.nmWins > 0 && x > W - 196 && x <= W - 108) { startRush(false, 'end'); return; } startFloor(f); return; } }
       },
       _s: function () { return { mode: mode, P: P, B: B, shots: shots, rings: rings, zones: zones, mins: mins, tnts: tnts, puddles: puddles, orbs: orbs, drops: drops, arrows: arrows, G: G, WS: WS, WPN: WPN, rush: rush, floor: floor, fightT: fightT, AX0: AX0, AY0: AY0, AX1: AX1, AY1: AY1, orbPos: orbPos }; },
       _begin: begin,
-      _rush: function (nm) { startRush(true, nm); },
+      _rush: function (nm) { startRush(true, nm); },   // nm: true = Nightmare, 'end' = Endless
       _pick: function (id) { pickWeapon(wdef(id)); }
     };
   }
@@ -15629,7 +15662,7 @@ var PCBoss = (function () {
   }
 
   return {
-    splitDiff: splitDiff, fmtDiff: fmtDiff, keepSplits: keepSplits, NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
+    ENDLESS: ENDLESS, endScale: endScale, endOrder: endOrder, endBoss: endBoss, splitDiff: splitDiff, fmtDiff: fmtDiff, keepSplits: keepSplits, NIGHTMARE: NIGHTMARE, DEF: DEF, BOSSES: BOSSES, WEAPONS: WEAPONS, chest: chest, gear: gear, tower: tower, thumb: thumb, weapon: weaponOf, hasWeapon: hasWeapon, wstats: wstats,
     open: function () { queued = null; PCCab.start('bosstower'); },
     floor: function (save) { return tower(save).top; },
     _queue: function (f) { queued = f; }
@@ -15642,7 +15675,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.1.0';
+  var VERSION = '6.2.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -15990,13 +16023,13 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.99', WHATS_NEW = [
-    ['♟', "Rumble's Chess Challenge", 'NEW! 5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
+  var WN_KEY = '6.2', WHATS_NEW = [
+    ['👑', 'Boss Tower ENDLESS', 'NEW! Beat the Nightmare to unlock - how many bosses can you beat?', 'bosstower'],
+    ['♟', "Rumble's Chess Challenge", '5 mate puzzles every week - solve all 5 for 2 diamonds', 'chessweek'],
     ['♞', "Knight's Tour", 'Jump a chess knight to every square - 10 boards', 'knight'],
     ['♟', 'Block Chess', 'SHUFFLE START mixes up the back row - 960 starts', 'chess'],
     ['🎯', 'Block Darts', 'Flick to throw - 301 vs Rumble, or AROUND THE CLOCK', 'darts'],
     ['🏅', 'Sports Week', 'A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
-    ['🏒', 'Air Hockey', 'Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
   ];
   var wnTries = 0;
   function whatsNew() {
@@ -17100,7 +17133,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('Crate Push: ' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + ' levels solved, stars ' + Object.keys((save.cratePush && save.cratePush.stars) || {}).reduce(function (t, k) { return t + save.cratePush.stars[k]; }, 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length * 3 : 54));   // v5.62
     L.push('Block Stack Sprint 40: ' + (save.stats.sprint40 ? 'best ' + PCStack.clockText(save.stats.sprint40) + ' in ' + (save.stats.sprintRuns || 0) + ' finished sprints' : 'not finished yet'));   // v5.58
     L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
-    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
+    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0) + (D.tw.endRuns || D.tw.endBest ? '; Endless best ' + (D.tw.endBest || 0) + ' bosses in ' + (D.tw.endRuns || 0) + ' runs' : ''));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + '); Puzzle Rush best ' + D.chess.rush.best + ' in 3 min (' + D.chess.rush.runs + ' rushes, ' + D.chess.rush.total + ' puzzles in all)' + (D.chess.rush.survRuns ? ', Survival best ' + (D.chess.rush.survBest || 0) + ' (' + D.chess.rush.survRuns + ' runs)' : '') + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
     L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
@@ -17136,7 +17169,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       '<div><b>' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + '</b><small>Crate Push levels</small></div>' +
       '<div><b>' + (save.stats.sprint40 && window.PCStack ? PCStack.clockText(save.stats.sprint40) : '-') + '</b><small>Sprint 40 best</small></div>' +
       '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
-      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
+      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + (D.tw.endBest ? ' - Endless ' + D.tw.endBest : '') + '</small></div></div>' +
       '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
     h += '<div class="panel"><h3>Chess</h3><div class="stat-tiles"><div><b>' + (D.chess.ratedGames ? D.chess.rating : '-') + '</b><small>Chess rating</small></div><div><b>' + D.chess.games + '</b><small>Chess games</small></div><div><b>' + D.chess.wins + '</b><small>Wins (logged)</small></div><div><b>' + D.chess.puzzles + '/' + D.chess.pzTotal + '</b><small>Puzzles solved</small></div><div><b>' + D.chess.opLearned + '/' + D.chess.opTotal + '</b><small>Openings learned</small></div><div><b>' + Object.keys((save.chessEnd && save.chessEnd.stars) || {}).length + '/' + (window.PCEndgame ? PCEndgame.DRILLS.length : 8) + '</b><small>Endgame mates</small></div><div><b>' + D.chess.day.best + '</b><small>Best daily streak' + (D.chess.day.solved ? ' - ' + D.chess.day.solved + ' solved' : '') + '</small></div><div><b>' + D.chess.rush.best + '</b><small>Best Puzzle Rush' + (D.chess.rush.runs ? ' - ' + D.chess.rush.runs + (D.chess.rush.runs === 1 ? ' rush' : ' rushes') : '') + (D.chess.rush.survRuns ? ' - Survival ' + (D.chess.rush.survBest || 0) : '') + '</small></div>' + (function () { var kn = save.stats.knight, kd = kn ? Object.keys(kn.stars || {}).length : 0, kt = window.PCKnight ? PCKnight.LEVELS.length : 10, ks = 0; if (kn) Object.keys(kn.stars).forEach(function (k) { ks += kn.stars[k]; }); return '<div><b>' + kd + '/' + kt + '</b><small>Knight tours' + (kd ? ' - stars ' + ks + '/' + kt * 3 : '') + '</small></div>'; })() + '</div></div>';   // v5.98 Knight's Tour tile
     // v5.85 the newest sport games: bowling, golf and pool at a glance
