@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.83.0';
+  var VERSION = '5.84.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,8 +346,8 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.82', WHATS_NEW = [
-    ['🎱', 'Block Pool', 'NEW! 8-ball - Easy or Hard Rumble, or 2 players on one phone', 'pool'],
+  var WN_KEY = '5.84', WHATS_NEW = [
+    ['🎱', 'Block Pool', 'NEW! 8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
     ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
     ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
@@ -1441,6 +1441,7 @@
     var gf = save.stats && save.stats.golf; if (gf && (gf.rounds || gf.holes.length)) L.push('Block Golf (course par ' + (window.PCGolf ? PCGolf.PAR : 27) + '): best round ' + (gf.best || 'none yet') + ', ' + gf.rounds + ' rounds, ' + gf.aces + ' holes in one, best per hole ' + gf.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.78
     var gb = save.stats && save.stats.golfB; if (gb && (gb.rounds || gb.holes.length)) L.push('Block Golf back nine (par ' + (window.PCGolf ? PCGolf.BACK_PAR : 26) + '): best round ' + (gb.best || 'none yet') + ', ' + gb.rounds + ' rounds, ' + gb.aces + ' holes in one, best per hole ' + gb.holes.map(function (x) { return x == null ? '-' : x; }).join(' '));   // v5.79
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
+    var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
     if (save.stats && save.stats.defBest && window.PCDefense) L.push('Creeper Defense best wave cleared: ' + PCDefense.MAPS.map(function (m, i) { return m.name.toLowerCase() + ' ' + (save.stats.defBest[i] || 0); }).join(', '));   // v5.75
     if (save.stats && save.stats.ggTop > 1) L.push('Gold Grab: furthest stage reached ' + save.stats.ggTop + ' of ' + (window.PCGoldGrab ? PCGoldGrab.levels : 16));   // v5.70
     var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
