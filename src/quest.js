@@ -65,6 +65,7 @@ var PCQuest = (function () {
     { id: 'sportsfan', name: 'Sports Fan', desc: 'Win 3 Sports Weeks', xp: 500, test: function (s, P) { return (P.sportsWon || 0) >= 3; } },   // v5.91
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
+    { id: 'chesschamp', name: 'Chess Champ', desc: "Clear Rumble's Chess Challenge 4 weeks", xp: 500, test: function (s, P) { return (P.chessWeeksWon || 0) >= 4; } },   // v6.0
     { id: 'tourguide', name: 'Tour Guide', desc: "Finish the 8x8 FULL BOARD in Knight's Tour", xp: 400, test: function (s) { return !!(s.stats && s.stats.knight && s.stats.knight.stars && s.stats.knight.stars[8]); } },   // v5.98
     { id: 'tourmaster', name: 'Tour Master', desc: "Every Knight's Tour board at 3 stars", xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCKnight ? window.PCKnight.LEVELS.length : 10, st = (s.stats && s.stats.knight && s.stats.knight.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.98
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
@@ -390,6 +391,7 @@ var PCQuest = (function () {
     var W = ensureWeek(P);
     if (W && W.game === id && !W.done) { var w = document.createElement('div'); w.className = 'cab-ribbon weekly'; w.textContent = '⭐ WEEKLY'; card.appendChild(w); }
     else if (sportsRibbon(P, id)) { var sr = document.createElement('div'); sr.className = 'cab-ribbon weekly'; sr.textContent = '🏅 SPORTS'; card.appendChild(sr); }   // v5.92
+    else if (id === 'chessweek' && (function () { var CW = ensureChessWeek(P, cwPuzzles()); return CW && chessWeekNext(CW) >= 0; })()) { var cw = document.createElement('div'); cw.className = 'cab-ribbon weekly'; cw.textContent = '♟ 5 A WEEK'; card.appendChild(cw); }   // v6.0
     else if (id === 'chessday' && window.PCDaily && !PCDaily.doneToday(api.save())) { var dd = document.createElement('div'); dd.className = 'cab-ribbon weekly'; dd.textContent = '♟ TODAY'; card.appendChild(dd); }   // v5.32
     else if (P.quests.some(function (q) { return q.game === id && !q.done; })) { var r = document.createElement('div'); r.className = 'cab-ribbon'; r.textContent = 'QUEST'; card.appendChild(r); }
     else if (isNew && !allPlays()[id]) { var n = document.createElement('div'); n.className = 'cab-ribbon new'; n.textContent = 'NEW'; card.appendChild(n); }
@@ -554,6 +556,8 @@ var PCQuest = (function () {
       var st = s.chessDay && s.chessDay.streak ? s.chessDay.streak : 0;
       return { game: 'chessday', title: 'Daily Puzzle', sub: st ? 'Keep your ' + st + '-day streak going!' : 'A new chess puzzle is waiting' };
     }
+    var CWn = P.chessWeek && P.chessWeek.key === weekKey(new Date(today + 'T12:00:00')) ? chessWeekNext(P.chessWeek) : -1;   // v6.0 this week's chess ladder
+    if (CWn >= 0) return { game: 'chessweek', title: "Rumble's Chess Challenge", sub: 'Puzzle ' + (CWn + 1) + ' of ' + P.chessWeek.done.length + ' is waiting' };
     if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
     var SPd = P.sports && !P.sports.done && sportsDef(P.sports.id);   // v5.92 this week's sports goal (not checked against games: Air Hockey is 2P and filtered out)
     if (SPd) return { game: SPd.game, title: 'Sports Week', sub: SPd.text + ' - win 2 diamonds' };

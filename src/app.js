@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.99.0';
+  var VERSION = '6.0.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1443,6 +1443,7 @@
     var pb = save.stats && save.stats.pool; if (pb && pb.games) L.push('Block Pool vs Rumble: ' + pb.wins + ' wins in ' + pb.games + ' games, best win streak ' + pb.best + ', ' + pb.potted + ' balls potted' + (pb.hardWins ? ', ' + pb.hardWins + ' wins vs HARD Rumble' : ''));   // v5.81
     var pt = save.stats && save.stats.poolTricks; if (pt && pt.stars) { var ptk = Object.keys(pt.stars), pts = 0; ptk.forEach(function (k) { pts += pt.stars[k]; }); L.push('Block Pool trick shots: ' + ptk.length + ' of 8 done, ' + pts + ' of 24 stars'); }   // v5.84
     if (save.prog && save.prog.sportsWon) L.push('Sports Weeks won: ' + save.prog.sportsWon);   // v5.91
+    var cwk = save.prog && save.prog.chessWeek; if (cwk || (save.prog && save.prog.chessWeeksWon)) L.push("Rumble's Chess Challenge: this week " + (cwk ? cwk.done.filter(Boolean).length + '/' + cwk.done.length : '0/5') + ' solved, weeks cleared ' + ((save.prog && save.prog.chessWeeksWon) || 0));   // v6.0
     var knS = save.stats && save.stats.knight; if (knS && window.PCKnight) { var knK = Object.keys(knS.stars || {}); if (knK.length) L.push("Knight's Tour: " + knK.length + '/' + PCKnight.LEVELS.length + ' boards done, stars ' + knK.reduce(function (t, k) { return t + knS.stars[k]; }, 0) + '/' + PCKnight.LEVELS.length * 3 + ', best times ' + (knK.filter(function (k) { return knS.best && knS.best[k]; }).map(function (k) { return (+k + 1) + ':' + knS.best[k] + 's'; }).join(' ') || '-')); }   // v5.97
     var dtS = save.stats && save.stats.darts; if (dtS && (dtS.games || dtS.bestTurn || dtS.atc)) L.push('Block Darts vs Rumble: ' + dtS.wins + ' wins in ' + dtS.games + ' games, ' + dtS.hardWins + ' wins vs HARD, best 3-dart turn ' + dtS.bestTurn + (dtS.fewest ? ', fewest darts to win 301: ' + dtS.fewest : '') + (dtS.atc ? ', around the clock best ' + dtS.atc + ' darts' : ''));   // v5.93
     var hkS = save.stats && save.stats.hockey; if (hkS && (hkS.games || hkS.bestRunHard)) L.push('Air Hockey vs Rumble: ' + hkS.wins + ' wins in ' + hkS.games + ' games, ' + hkS.hardWins + ' wins vs HARD, best winning margin ' + hkS.bestMargin + ', most goals in a row vs HARD ' + (hkS.bestRunHard || 0));   // v5.87
