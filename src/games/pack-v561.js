@@ -14,7 +14,14 @@
     { rows: ['#######', '#.   .#', '# $#$ #', '#  @  #', '# $#$ #', '#.   .#', '#######'], par: 33 },
     { rows: ['__#####', '###   #', '#.@$  #', '### $.#', '#.##$ #', '# # . ##', '#$ *$$.#', '#   .  #', '########'], par: 34 },
     { rows: ['__######', '__#    #', '###$$$ #', '#@ $.. #', '# $...##', '####  #_', '___####_'], par: 34 },
-    { rows: ['_#######', '_# ..  #', '##$##$ #', '#  .@  #', '# $##$ #', '#   .  #', '########'], par: 51 }
+    { rows: ['_#######', '_# ..  #', '##$##$ #', '#  .@  #', '# $##$ #', '#   .  #', '########'], par: 51 },
+    // v5.62 bonus set 13-18: four crates each, ordered by par
+    { rows: ['_######_', '_#.  .#_', '##$##$##', '#  @   #', '# $##$ #', '#.    .#', '########'], par: 32 },
+    { rows: ['########', '#.   #.#', '# $$   #', '#  #$# #', '#. @  .#', '###$ ###', '__#  #__', '__####__'], par: 38 },
+    { rows: ['_#######', '##  .  #', '#  $#$ #', '# .@  .#', '#  $#$ #', '##  .  #', '_#######'], par: 40 },
+    { rows: ['#########', '#.  #  .#', '#  $ $  #', '## #@# ##', '#  $ $  #', '#.  #  .#', '#########'], par: 44 },
+    { rows: ['_#######', '_#  .  #', '##$#$# #', '#. @  .#', '# $#$# #', '#  .   #', '########'], par: 46 },
+    { rows: ['#########', '#   .   #', '# $###$ #', '#.  @  .#', '# $###$ #', '#   .   #', '#########'], par: 53 }
   ];
   function parse(rows) {
     var H = rows.length, W = Math.max.apply(null, rows.map(function (r) { return r.length; })), wall = [], goal = [], crates = [], p = -1, floor = [];
@@ -98,8 +105,8 @@
         tap: function (x, y) {
           if (picking) {
             if (y >= 40 && y < 78) { load(Math.min(R.solved, LEVELS.length - 1)); c.fx('click'); return; }
-            var gi = Math.floor((x - 16) / 72) + 4 * Math.floor((y - 96) / 64);
-            if (x >= 16 && x < 16 + 4 * 72 && y >= 96 && gi >= 0 && gi < LEVELS.length) { if (gi <= R.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
+            var gi = Math.floor((x - 16) / 48) + 6 * Math.floor((y - 96) / 58);   // v5.62: 6 across for 18 levels
+            if (x >= 16 && x < 16 + 6 * 48 && y >= 96 && gi >= 0 && gi < LEVELS.length) { if (gi <= R.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
             return;
           }
           if (y >= BY && y < BY + 30 && !done) {
@@ -115,15 +122,15 @@
           if (picking) {
             var tot = 0; Object.keys(R.stars).forEach(function (k) { tot += R.stars[k]; });
             g.fillStyle = '#1a1420'; g.fillRect(24, 40, W - 48, 38); g.fillStyle = '#7dff8a'; g.fillRect(27, 43, W - 54, 32);
-            c.ctext(g, R.solved >= LEVELS.length ? 'ALL DONE - PLAY 12 AGAIN' : 'CONTINUE - LEVEL ' + (Math.min(R.solved, LEVELS.length - 1) + 1), W / 2, 52, 2, '#1a1420');
+            c.ctext(g, R.solved >= LEVELS.length ? 'ALL DONE - PLAY ' + LEVELS.length + ' AGAIN' : 'CONTINUE - LEVEL ' + (Math.min(R.solved, LEVELS.length - 1) + 1), W / 2, 52, 2, '#1a1420');
             c.text(g, 'STARS ' + tot + ' / ' + LEVELS.length * 3, 16, 84, 1, '#ffe680');
             LEVELS.forEach(function (lv, i) {
-              var gx = 16 + (i % 4) * 72, gy = 96 + Math.floor(i / 4) * 64, open = i <= R.solved;
-              g.fillStyle = open ? ['#3f9a4a', '#3f6fc0', '#c08a20', '#c04a4a'][Math.floor(i / 3)] : '#2a2236'; g.fillRect(gx + 2, gy + 2, 68, 60);
-              c.ctext(g, open ? String(i + 1) : '?', gx + 36, gy + 12, 3, open ? '#fff' : '#555');
-              var sn = R.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 16 + k * 14, gy + 44, 10, 8); }
+              var gx = 16 + (i % 6) * 48, gy = 96 + Math.floor(i / 6) * 58, open = i <= R.solved;
+              g.fillStyle = open ? ['#3f9a4a', '#3f6fc0', '#c08a20', '#c04a4a', '#8a4ac0', '#8a4ac0'][Math.floor(i / 3)] : '#2a2236'; g.fillRect(gx + 2, gy + 2, 44, 54);
+              c.ctext(g, open ? String(i + 1) : '?', gx + 24, gy + 12, 2, open ? '#fff' : '#555');
+              var sn = R.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 8 + k * 11, gy + 40, 8, 7); }
             });
-            c.ctext(g, 'GREEN EASY - BLUE - GOLD - RED HARD', W / 2, 300, 1, '#999');
+            c.ctext(g, 'GREEN EASY - BLUE - GOLD - RED HARD', W / 2, 336, 1, '#999'); c.ctext(g, 'PURPLE 13-18 BONUS - FOUR CRATES EACH', W / 2, 350, 1, '#b48cf0');
             return;
           }
           var S = cell(), ox = Math.round((W - L.W * S) / 2), oy = Math.round(50 + (300 - L.H * S) / 2);
