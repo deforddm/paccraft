@@ -9132,10 +9132,33 @@ var PCMini = (function () {
   var WORDS = [
     'CAVE', 'GOLD', 'IRON', 'COAL', 'ROCK', 'WOLF', 'BLOCK', 'STONE', 'MINER', 'EMBER', 'SLIME', 'TORCH', 'CHEST', 'SWORD', 'ARROW', 'CRAFT', 'LADDER', 'TUNNEL', 'PORTAL', 'ARCADE',
     'DIAMOND', 'CRYSTAL', 'PICKAXE', 'MONSTER', 'MINECART', 'TREASURE', 'EMERALD', 'CHEETAH', 'VOLCANO', 'COMPASS', 'LANTERN', 'BOULDER', 'CAVERN', 'DRAGON', 'ROCKET', 'METEOR', 'PUZZLE', 'JOYSTICK',
-    'ADVENTURE', 'LABYRINTH', 'EXPLOSION', 'BLUEPRINT', 'STALACTITE', 'GEMSTONE', 'HIGHSCORE', 'AVALANCHE', 'TELESCOPE', 'MYSTERY', 'SAPPHIRE', 'OBSIDIAN', 'QUARTZ', 'WIZARD', 'KNIGHT', 'CASTLE', 'BRIDGE', 'ISLAND', 'JUNGLE', 'PIRATE', 'SHIELD', 'HAMMER'
+    'ADVENTURE', 'LABYRINTH', 'EXPLOSION', 'BLUEPRINT', 'STALACTITE', 'GEMSTONE', 'HIGHSCORE', 'AVALANCHE', 'TELESCOPE', 'MYSTERY', 'SAPPHIRE', 'OBSIDIAN', 'QUARTZ', 'WIZARD', 'KNIGHT', 'CASTLE', 'BRIDGE', 'ISLAND', 'JUNGLE', 'PIRATE', 'SHIELD', 'HAMMER',
+    // v5.34+: long words for the hard levels
+    'BLACKSMITH', 'WATERFALL', 'SKELETON', 'CHECKMATE', 'CHAMPION', 'DUNGEON', 'GRAVITY', 'HURRICANE', 'LIGHTNING', 'MOUNTAIN', 'NAVIGATOR', 'PYRAMID', 'SCORPION',
+    'SPACESHIP', 'THUNDER', 'TORNADO', 'UNDERGROUND', 'BATTLESHIP', 'CROSSBOW', 'FIREWORKS', 'GLACIER', 'KEYBOARD', 'LEVITATE', 'MAGNETIC', 'OCTOPUS', 'PENGUIN', 'QUICKSAND',
+    'SUBMARINE', 'TRAMPOLINE', 'VOLCANIC', 'WEREWOLF', 'ZEPPELIN', 'ASTRONAUT', 'BOOMERANG', 'DINOSAUR', 'ECLIPSE', 'FORTRESS', 'JAVELIN', 'MARATHON', 'NIGHTMARE'
   ];
+  // v5.35 question and word makers, shared with the tests (rnd(n) = whole number 0..n-1)
+  function wordRules(L) { return { lo: L < 3 ? 4 : L < 5 ? 5 : L < 6 ? 6 : 7, hi: L < 2 ? 5 : L < 4 ? 7 : 11, misses: L < 6 ? 6 : L < 8 ? 5 : 4 }; }
+  function mathQ(L, rnd) {
+    var pick = function (arr) { return arr[rnd(arr.length)]; };
+    var a, b, d, ans, txt, kind = L < 2 ? 0 : L < 3 ? rnd(2) : L < 5 ? rnd(3) : L < 7 ? rnd(4) : 2 + rnd(3);   // level 7+: times, divide or two steps
+    if (kind === 0) { a = 1 + rnd(L < 2 ? 9 : 20 + L * 4); b = 1 + rnd(L < 2 ? 9 : 15 + L * 3); ans = a + b; txt = a + ' + ' + b; }
+    else if (kind === 1) { a = 4 + rnd(12 + L * 5); b = 1 + rnd(a - 1); ans = a - b; txt = a + ' - ' + b; }
+    else if (kind === 2) { a = 2 + rnd(L < 5 ? 4 : L < 7 ? 9 : 11); b = 2 + rnd(L < 6 ? 9 : 11); ans = a * b; txt = a + ' x ' + b; }
+    else if (kind === 3) { b = 2 + rnd(L < 7 ? 8 : 11); ans = 2 + rnd(L < 7 ? 9 : 11); a = b * ans; txt = a + ' / ' + b; }
+    else {          // two steps, read left to right: a x b + d  or  a x b - d (never below zero)
+      a = 2 + rnd(8); b = 2 + rnd(8); d = 1 + rnd(L < 9 ? 9 : 20);
+      if (rnd(2)) { ans = a * b + d; txt = a + 'x' + b + '+' + d; } else { d = Math.min(d, a * b); ans = a * b - d; txt = a + 'x' + b + '-' + d; }
+    }
+    var near = ans > 30 ? [-10, -2, -1, 1, 2, 10, a || 3, -(b || 3)] : [-10, -3, -2, -1, 1, 2, 3, 10];
+    var opts = [ans], guard = 0; while (opts.length < 4 && guard++ < 200) { var o = ans + pick(near); if (o >= 0 && opts.indexOf(o) < 0) opts.push(o); }
+    for (var k = 1; opts.length < 4; k++) if (opts.indexOf(ans + k) < 0) opts.push(ans + k);
+    return { txt: txt, ans: ans, opts: opts, two: kind === 4 };
+  }
+  if (typeof window !== 'undefined') window.PCBrainGen = { WORDS: WORDS, wordRules: wordRules, mathQ: mathQ };
   R({
-    id: 'wordminer', name: 'Word Miner', cat: 'brain', medals: [300, 1000, 2500], music: 'caves',
+    id: 'wordminer', name: 'Word Miner', cat: 'brain', medals: [300, 1200, 3500], music: 'caves',
     blurb: 'A secret word is buried in the rock. Guess its letters! Six wrong guesses and the tunnel caves in.',
     pet: [18, 196],
     thumb: function (g, w, h, tex, T) {
@@ -9143,16 +9166,16 @@ var PCMini = (function () {
       'G?LD'.split('').forEach(function (ch, i) { g.fillStyle = '#fbf7ff'; g.fillRect(6 + i * 14, 20, 12, 14); PCTex.drawText(g, ch, 9 + i * 14, 24, 1, ch === '?' ? '#b9adc6' : '#1b1822'); }); g.drawImage(tex.picks[2], 24, 0, 14, 14);
     },
     make: function (c) {
-      var W = c.W, H = c.H, T = c.T, word, shown, used, wrong, wait = 0, solvedN = 0, pool = [], KX = 9, KY = 222, KW = 43, KH = 38, ROWS = ['ABCDEFG', 'HIJKLMN', 'OPQRSTU', 'VWXYZ'];
+      var W = c.W, H = c.H, T = c.T, word, shown, used, wrong, maxW = 6, wait = 0, solvedN = 0, pool = [], KX = 9, KY = 222, KW = 43, KH = 38, ROWS = ['ABCDEFG', 'HIJKLMN', 'OPQRSTU', 'VWXYZ'];
       function setup() {
-        var lo = c.level < 3 ? 4 : c.level < 5 ? 5 : 6, hi = c.level < 2 ? 5 : c.level < 4 ? 7 : 10;
-        pool = WORDS.filter(function (w2) { return w2.length >= lo && w2.length <= hi; }); word = c.pick(pool); shown = word.split('').map(function () { return false; }); used = {}; wrong = 0;
+        var WR = wordRules(c.level); maxW = WR.misses;      // v5.35: longer words and fewer misses on the hard levels
+        pool = WORDS.filter(function (w2) { return w2.length >= WR.lo && w2.length <= WR.hi; }); word = c.pick(pool); shown = word.split('').map(function () { return false; }); used = {}; wrong = 0;
       }
       function guess(ch) {
         if (wait > 0 || used[ch]) return; used[ch] = 1; var hit = false;
         word.split('').forEach(function (l, i) { if (l === ch) { shown[i] = true; hit = true; } });
-        if (hit) { c.fx('mined', { tile: T.STONE }); c.add(10 * c.level); if (shown.every(function (v) { return v; })) { solvedN++; c.add((100 + (6 - wrong) * 25) * c.level, W / 2, 110, '#ffe680'); c.fx('clear'); c.say('YOU GOT IT!', null, 1.1); if (solvedN % 3 === 0) { c.levelUp(true); c.ore(null, W / 2, 80); } wait = 1.4; } }
-        else { wrong++; used[ch] = 2; c.fx('crumble'); c.shake = 0.15; if (wrong >= 6) { shown = shown.map(function () { return true; }); c.say('CAVE IN!', 'IT WAS ' + word, 1.6); if (!c.hit(W / 2, 100)) wait = 1.8; } }
+        if (hit) { c.fx('mined', { tile: T.STONE }); c.add(10 * c.level); if (shown.every(function (v) { return v; })) { solvedN++; c.add((100 + (maxW - wrong) * 25 + (maxW < 6 ? 50 : 0)) * c.level, W / 2, 110, '#ffe680'); c.fx('clear'); c.say('YOU GOT IT!', null, 1.1); if (solvedN % 3 === 0) { c.levelUp(true); c.ore(null, W / 2, 80); } wait = 1.4; } }
+        else { wrong++; used[ch] = 2; c.fx('crumble'); c.shake = 0.15; if (wrong >= maxW) { shown = shown.map(function () { return true; }); c.say('CAVE IN!', 'IT WAS ' + word, 1.6); if (!c.hit(W / 2, 100)) wait = 1.8; } }
       }
       setup();
       return {
@@ -9161,8 +9184,8 @@ var PCMini = (function () {
         update: function (dt) { if (wait > 0) { wait -= dt; if (wait <= 0 && !c.done) setup(); } },
         draw: function (g) {
           g.fillStyle = '#1b1822'; g.fillRect(0, 0, W, H); c.fill(g, T.STONE, 0, 22, W, 176, 16); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, 22, W, 176);
-          for (var i = 0; i < 6; i++) { var bx = 40 + i * 42; if (i < wrong) { c.block(g, T.COBBLE, bx, 34, 34); g.drawImage(c.tex.cracks[3], 0, 0, 16, 16, bx, 34, 34, 34); } else { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(bx, 34, 34, 34); } }
-          c.ctext(g, (6 - wrong) + ' MISSES LEFT', W / 2, 76, 1, wrong >= 4 ? '#ff7a6a' : '#fff');
+          for (var i = 0; i < 6; i++) { var bx = 40 + i * 42; if (i >= maxW) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(bx, 34, 34, 34); continue; } if (i < wrong) { c.block(g, T.COBBLE, bx, 34, 34); g.drawImage(c.tex.cracks[3], 0, 0, 16, 16, bx, 34, 34, 34); } else { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(bx, 34, 34, 34); } }
+          c.ctext(g, (maxW - wrong) + ' MISSES LEFT' + (maxW < 6 ? ' - HARD' : ''), W / 2, 76, 1, wrong >= 4 ? '#ff7a6a' : '#fff');
           var n = word.length, lw = Math.min(30, Math.floor((W - 16) / n)), ox = (W - n * lw) / 2, sc = lw >= 26 ? 3 : 2;
           word.split('').forEach(function (l, k) { var x = ox + k * lw; g.fillStyle = shown[k] ? '#fbf7ff' : '#3a3140'; g.fillRect(x + 1, 110, lw - 2, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 1, 146, lw - 2, 4); if (shown[k]) PCTex.drawText(g, l, Math.round(x + lw / 2 - PCTex.textWidth(l, sc) / 2), sc === 3 ? 119 : 123, sc, '#1b1822'); });
           c.ctext(g, 'WORD ' + (solvedN + 1), W / 2, 164, 2, '#ffe680');
@@ -9174,7 +9197,7 @@ var PCMini = (function () {
 
   // ---------- Math Mine: tap the right answer to break the block ----------
   R({
-    id: 'mathmine', name: 'Math Mine', cat: 'brain', medals: [300, 1200, 3500], music: 'desert',
+    id: 'mathmine', name: 'Math Mine', cat: 'brain', medals: [300, 1500, 5000], music: 'desert',
     blurb: 'Each block has a sum on it. Tap the right answer before the fuse burns down to mine it!',
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) {
@@ -9184,14 +9207,9 @@ var PCMini = (function () {
     make: function (c) {
       var W = c.W, H = c.H, T = c.T, q, t, tmax, right = 0, streak = 0, wait = 0, picked = -1, BX = 20, BY = 232, BW = 136, BH = 78;
       var SKIN = [T.STONE, T.COAL, T.IRON, T.GOLD, T.DIAMOND, T.EMBER];
-      function make() {
-        var L = c.level, a, b, ans, txt, kind = L < 2 ? 0 : L < 3 ? c.ri(2) : L < 5 ? c.ri(3) : c.ri(4);
-        if (kind === 0) { a = 1 + c.ri(L < 2 ? 9 : 20 + L * 4); b = 1 + c.ri(L < 2 ? 9 : 15 + L * 3); ans = a + b; txt = a + ' + ' + b; }
-        else if (kind === 1) { a = 4 + c.ri(12 + L * 5); b = 1 + c.ri(a - 1); ans = a - b; txt = a + ' - ' + b; }
-        else if (kind === 2) { a = 2 + c.ri(L < 5 ? 4 : 9); b = 2 + c.ri(L < 6 ? 9 : 11); ans = a * b; txt = a + ' x ' + b; }
-        else { b = 2 + c.ri(8); ans = 2 + c.ri(9); a = b * ans; txt = a + ' / ' + b; }
-        var opts = [ans]; while (opts.length < 4) { var o = ans + c.pick([-10, -3, -2, -1, 1, 2, 3, 10]); if (o >= 0 && opts.indexOf(o) < 0) opts.push(o); }
-        q = { txt: txt, ans: ans, opts: c.shuffle(opts) }; tmax = t = Math.max(3.2, 8 - L * 0.5); picked = -1;
+      function make() {      // v5.35: shared maker; level 7+ adds bigger tables and two-step sums (a bit more time for those)
+        var L = c.level, m = mathQ(L, function (n) { return Math.floor(Math.random() * n); });
+        q = { txt: m.txt, ans: m.ans, opts: c.shuffle(m.opts) }; tmax = t = Math.max(3.2, 8 - L * 0.5) + (m.two ? 2.5 : 0); picked = -1;
       }
       function answer(i) {
         if (wait > 0) return; picked = i; wait = 0.55;
@@ -9209,7 +9227,7 @@ var PCMini = (function () {
         draw: function (g) {
           g.fillStyle = '#1b1822'; g.fillRect(0, 0, W, H);
           var hitOk = wait > 0 && picked >= 0 && q.opts[picked] === q.ans;
-          if (!hitOk) { c.block(g, SKIN[Math.min(5, c.level - 1)], 40, 60, 240, 120); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(40, 60, 240, 120); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(40, 60, 240, 5); c.ctext(g, q.txt, W / 2, 100, q.txt.length > 7 ? 4 : 5, '#fff'); }
+          if (!hitOk) { c.block(g, SKIN[Math.min(5, c.level - 1)], 40, 60, 240, 120); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(40, 60, 240, 120); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(40, 60, 240, 5); c.ctext(g, q.txt, W / 2, 100, q.txt.length > 9 ? 3 : q.txt.length > 7 ? 4 : 5, '#fff'); }
           g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(40, 192, 240, 10); g.fillStyle = t / tmax < 0.3 ? '#ff7a6a' : '#ffd23b'; g.fillRect(40, 192, 240 * Math.max(0, t / tmax), 10);
           q.opts.forEach(function (o, i) {
             var x = BX + (i % 2) * (BW + 8), y = BY + Math.floor(i / 2) * (BH + 8), col = '#85858a';
@@ -12415,7 +12433,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.34.0';
+  var VERSION = '5.35.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
