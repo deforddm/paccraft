@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.68.0';
+  var VERSION = '5.69.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1436,6 +1436,8 @@
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    var ktt = (save.stats && save.stats.kartTT) || {};   // v5.69 Cart Kart Time Trial
+    if (Object.keys(ktt).length && window.PCCartKart) L.push('Cart Kart Time Trial records: ' + Object.keys(ktt).map(function (k) { return 'track ' + (+k + 1) + ' ' + PCCartKart.clock(ktt[k].total) + ' (best lap ' + PCCartKart.clock(ktt[k].lap) + ', ' + ktt[k].runs + ' runs)'; }).join(', '));
     var ce = save.chessEnd || { stars: {}, best: {} }, ceN = window.PCEndgame ? PCEndgame.DRILLS.length : 8;   // v5.66 Endgame School
     L.push('Endgame School: ' + Object.keys(ce.stars || {}).length + '/' + ceN + ' mates learned, stars ' + Object.keys(ce.stars || {}).reduce(function (t, k) { return t + ce.stars[k]; }, 0) + '/' + ceN * 3 + (Object.keys(ce.best || {}).length && window.PCEndgame ? ' (moves vs par: ' + Object.keys(ce.best).map(function (k) { return PCEndgame.DRILLS[k][0].toLowerCase() + ' ' + ce.best[k] + '/' + PCEndgame.DRILLS[k][2]; }).join(', ') + ')' : ''));
     L.push('Crate Push: ' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + ' levels solved, stars ' + Object.keys((save.cratePush && save.cratePush.stars) || {}).reduce(function (t, k) { return t + save.cratePush.stars[k]; }, 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length * 3 : 54));   // v5.62
