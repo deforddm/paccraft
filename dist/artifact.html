@@ -458,6 +458,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .vol-row input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }
 .vol-row .vol-num { width: 42px; text-align: right; font-family: var(--head); font-size: 12px; color: var(--muted); }
 .vol-row.off { opacity: 0.45; }
+.hub-search { display: block; width: 100%; margin: 10px 0 2px; padding: 10px 12px; font: 600 16px var(--body, sans-serif); color: #fff; background: #1b1622; border: 3px solid var(--line); border-radius: 8px; }
+.hub-search::placeholder { color: var(--muted); }
+.hub-tabs.dim { opacity: 0.4; }
 
 </style>
 <div id="app">
@@ -470,6 +473,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
       <div class="hub-top"><div class="hello-row"><canvas id="hub-pet" class="hub-pet" width="56" height="48" aria-label="Your wolf"></canvas><div class="hello" id="hub-hello">Hi, Max!</div></div><div class="hub-bank" id="hub-bank"></div></div>
       <button class="hub-level" id="hub-level" aria-label="Arcade level and quests"></button>
       <div class="cabinets hub-specials" id="hub-specials"></div>
+      <input class="hub-search" id="hub-search" type="search" placeholder="🔍 Find a game..." autocomplete="off" aria-label="Find a game">
       <div class="hub-tabs" id="hub-tabs"></div>
       <div class="cabinets" id="cabinets"></div>
       <div class="menu-row hub-row">
@@ -3827,6 +3831,11 @@ var PCCab = (function () {
     // drag / tap on the stage (for paddle games and tap-to-jump)
     var st = $('cab-stage'), spid = null;
     function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * view.w, y: (e.clientY - r.top) / r.height * view.h }; }
+    // v5.14 every finger also reports as a 'multi' event, so two-player games can track both thumbs
+    function multi(e, phase) { if (!cur || !cur.inst.input) return; var p = pt(e); cur.inst.input({ type: 'multi', id: e.pointerId, phase: phase, x: p.x, y: p.y }); }
+    st.addEventListener('pointerdown', function (e) { multi(e, 'down'); });
+    st.addEventListener('pointermove', function (e) { multi(e, 'move'); });
+    st.addEventListener('pointerup', function (e) { multi(e, 'up'); }); st.addEventListener('pointercancel', function (e) { multi(e, 'up'); });
     st.addEventListener('pointerdown', function (e) { if (!cur) return; spid = e.pointerId; try { st.setPointerCapture(spid); } catch (x) { } var p = pt(e); if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'down', x: p.x, y: p.y }); });
     st.addEventListener('pointermove', function (e) { if (!cur || e.pointerId !== spid) return; var p = pt(e); if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'move', x: p.x, y: p.y }); });
     function sEnd(e) { if (!cur || e.pointerId !== spid) return; spid = null; if (cur.inst.input) cur.inst.input({ type: 'touch', phase: 'up' }); }
@@ -7485,6 +7494,7 @@ var PCMini = (function () {
         if (e.type === 'dir') { c.dir = e.dir; c.dx = e.dx; c.dy = e.dy; if (e.dir >= 0 && game.dir && !c.done) game.dir(e.dir); }
         else if (e.type === 'a') { c.a = e.down; if (c.done) return; if (e.down && game.a) game.a(); if (!e.down && game.aUp) game.aUp(); }
         else if (e.type === 'b') { c.b = e.down; if (e.down && game.b && !c.done) game.b(); }
+        else if (e.type === 'multi') { if (game.multi && !c.done) game.multi(e.id, e.phase, e.x, e.y); }
         else if (e.type === 'touch') {
           if (e.phase === 'down') { c.touching = true; c.tx = e.x; c.ty = e.y; c.sx = e.x; c.sy = e.y; if (game.tap && !c.done) game.tap(e.x, e.y); }
           else if (e.phase === 'move') { var px = c.tx, py = c.ty; c.tx = e.x; c.ty = e.y; if (game.drag && !c.done) game.drag(e.x, e.y, px, py); }
@@ -10013,6 +10023,67 @@ var PCMini = (function () {
 })();
 
 
+/* Blockcade v5.14 — Pong Duel: two players on one phone, one at each end. First to 7 wins. */
+(function () {
+  'use strict';
+  var R = PCMini.reg;
+  R({
+    id: 'duel', name: 'Pong Duel', cat: 'action', medals: [150, 400, 900], music: 'meadow', lives: 0, noLevel: true,
+    blurb: '2 PLAYERS on one phone! Each player drags a plank at their end of the screen. First to 7 points wins.',
+    controls: { dpad: false, a: null, b: null },
+    pet: [18, 232],
+    thumb: function (g, w, h, tex, T) {
+      for (var y = 0; y < h; y += 16) for (var x = 0; x < w; x += 16) g.drawImage(tex.blocks[T.GRASS].top, x, y);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, 23, w, 2);
+      g.fillStyle = '#f7c936'; g.fillRect(24, 42, 18, 4); g.fillStyle = '#3f8fe0'; g.fillRect(18, 4, 18, 4); g.fillStyle = '#5ef0a8'; g.fillRect(36, 26, 6, 6);
+      PCTex.drawText(g, '2P', 46, 2, 1, '#fff', '#000');
+    },
+    make: function (c) {
+      var W = c.W, H = c.H, T = c.T, WIN = 7, PW = 60;
+      var p1 = W / 2, p2 = W / 2, s1 = 0, s2 = 0, hits = 0, rally = 0, best = 0, wait = 1.2, fingers = {};
+      var b = { x: W / 2, y: H / 2, vx: 0, vy: 0 }, Y1 = H - 40, Y2 = 52;
+      function serve(dir) { var a = c.rnd(-0.5, 0.5), s = 190; b.x = W / 2; b.y = H / 2; b.vx = Math.sin(a) * s; b.vy = dir * Math.cos(a) * s; wait = 1; rally = 0; }
+      function point(who) {
+        if (who === 1) s1++; else s2++; best = Math.max(best, rally);
+        c.fx('crystal'); c.say(who === 1 ? 'GOLD SCORES!' : 'BLUE SCORES!', s1 + ' - ' + s2, 1.1);
+        if (s1 >= WIN || s2 >= WIN) { c.fx('extralife'); c.end(true, (s1 > s2 ? 'GOLD' : 'BLUE') + ' WINS ' + Math.max(s1, s2) + ' - ' + Math.min(s1, s2) + '!'); return; }
+        serve(who === 1 ? -1 : 1);
+      }
+      serve(1);
+      function steer(x, y) { if (y > H / 2) p1 = x; else p2 = x; }
+      return {
+        multi: function (id, phase, x, y) { if (phase === 'up') { delete fingers[id]; return; } if (phase === 'down') fingers[id] = y > H / 2 ? 1 : 2; if (fingers[id] === 1) p1 = x; else if (fingers[id] === 2) p2 = x; },
+        lines: function () { return [['Gold player', s1], ['Blue player', s2], ['Longest rally', best]]; },
+        label: function () { return s1 + ' - ' + s2; },
+        update: function (dt) {
+          if (c.dir === 1) p1 -= 260 * dt; if (c.dir === 3) p1 += 260 * dt;     // keyboard moves the gold (bottom) plank
+          p1 = c.clamp(p1, PW / 2, W - PW / 2); p2 = c.clamp(p2, PW / 2, W - PW / 2);
+          if (wait > 0) { wait -= dt; return; }
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.x < 6) { b.x = 6; b.vx = Math.abs(b.vx); } if (b.x > W - 6) { b.x = W - 6; b.vx = -Math.abs(b.vx); }
+          if (b.vy > 0 && b.y >= Y1 - 5 && b.y <= Y1 + 8 && Math.abs(b.x - p1) < PW / 2 + 4) { b.vy = -Math.abs(b.vy) * 1.05; b.vx += (b.x - p1) * 4; b.y = Y1 - 5; hits++; rally++; c.add(10, p1, Y1 - 14, '#f7c936'); c.fx('bonk'); }
+          if (b.vy < 0 && b.y <= Y2 + 5 && b.y >= Y2 - 8 && Math.abs(b.x - p2) < PW / 2 + 4) { b.vy = Math.abs(b.vy) * 1.05; b.vx += (b.x - p2) * 4; b.y = Y2 + 5; hits++; rally++; c.add(10, p2, Y2 + 14, '#7ec8ff'); c.fx('hop'); }
+          b.vx = c.clamp(b.vx, -280, 280); b.vy = c.clamp(b.vy, -460, 460);
+          if (b.y < 24) point(1); else if (b.y > H + 6) point(2);
+        },
+        draw: function (g) {
+          c.fill(g, T.GRASS, 0, 0, W, H, 32); g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, W, H);
+          g.fillStyle = 'rgba(63,143,224,0.12)'; g.fillRect(0, 22, W, H / 2 - 22); g.fillStyle = 'rgba(247,201,54,0.10)'; g.fillRect(0, H / 2, W, H / 2);
+          g.fillStyle = 'rgba(255,255,255,0.3)'; for (var x = 4; x < W; x += 24) g.fillRect(x, H / 2 - 1, 12, 3);
+          // the blue player sits at the far end, so their score reads upside down for them
+          g.save(); g.translate(W / 2, H / 2 - 40); g.rotate(Math.PI); c.ctext(g, String(s2), 0, -14, 4, '#7ec8ff'); g.restore();
+          c.ctext(g, String(s1), W / 2, H / 2 + 26, 4, '#f7c936');
+          g.fillStyle = '#1b3a5c'; g.fillRect(p2 - PW / 2, Y2 - 5, PW, 10); g.fillStyle = '#3f8fe0'; g.fillRect(p2 - PW / 2 + 1, Y2 - 4, PW - 2, 8);
+          c.block(g, T.PLANKS, p1 - PW / 2, Y1, PW, 10); g.fillStyle = 'rgba(247,201,54,0.35)'; g.fillRect(p1 - PW / 2, Y1, PW, 3);
+          g.fillStyle = '#2f8a5a'; g.fillRect(b.x - 7, b.y - 7, 14, 14); g.fillStyle = '#5ef0a8'; g.fillRect(b.x - 6, b.y - 6, 12, 12); g.fillStyle = '#123'; g.fillRect(b.x - 4, b.y - 2, 2, 3); g.fillRect(b.x + 2, b.y - 2, 2, 3);
+          if (wait > 0 && s1 + s2 === 0) { c.ctext(g, 'BLUE: DRAG UP HERE', W / 2, 90, 1, '#7ec8ff'); c.ctext(g, 'GOLD: DRAG DOWN HERE', W / 2, H - 70, 1, '#f7c936'); }
+        }
+      };
+    }
+  });
+})();
+
+
 /* Blockcade v5.0 — the Boss Tower: ten floors, ten bosses, one hero with a pickaxe.
  * A special card above the arcade tabs (not one of the 48 cabinets). Pick a floor, fight its
  * boss with the joystick, SWING (A) and DASH (B). Every boss shows its attack first — a red
@@ -10867,7 +10938,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.13.0';
+  var VERSION = '5.14.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -11191,6 +11262,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       } }
   ];
   var thumbCache = {};
+  $('hub-search').addEventListener('input', function () { var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; });
   // v5.12 daily gift: a small ore chest on the first visit each day; a visit streak makes it bigger (tops out at day 7)
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function giftFor(day) { var c = { coal: 2 + day, iron: 1 + Math.floor(day / 2) }; if (day >= 3) c.gold = day >= 5 ? 2 : 1; if (day >= 7) c.diamond = 1; return c; }
@@ -11290,11 +11362,14 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       b.addEventListener('click', function () { A.play('click'); save.settings.hubTab = t[0]; persist(); var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; });
       tb.appendChild(b);
     });
-    var shown = all.filter(function (c) { return inTab(c, tab); });
+    var q = ($('hub-search').value || '').trim().toLowerCase();   // v5.14 search box: matches game names across every tab
+    var shown = all.filter(function (c) { return q ? c.name.toLowerCase().indexOf(q) >= 0 : inTab(c, tab); });
+    $('hub-tabs').classList.toggle('dim', !!q);
     if (tab === 'fav') shown.sort(function (a, b) { return save.faves.indexOf(a.id) - save.faves.indexOf(b.id); });
     if (tab === 'recent') shown.sort(function (a, b) { return recent.indexOf(a.id) - recent.indexOf(b.id); });
     shown.forEach(function (c) { box.appendChild(makeCard(c)); });
-    if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
+    if (!shown.length && q) { var nm = document.createElement('div'); nm.className = 'hub-empty'; nm.textContent = 'No games match "' + q + '".'; box.appendChild(nm); }
+    else if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
     dailyGift();
