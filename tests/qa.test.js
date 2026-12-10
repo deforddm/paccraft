@@ -14,4 +14,7 @@ ok(q({ hostname: 'deforddm.github.io', search: '?qaLevel=9' }) === 0, 'live site
 ok(q({ hostname: 'localhost.evil.com', search: '?qaLevel=9' }) === 0, 'look-alike host ignored');
 ok(q({ hostname: '', search: '?qaLevel=9' }) === 0 && q(null) === 0 && q({ hostname: 'localhost', search: '' }) === 0, 'no host / no param ignored');
 ok(q({ hostname: 'localhost', search: '?qaLevel=99' }) === 30 && q({ hostname: 'localhost', search: '?qaLevel=0' }) === 1, 'clamped 1..30');
-console.log(fails ? fails + ' FAILED' : 'qa hook tests passed'); process.exit(fails ? 1 : 0);
+const tb = PCMini.turbo;
+ok(tb('action', 9, false) === 1 && Math.abs(tb('action', 10, false) - 1.03) < 1e-9 && tb('action', 40, false) === 1.3, 'turbo starts after level 9 and caps at 30%');
+ok(tb('brain', 15, false) === 1 && tb('skill', 15, false) === 1 && tb('action', 15, true) === 1, 'turbo only for one-player action games');
+console.log(fails ? fails + ' FAILED' : 'qa hook and turbo tests passed'); process.exit(fails ? 1 : 0);
