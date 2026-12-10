@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.62.0';
+  var VERSION = '5.63.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -345,6 +345,25 @@
       { label: 'Open it!', cls: 'btn-green', fn: function () { Object.keys(gift).forEach(function (k) { save.ores[k] = (save.ores[k] || 0) + gift[k]; }); persist(true); A.play('extralife'); toast('Ores added to your bag!'); if (current === 'hub') { var st = document.querySelector('.hub-wrap').scrollTop; enterHub(); document.querySelector('.hub-wrap').scrollTop = st; } } }]);
   }
   window.PCDailyGift = giftFor;
+  // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
+  var WN_KEY = '5.63', WHATS_NEW = [
+    ['📦', 'Crate Push', 'Push crates onto gold plates - 18 brain-bending levels!', 'crate'],
+    ['♟', 'Puzzle Rush', 'How many checkmates can you find in 3 minutes?', 'chessrush'],
+    ['🧱', 'Block Stack Sprint', 'Race to clear 40 lines - plus HOLD and a 3-piece preview', 'stack'],
+    ['🔥', 'Marathon Hard', '8 games, 45 seconds each, starting at level 8', 'marhard'],
+    ['⏱', 'Chess clocks', 'Play Rumble with a 5 or 10 minute clock', 'chess']
+  ];
+  var wnTries = 0;
+  function whatsNew() {
+    var due = PCQuest.whatsNewDue ? PCQuest.whatsNewDue(WN_KEY) : null; if (!due) return;
+    if (due === 'silent') { save.stats.seenVersion = WN_KEY; persist(true); return; }
+    if (!$('modal').hidden || current !== 'hub' || save.stats.giftDay !== today()) { if (wnTries++ < 40) setTimeout(whatsNew, 1500); return; }   // after the daily gift, never on top of another pop-up
+    save.stats.seenVersion = WN_KEY; persist(true);
+    var go = function (id) { return function () { if (id === 'marhard') PCQuest.marathonStart(true); else PCCab.start(id); }; };
+    modal('✨ What\'s new in Blockcade', '', WHATS_NEW.map(function (w) { return { label: w[0] + ' ' + w[1], cls: 'btn-sm', fn: go(w[3]) }; }).concat([{ label: 'Cool!', cls: 'btn-green btn-sm' }]));
+    $('modal-btns').classList.add('wn-btns'); var mo = new MutationObserver(function () { if ($('modal').hidden) { $('modal-btns').classList.remove('wn-btns'); mo.disconnect(); } }); mo.observe($('modal'), { attributes: true, attributeFilter: ['hidden'] });
+    $('modal-text').innerHTML = WHATS_NEW.map(function (w) { return '<div class="wn-row"><b>' + w[0] + ' ' + w[1] + '</b><br><small>' + w[2] + '</small></div>'; }).join('');
+  }
   function enterHub() {
     $('hub-hello').textContent = 'Hi, ' + (save.name || 'Max') + '!';
     PCQuest.welcome();   // first visit after the v3.0 update: medals for old high scores + a hello
@@ -455,7 +474,7 @@
     else if (!shown.length && (tab === 'fav' || tab === 'recent')) { var em = document.createElement('div'); em.className = 'hub-empty'; em.textContent = tab === 'fav' ? 'No faves yet! Tap the ☆ on any game to pin it here.' : 'Games you play show up here, newest first.'; box.appendChild(em); }
     var hi = document.querySelector('#hub-hero .ico'); if (hi) hi.style.backgroundImage = 'url(' + PCTex.dataURL(PCTex.hero(save.look).down[0], 4) + ')';
     hubPet = PCPet.make(save.look, function (n) { A.play(n); });
-    dailyGift();
+    dailyGift(); whatsNew();
     if (!save.stats.saw55 && PCQuest.level() >= 5) { save.stats.saw55 = 1; persist(); setTimeout(function () { toast('New pets! The Cat' + (PCQuest.level() >= 9 ? ' and the Parrot are' : ' is') + ' waiting on the Hero screen.', 4000); }, 700); }
     if (!hubPetRaf) { hubPetLast = performance.now(); hubPetRaf = requestAnimationFrame(hubPetLoop); }
   }
