@@ -70,12 +70,13 @@
       function sight(ax, ay, bx, by) { var n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (var i = 1; i < n; i++) if (wall(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; }
       function think(dt) {      // Rumble drives the blue tank: aim and fire when it can see gold, otherwise roam toward gold
         var me = tanks[1], you = tanks[0]; ai.t -= dt;
-        var see = sight(me.x, me.y, you.x, you.y), aim = Math.atan2(you.y - me.y, you.x - me.x);
+        var hard = PCDuelMode.isHard('tankduel'); me.slow = hard ? 1 : 0.62;
+        var see = sight(me.x, me.y, you.x, you.y), aim = Math.atan2(you.y - me.y, you.x - me.x) + (hard ? 0 : ai.miss || 0);
         if (see) {
           me.want = aim; me.drive = Math.hypot(you.x - me.x, you.y - me.y) > 90 ? 'ai' : null;
           var d = aim - me.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
           if (!me.drive) me.a += c.clamp(d, -5 * dt, 5 * dt);
-          if (Math.abs(d) < 0.12 && ai.t <= 0) { fire(me); ai.t = 0.9 - Math.min(0.4, score[0] * 0.08); }
+          if (Math.abs(d) < 0.12 && ai.t <= 0) { fire(me); ai.t = hard ? 0.9 - Math.min(0.4, score[0] * 0.08) : 1.9 + Math.random(); ai.miss = c.rnd(-0.3, 0.3); }
         } else {
           if (ai.wander <= 0 || ai.stuck > 0.6) { me.want = aim + c.rnd(-1.4, 1.4); ai.wander = c.rnd(0.8, 1.6); ai.stuck = 0; }
           ai.wander -= dt; me.drive = 'ai';
@@ -102,7 +103,7 @@
           var dx = x - f.sx, dy = y - f.sy;
           if (Math.hypot(dx, dy) > 10) { f.moved = true; t.drive = id; t.want = Math.atan2(dy, dx); }
         },
-        a: function () { if (!mode) { mode = PCDuelMode.last.tankduel = 1; wait = 1; return; } fire(tanks[0]); },
+        a: function () { if (!mode) { mode = PCDuelMode.easy1P('tankduel'); wait = 1; return; } fire(tanks[0]); },
         lines: function () { return [[mode === 1 ? 'You' : 'Gold player', score[0]], [mode === 1 ? 'Rumble' : 'Blue player', score[1]], ['Shots fired', fired]]; },
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
@@ -116,7 +117,7 @@
             var d = t.want - t.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
             var turn = 7 * dt; t.a += Math.abs(d) < turn ? d : Math.sign(d) * turn;
             if (Math.abs(d) < 1.2) {
-              var nx = t.x + Math.cos(t.a) * SPEED * dt, ny = t.y + Math.sin(t.a) * SPEED * dt;
+              var sp = SPEED * (t.slow || 1), nx = t.x + Math.cos(t.a) * sp * dt, ny = t.y + Math.sin(t.a) * sp * dt;
               if (!hitsWall(nx, t.y, RAD)) t.x = nx;
               if (!hitsWall(t.x, ny, RAD)) t.y = ny;
             }

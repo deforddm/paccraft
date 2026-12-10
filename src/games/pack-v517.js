@@ -38,9 +38,10 @@
         var me = K[1], you = K[0], dx = you.x - me.x; if (Math.abs(dx) > W / 2) dx = -dx;
         var above = me.y < you.y - 10, ty = you.y - (above ? 6 : 40);
         me.steer = Math.abs(dx) < 10 ? 0 : dx > 0 ? 1 : -1;
+        if (!PCDuelMode.isHard('joust2') && Math.sin(c.time * 1.3) > 0.8) me.steer = 0;     // easy Rumble daydreams now and then
         if (!above && Math.abs(dx) < 40 && me.y < you.y + 30) me.steer = dx > 0 ? -1 : 1;    // too low and close: back off and climb
         aiT -= dt;
-        if (aiT <= 0 && ((me.y > ty && me.vy > -40) || me.y > LAVA - 60)) { flap(me, 190); aiT = 0.26 - Math.min(0.08, score[0] * 0.02) + Math.random() * 0.12; }
+        if ((aiT <= 0 && me.y > ty && me.vy > -40) || (me.y > LAVA - 60 && me.vy > 0)) { flap(me, 190); aiT = PCDuelMode.isHard('joust2') ? 0.26 - Math.min(0.08, score[0] * 0.02) + Math.random() * 0.12 : 0.36 + Math.random() * 0.22; }
       }
       function point(who, why) {
         score[who]++; if (who === 0 || mode === 2) c.add(100, W / 2, H / 2 - 40, COLS[who]);   // Rumble's points don't count toward your score c.fx('crystal'); c.buzz([25, 30, 25]);
@@ -64,7 +65,7 @@
         label: function () { return score[0] + ' - ' + score[1]; },
         update: function (dt) {
           if (c.dir === 1 || c.dir === 3) K[0].steer = c.dir === 1 ? -1 : 1;           // keyboard drives gold
-          if (!mode) { if (c.a) { mode = PCDuelMode.last.joust2 = 1; wait = 1; } return; }
+          if (!mode) { if (c.a) { mode = PCDuelMode.easy1P('joust2'); wait = 1; } return; }
           if (wait > 0) { wait -= dt; return; }
           if (mode === 1) think(dt);
           for (var i = 0; i < 2; i++) {

@@ -5,16 +5,27 @@
   // v5.20 shared "1 PLAYER vs RUMBLE / 2 PLAYERS" chooser shown at the start of a duel match
   window.PCDuelMode = {
     last: {},     // v5.21: the choice per game is kept for Play Again and cleared when you go back to the arcade (cab.js quit)
+    hard: {},     // v5.22: true when the 1-player game is against full-power Rumble, false for the easy Rumble
     start: function (id) { return this.last[id] || 0; },
-    btns: function (W, H) { return [{ y: H / 2 - 74, h: 58, t: '1 PLAYER', s: 'VS RUMBLE', m: 1, col: '#f7c936' }, { y: H / 2 + 12, h: 58, t: '2 PLAYERS', s: 'ON ONE PHONE', m: 2, col: '#7ec8ff' }]; },
-    pick: function (c, x, y, id) { var m = 0; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) m = b.m; }); if (m) { c.fx('click'); if (id) this.last[id] = m; } return m; },
+    isHard: function (id) { return !!this.hard[id]; },
+    easy1P: function (id) { this.last[id] = 1; this.hard[id] = false; return 1; },     // keyboard A on the card = easy 1 player
+    btns: function (W, H) { return [
+      { y: H / 2 - 96, h: 50, t: '1 PLAYER EASY', s: 'VS A SLEEPY RUMBLE', m: 1, hard: false, col: '#7dff8a' },
+      { y: H / 2 - 36, h: 50, t: '1 PLAYER HARD', s: 'VS RUMBLE AT FULL POWER', m: 1, hard: true, col: '#f7c936' },
+      { y: H / 2 + 34, h: 50, t: '2 PLAYERS', s: 'ON ONE PHONE', m: 2, hard: false, col: '#7ec8ff' }]; },
+    pick: function (c, x, y, id) {
+      var hit = null; this.btns(c.W, c.H).forEach(function (b) { if (y >= b.y && y <= b.y + b.h && x > 24 && x < c.W - 24) hit = b; });
+      if (!hit) return 0;
+      c.fx('click'); if (id) { this.last[id] = hit.m; this.hard[id] = hit.hard; }
+      return hit.m;
+    },
     draw: function (c, g) {
       var W = c.W, H = c.H; g.fillStyle = 'rgba(10,6,16,0.72)'; g.fillRect(0, 0, W, H);
-      c.ctext(g, 'WHO IS PLAYING?', W / 2, H / 2 - 110, 2, '#fff');
+      c.ctext(g, 'WHO IS PLAYING?', W / 2, H / 2 - 130, 2, '#fff');
       this.btns(W, H).forEach(function (b) {
         g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, b.h); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, b.h - 6);
         g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + b.h - 12, W - 54, 9);
-        c.ctext(g, b.t, W / 2, b.y + 12, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 36, 1, '#1a1420');
+        c.ctext(g, b.t, W / 2, b.y + 9, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 31, 1, '#1a1420');
       });
     }
   };
@@ -49,9 +60,9 @@
         label: function () { return s1 + ' - ' + s2; },
         update: function (dt) {
           if (c.dir === 1) p1 -= 260 * dt; if (c.dir === 3) p1 += 260 * dt;     // keyboard moves the gold (bottom) plank
-          if (!mode) { if (c.a) mode = PCDuelMode.last.duel = 1; return; }
+          if (!mode) { if (c.a) mode = PCDuelMode.easy1P('duel'); return; }
           if (mode === 1) {     // Rumble follows the ball on its way up, with a little wobble so it can be beaten
-            var tgt = b.vy < 0 ? b.x + aiErr : W / 2, sp = 150 + Math.min(80, (s1 + s2) * 8);
+            var hard = PCDuelMode.isHard('duel'), tgt = b.vy < 0 ? b.x + aiErr * (hard ? 1 : 1.8) : W / 2, sp = hard ? 150 + Math.min(80, (s1 + s2) * 8) : 92 + Math.min(30, (s1 + s2) * 3);
             p2 += c.clamp(tgt - p2, -sp * dt, sp * dt);
           }
           p1 = c.clamp(p1, PW / 2, W - PW / 2); p2 = c.clamp(p2, PW / 2, W - PW / 2);
