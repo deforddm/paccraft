@@ -122,8 +122,40 @@
     for (var i = 0; i < ms.length; i++) { var v = -negamax(make(st, ms[i]), depth - 1, -beta, -alpha, ply + 1); if (v >= beta) return beta; if (v > alpha) alpha = v; }
     return alpha;
   }
-  // level 0 = easy (1 ply, noisy), 1 = medium (2 ply), 2 = hard (3 ply + capture tail)
+  // v5.26 Expert: iterative deepening (depth 1, 2, 3...) until the time cap; an unfinished depth is thrown away
+  var deadline = 0;
+  function negamaxT(st, depth, alpha, beta, ply) {
+    if ((++nodes & 255) === 0 && Date.now() > deadline) throw 'time';
+    var ms = legal(st);
+    if (!ms.length) return inCheck(st) ? -100000 + ply : 0;
+    if (st.half >= 100) return 0;
+    if (depth <= 0) return quiesce(st, alpha, beta, 4);
+    order(ms);
+    for (var i = 0; i < ms.length; i++) { var v = -negamaxT(make(st, ms[i]), depth - 1, -beta, -alpha, ply + 1); if (v >= beta) return beta; if (v > alpha) alpha = v; }
+    return alpha;
+  }
+  function bestTimed(st, maxDepth, ms) {
+    var moves = order(legal(st)); if (!moves.length) return null;
+    var t0 = Date.now(), top = moves[0], reached = 0; deadline = t0 + ms; nodes = 0;
+    for (var d = 1; d <= maxDepth; d++) {
+      var bestM = null, bestV = -1e9, scored = [];
+      try {
+        for (var i = 0; i < moves.length; i++) {
+          var v = -negamaxT(make(st, moves[i]), d - 1, -1e9, -bestV, 1);
+          scored.push([v, moves[i]]); if (v > bestV) { bestV = v; bestM = moves[i]; }
+        }
+      } catch (e) { if (e !== 'time') throw e; break; }
+      top = bestM; reached = d;
+      if (bestV > 90000) break;                                   // found a forced mate
+      scored.sort(function (a, b) { return b[0] - a[0]; }); moves = scored.map(function (x) { return x[1]; });   // best line first next time
+      if (Date.now() - t0 > ms * 0.45) break;                     // the next depth would not finish in time
+    }
+    bestTimed.depth = reached;
+    return top;
+  }
+  // level 0 = easy (1 ply, noisy), 1 = medium (2 ply), 2 = hard (3 ply + capture tail), 3 = expert (deepening, 2 s)
   function best(st, level) {
+    if (level >= 3) return bestTimed(st, 6, 2000);
     var ms = order(legal(st)); if (!ms.length) return null;
     var depth = [1, 2, 3][level] || 1, noise = [90, 25, 0][level], top = null, topV = -1e9;
     nodes = 0;
@@ -135,7 +167,7 @@
     }
     return top;
   }
-  var engine = { start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, evaluate: evaluate, nodes: function () { return nodes; } };
+  var engine = { start: start, legal: legal, make: make, perft: perft, status: status, inCheck: inCheck, best: best, bestTimed: bestTimed, depthReached: function () { return bestTimed.depth || 0; }, evaluate: evaluate, nodes: function () { return nodes; } };
   if (typeof window !== 'undefined') window.PCChess = engine;
   if (typeof PCMini === 'undefined' || !PCMini.reg) return;
 
@@ -145,8 +177,8 @@
     r: ['..#.##.#..', '..######..', '..######..', '...####...', '...####...', '...####...', '...####...', '..######..', '.########.', '.########.'],
     n: ['...###....', '..#####...', '.##.####..', '.#######..', '....####..', '...####...', '...####...', '..#####...', '.#######..', '.#######..'],
     b: ['....##....', '...#.##...', '...##.#...', '..######..', '..######..', '...####...', '....##....', '...####...', '..######..', '..######..'],
-    q: ['.#..##..#.', '.##.##.##.', '.########.', '..######..', '...####...', '...####...', '...####...', '..######..', '.########.', '.########.'],
-    k: ['....##....', '...####...', '....##....', '..######..', '..######..', '...####...', '...####...', '...####...', '..######..', '.########.']
+    q: ['#..#..#..#', '##.####.##', '.########.', '..######..', '...#..#...', '...####...', '...####...', '..######..', '.########.', '.########.'],
+    k: ['....##....', '..######..', '....##....', '..######..', '.########.', '..######..', '...####...', '...####...', '..######..', '.########.']
   };
   var SPR = {};
   function sprite(p) {
@@ -157,112 +189,154 @@
     for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) if (a[y][x] === '#') { g.fillStyle = (y < 2 || (a[y][x - 1] !== '#')) ? light : body; g.fillRect(x + 1, y + 1, 1, 1); }
     SPR[p] = cv; return cv;
   }
-  var LV = ['EASY', 'MEDIUM', 'HARD'];
-  function btns(W, H) {
-    return [{ y: 120, t: '1 PLAYER EASY', s: 'RUMBLE IS STILL LEARNING', m: 1, lv: 0, col: '#7dff8a' }, { y: 176, t: '1 PLAYER MEDIUM', s: 'RUMBLE THINKS AHEAD', m: 1, lv: 1, col: '#f7c936' },
-      { y: 232, t: '1 PLAYER HARD', s: 'RUMBLE AT FULL POWER', m: 1, lv: 2, col: '#ff8a5a' }, { y: 300, t: '2 PLAYERS', s: 'PASS THE PHONE', m: 2, lv: 0, col: '#7ec8ff' }];
+  var LV = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'];
+  var VALUE_ORDER = 'qrbnp';
+  function btns() {
+    return [{ y: 96, t: '1 PLAYER EASY', s: 'RUMBLE IS STILL LEARNING', m: 1, lv: 0, col: '#7dff8a' }, { y: 142, t: '1 PLAYER MEDIUM', s: 'RUMBLE THINKS AHEAD', m: 1, lv: 1, col: '#f7c936' },
+      { y: 188, t: '1 PLAYER HARD', s: 'RUMBLE AT FULL POWER', m: 1, lv: 2, col: '#ff8a5a' }, { y: 234, t: '1 PLAYER EXPERT', s: 'RUMBLE THINKS FOR 2 SECONDS', m: 1, lv: 3, col: '#ff5a8a' },
+      { y: 292, t: '2 PLAYERS', s: 'PASS THE PHONE', m: 2, lv: 0, col: '#7ec8ff' }];
   }
-  R();
-  function R() {
-    PCMini.reg({
-      id: 'chess', name: 'Block Chess', cat: 'brain', medals: [400, 1100, 1700], music: 'meadow', lives: 0, noLevel: true,
-      w: 320, h: 420,
-      blurb: 'Real chess with block pieces! Play Rumble on Easy, Medium or Hard, or pass the phone to a friend. Tap a piece, then tap where it goes.',
-      controls: { dpad: false, a: null, b: null },
-      pet: [18, 418],
-      thumb: function (g, w, h) {
-        for (var y = 0; y < 4; y++) for (var x = 0; x < 6; x++) { g.fillStyle = (x + y) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(2 + x * 10, 4 + y * 10, 10, 10); }
-        g.imageSmoothingEnabled = false; g.drawImage(sprite('k'), 12, 4, 11, 11); g.drawImage(sprite('Q'), 32, 24, 11, 11); g.drawImage(sprite('N'), 42, 24, 11, 11); g.drawImage(sprite('r'), 2, 4, 11, 11);
-      },
-      make: function (c) {
-        var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess;
-        var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
-        var think = 0, played = 0, caps = [0, 0], over = false, msgT = 0, hist = [];
-        function name(s) { return s === 'w' ? (mode === 1 ? 'YOU' : 'GOLD') : (mode === 1 ? 'RUMBLE' : 'PURPLE'); }
-        function finish(res, loser) {
-          over = true;
-          var winner = loser === 'w' ? 'b' : 'w';
-          if (res === 'mate') {
-            c.fx(winner === 'w' || mode === 2 ? 'extralife' : 'death');
-            if (mode === 1 && winner === 'w') { c.add(500 * (lv + 1), W / 2, H / 2, '#ffe680'); c.ore('diamond', W / 2, H / 2 - 30); }
-            c.end(mode === 1 ? winner === 'w' : true, 'CHECKMATE! ' + name(winner) + (mode === 1 && winner === 'w' ? ' WIN!' : ' WINS!'), [['Level', mode === 1 ? LV[lv] : '2 players']], { winner: winner === 'w' ? 0 : 1 });
-          } else {
-            if (mode === 1) c.add(150 * (lv + 1), W / 2, H / 2, '#7ec8ff');
-            c.end(false, 'DRAW - ' + ({ stalemate: 'STALEMATE', fifty: '50 MOVE RULE', material: 'NOT ENOUGH PIECES' })[res], [['Level', mode === 1 ? LV[lv] : '2 players']]);
-          }
+  PCMini.reg({
+    id: 'chess', name: 'Block Chess', cat: 'brain', medals: [400, 1100, 1700], music: 'meadow', lives: 0, noLevel: true,
+    w: 320, h: 420,
+    blurb: 'Real chess with block pieces! Play Rumble from Easy to Expert, as gold or purple, or pass the phone to a friend. Tap a piece, then tap where it goes.',
+    controls: { dpad: false, a: null, b: null },
+    pet: [18, 418],
+    thumb: function (g, w, h) {
+      for (var y = 0; y < 4; y++) for (var x = 0; x < 6; x++) { g.fillStyle = (x + y) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(2 + x * 10, 4 + y * 10, 10, 10); }
+      g.imageSmoothingEnabled = false; g.drawImage(sprite('k'), 12, 4, 11, 11); g.drawImage(sprite('Q'), 32, 24, 11, 11); g.drawImage(sprite('N'), 42, 24, 11, 11); g.drawImage(sprite('r'), 2, 4, 11, 11);
+    },
+    make: function (c) {
+      var W = c.W, H = c.H, CS = 38, OX = 8, OY = 64, E = window.PCChess;
+      var DM = window.PCDuelMode, st = E.start(), moves = E.legal(st), sel = -1, last = null, mode = DM ? DM.start('chess') : 0, lv = DM && DM.hard.chess != null ? +DM.hard.chess : 0;
+      var me = DM && DM.hard.chessSide === 'b' ? 'b' : 'w';       // v5.26: the side the player takes against Rumble
+      var think = 0, played = 0, caps = [0, 0], over = false, hist = [], promoPick = null;
+      var flip = function () { return mode === 1 && me === 'b'; };   // the player's pieces are always at the bottom
+      function vs(s) { return flip() ? 63 - s : s; }                 // board square <-> screen square
+      function name(sd) { return mode === 1 ? (sd === me ? 'YOU' : 'RUMBLE') : (sd === 'w' ? 'GOLD' : 'PURPLE'); }
+      function begin() { if (mode === 1 && me === 'b') think = 0.6; }
+      if (mode) begin();
+      function finish(res, loser) {
+        over = true;
+        var winner = loser === 'w' ? 'b' : 'w', youWin = mode === 1 && winner === me;
+        if (res === 'mate') {
+          c.fx(youWin || mode === 2 ? 'extralife' : 'death');
+          if (youWin) { c.add(500 * (lv + 1), W / 2, H / 2, '#ffe680'); c.ore('diamond', W / 2, H / 2 - 30); }
+          c.end(mode === 1 ? youWin : true, 'CHECKMATE! ' + name(winner) + (youWin ? ' WIN!' : ' WINS!'), [['Level', mode === 1 ? LV[lv] + (me === 'b' ? ' AS PURPLE' : '') : '2 players']], { winner: winner === 'w' ? 0 : 1 });
+        } else {
+          if (mode === 1) c.add(150 * (lv + 1), W / 2, H / 2, '#7ec8ff');
+          c.end(false, 'DRAW - ' + ({ stalemate: 'STALEMATE', fifty: '50 MOVE RULE', material: 'NOT ENOUGH PIECES' })[res], [['Level', mode === 1 ? LV[lv] : '2 players']]);
         }
-        function play(m) {
-          hist.push(st);
-          var who = st.turn; st = E.make(st, m); last = m; sel = -1; played++;
-          if (m.cap) { caps[who === 'w' ? 0 : 1]++; c.fx('bonk'); c.K.burst(OX + (m.to & 7) * CS + 19, OY + (m.to >> 3) * CS + 19, who === 'w' ? '#ffe680' : '#c9a0ff', 10, 150); if (who === 'w' && mode === 1) c.add(Math.round({ p: 10, n: 30, b: 30, r: 50, q: 90 }[m.cap.toLowerCase()] * (lv + 1)), OX + (m.to & 7) * CS + 19, OY + (m.to >> 3) * CS, '#ffe680'); }
-          else c.fx(m.castle ? 'place' : 'click');
-          if (m.promo) { c.say('PROMOTED!', null, 0.9); c.fx('extralife'); }
-          moves = E.legal(st);
-          var res = E.status(st);
-          if (res) { finish(res, st.turn); return; }
-          if (E.inCheck(st)) { c.say('CHECK!', null, 0.9); c.buzz([20, 30, 20]); }
-          if (mode === 1 && st.turn === 'b') think = 0.45;
-        }
-        function sqAt(x, y) { var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); return cx >= 0 && cx < 8 && cy >= 0 && cy < 8 ? cy * 8 + cx : -1; }
-        function tapBoard(x, y) {
-          if (over || (mode === 1 && st.turn !== 'w') || think > 0) return;
-          var s = sqAt(x, y);
-          // the UNDO button (1 player only): takes back your last move and Rumble's reply
-          if (mode === 1 && y > OY + 8 * CS + 8 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); return; }
-          if (s < 0) { sel = -1; return; }
-          if (sel >= 0) {
-            var pick = moves.filter(function (m) { return m.from === sel && m.to === s; });
-            if (pick.length) { play(pick.filter(function (m) { return !m.promo || m.promo.toLowerCase() === 'q'; })[0] || pick[0]); return; }   // pawns always promote to a queen
-          }
-          if (moves.some(function (m) { return m.from === s; })) { sel = s; c.fx('click'); } else { if (st.b[s]) c.fx('nope'); sel = -1; }
-        }
-        return {
-          tap: function (x, y) {
-            if (!mode) {
-              var hit = null; btns(W, H).forEach(function (b) { if (y >= b.y && y <= b.y + 46 && x > 24 && x < W - 24) hit = b; });
-              if (hit) { mode = hit.m; lv = hit.lv; if (DM) { DM.last.chess = mode; DM.hard.chess = lv; } c.fx('click'); }
-              return;
-            }
-            tapBoard(x, y);
-          },
-          a: function () { if (!mode) { mode = 1; lv = 0; if (DM) { DM.last.chess = 1; DM.hard.chess = 0; } } },
-          lines: function () { return [['Moves', played], [mode === 1 ? 'Pieces you took' : 'Gold took', caps[0]], [mode === 1 ? 'Pieces Rumble took' : 'Purple took', caps[1]]]; },
-          label: function () { return mode === 1 ? 'VS ' + LV[lv] : mode === 2 ? '2 PLAYERS' : ''; },
-          update: function (dt) {
-            if (!mode || over) return;
-            if (think > 0) { think -= dt; if (think <= 0 && mode === 1 && st.turn === 'b') { var m = E.best(st, lv); if (m) { if (m.promo && m.promo !== 'q') m = moves.filter(function (x) { return x.from === m.from && x.to === m.to && x.promo === 'q'; })[0] || m; play(m); } } }
-          },
-          draw: function (g) {
-            g.fillStyle = '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
-            if (!mode) {
-              c.ctext(g, 'BLOCK CHESS', W / 2, 56, 3, '#ffe680'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 92, 2, '#fff');
-              btns(W, H).forEach(function (b) { g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, 46); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, 40); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + 34, W - 54, 9); c.ctext(g, b.t, W / 2, b.y + 8, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 28, 1, '#1a1420'); });
-              return;
-            }
-            var chk = E.inCheck(st) ? (function () { for (var i = 0; i < 64; i++) if (st.b[i] === (st.turn === 'w' ? 'K' : 'k')) return i; })() : -1;
-            for (var s = 0; s < 64; s++) {
-              var x = OX + (s & 7) * CS, y = OY + (s >> 3) * CS;
-              g.fillStyle = ((s & 7) + (s >> 3)) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(x, y, CS, CS);
-              if (last && (s === last.from || s === last.to)) { g.fillStyle = 'rgba(255,230,128,0.35)'; g.fillRect(x, y, CS, CS); }
-              if (s === chk) { g.fillStyle = 'rgba(255,60,60,0.55)'; g.fillRect(x, y, CS, CS); }
-              if (s === sel) { g.strokeStyle = '#7dff8a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, CS - 3, CS - 3); }
-              if (st.b[s]) g.drawImage(sprite(st.b[s]), x + 1, y + 1, CS - 2, CS - 2);
-            }
-            if (sel >= 0) moves.forEach(function (m) {
-              if (m.from !== sel) return; var x2 = OX + (m.to & 7) * CS, y2 = OY + (m.to >> 3) * CS;
-              g.fillStyle = m.cap ? 'rgba(255,90,60,0.55)' : 'rgba(125,255,138,0.6)';
-              if (m.cap) { g.fillRect(x2, y2, CS, 4); g.fillRect(x2, y2 + CS - 4, CS, 4); g.fillRect(x2, y2, 4, CS); g.fillRect(x2 + CS - 4, y2, 4, CS); } else g.fillRect(x2 + 14, y2 + 14, 10, 10);
-            });
-            g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
-            var turnTxt = over ? '' : mode === 2 ? (st.turn === 'w' ? 'GOLD' : 'PURPLE') + ' TO MOVE' : st.turn === 'w' ? 'YOUR MOVE' : 'RUMBLE IS THINKING...';
-            c.text(g, turnTxt, 8, 34, 2, st.turn === 'w' ? '#ffe680' : '#c9a0ff');
-            if (mode === 1) c.mon(g, 'rumble', W - 34, 26, 24, st.turn === 'b' ? 2 : 1);
-            var by = OY + 8 * CS + 12;
-            c.text(g, 'TAP A PIECE - THEN A GREEN SQUARE', 8, by, 1, '#bbb');
-            if (mode === 1 && hist.length >= 2 && !over) { g.fillStyle = '#3a2f48'; g.fillRect(W - 96, by - 4, 88, 22); c.ctext(g, 'UNDO', W - 52, by + 1, 2, '#fff'); }
-          }
-        };
       }
-    });
-  }
+      function play(m) {
+        hist.push(st);
+        var who = st.turn, vt = vs(m.to); st = E.make(st, m); last = m; sel = -1; played++;
+        if (m.cap) {
+          caps[who === 'w' ? 0 : 1]++; c.fx('bonk'); c.K.burst(OX + (vt & 7) * CS + 19, OY + (vt >> 3) * CS + 19, who === 'w' ? '#ffe680' : '#c9a0ff', 10, 150);
+          if (mode === 1 && who === me) c.add(Math.round({ p: 10, n: 30, b: 30, r: 50, q: 90 }[m.cap.toLowerCase()] * (lv + 1)), OX + (vt & 7) * CS + 19, OY + (vt >> 3) * CS, '#ffe680');
+        } else c.fx(m.castle ? 'place' : 'click');
+        if (m.promo) { c.say('PROMOTED!', null, 0.9); c.fx('extralife'); }
+        moves = E.legal(st);
+        var res = E.status(st);
+        if (res) { finish(res, st.turn); return; }
+        if (E.inCheck(st)) { c.say('CHECK!', null, 0.9); c.buzz([20, 30, 20]); }
+        if (mode === 1 && st.turn !== me) think = 0.45;
+      }
+      function sqAt(x, y) { var cx = Math.floor((x - OX) / CS), cy = Math.floor((y - OY) / CS); return cx >= 0 && cx < 8 && cy >= 0 && cy < 8 ? vs(cy * 8 + cx) : -1; }
+      var undoY = OY + 8 * CS + 6;
+      function tapBoard(x, y) {
+        if (over || (mode === 1 && st.turn !== me) || think > 0) return;
+        if (promoPick) {                                    // v5.26 promotion picker: four pieces in a row across the middle
+          var i = Math.floor((x - (W / 2 - 2 * 46)) / 46);
+          if (y > H / 2 - 30 && y < H / 2 + 30 && i >= 0 && i < 4) { var want = VALUE_ORDER[i]; var m = promoPick.filter(function (mv) { return mv.promo.toLowerCase() === want; })[0]; promoPick = null; if (m) play(m); }
+          else promoPick = null;
+          return;
+        }
+        if (mode === 1 && y > undoY - 2 && y < undoY + 22 && x > W - 96 && hist.length >= 2) { st = hist[hist.length - 2]; hist.length -= 2; moves = E.legal(st); last = null; sel = -1; c.fx('click'); return; }
+        var s = sqAt(x, y);
+        if (s < 0) { sel = -1; return; }
+        if (sel >= 0) {
+          var pick = moves.filter(function (m) { return m.from === sel && m.to === s; });
+          if (pick.length > 1) { promoPick = pick; c.fx('click'); return; }
+          if (pick.length) { play(pick[0]); return; }
+        }
+        if (moves.some(function (m) { return m.from === s; })) { sel = s; c.fx('click'); } else { if (st.b[s]) c.fx('nope'); sel = -1; }
+      }
+      // pieces each side has taken, from what is missing on the board (a promoted pawn can make this off by one; fine for a tray)
+      function taken() {
+        var start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, have = { P: 0, N: 0, B: 0, R: 0, Q: 0, p: 0, n: 0, b: 0, r: 0, q: 0 }, out = { w: [], b: [] };
+        st.b.forEach(function (p) { if (p && have[p] != null) have[p]++; });
+        VALUE_ORDER.split('').forEach(function (t) {
+          for (var k = have[t]; k < start[t]; k++) out.w.push(t);                       // black pieces gold has taken
+          for (var j = have[t.toUpperCase()]; j < start[t]; j++) out.b.push(t.toUpperCase());
+        });
+        return out;
+      }
+      var chooseSide = function (y) { return y >= 352 && y <= 384; };
+      return {
+        tap: function (x, y) {
+          if (!mode) {
+            if (chooseSide(y)) { me = me === 'w' ? 'b' : 'w'; if (DM) DM.hard.chessSide = me; c.fx('click'); return; }
+            var hit = null; btns().forEach(function (b) { if (y >= b.y && y <= b.y + 40 && x > 24 && x < W - 24) hit = b; });
+            if (hit) { mode = hit.m; lv = hit.lv; if (DM) { DM.last.chess = mode; DM.hard.chess = lv; DM.hard.chessSide = me; } c.fx('click'); begin(); }
+            return;
+          }
+          tapBoard(x, y);
+        },
+        a: function () { if (!mode) { mode = 1; lv = 0; if (DM) { DM.last.chess = 1; DM.hard.chess = 0; } begin(); } },
+        lines: function () { return [['Moves', played], [mode === 1 ? 'Pieces you took' : 'Gold took', caps[me === 'w' || mode === 2 ? 0 : 1]], [mode === 1 ? 'Pieces Rumble took' : 'Purple took', caps[me === 'w' || mode === 2 ? 1 : 0]]]; },
+        label: function () { return mode === 1 ? 'VS ' + LV[lv] : mode === 2 ? '2 PLAYERS' : ''; },
+        update: function (dt) {
+          if (!mode || over) return;
+          if (think > 0) {
+            think -= dt;
+            if (think <= 0 && mode === 1 && st.turn !== me) {
+              var m = E.best(st, lv);
+              if (m) { if (m.promo && m.promo.toLowerCase() !== 'q') m = moves.filter(function (x) { return x.from === m.from && x.to === m.to && x.promo && x.promo.toLowerCase() === 'q'; })[0] || m; play(m); }
+            }
+          }
+        },
+        draw: function (g) {
+          g.fillStyle = '#1b1426'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
+          if (!mode) {
+            c.ctext(g, 'BLOCK CHESS', W / 2, 40, 3, '#ffe680'); c.ctext(g, 'WHO IS PLAYING?', W / 2, 72, 2, '#fff');
+            btns().forEach(function (b) { g.fillStyle = '#1a1420'; g.fillRect(24, b.y, W - 48, 40); g.fillStyle = b.col; g.fillRect(27, b.y + 3, W - 54, 34); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(27, b.y + 29, W - 54, 8); c.ctext(g, b.t, W / 2, b.y + 7, 2, '#1a1420'); c.ctext(g, b.s, W / 2, b.y + 26, 1, '#1a1420'); });
+            g.fillStyle = '#2a2236'; g.fillRect(24, 352, W - 48, 32);
+            c.ctext(g, 'VS RUMBLE YOU PLAY: ' + (me === 'w' ? 'GOLD' : 'PURPLE'), W / 2, 358, 1, me === 'w' ? '#ffe680' : '#c9a0ff');
+            c.ctext(g, 'TAP TO SWAP', W / 2, 372, 1, '#888');
+            g.drawImage(sprite(me === 'w' ? 'K' : 'k'), 32, 356, 24, 24);
+            return;
+          }
+          var kingSq = -1; if (E.inCheck(st)) for (var i = 0; i < 64; i++) if (st.b[i] === (st.turn === 'w' ? 'K' : 'k')) kingSq = i;
+          for (var v = 0; v < 64; v++) {
+            var s = vs(v), x = OX + (v & 7) * CS, y = OY + (v >> 3) * CS;
+            g.fillStyle = ((v & 7) + (v >> 3)) % 2 ? '#7a5232' : '#d9c39a'; g.fillRect(x, y, CS, CS);
+            if (last && (s === last.from || s === last.to)) { g.fillStyle = 'rgba(255,230,128,0.35)'; g.fillRect(x, y, CS, CS); }
+            if (s === kingSq) { g.fillStyle = 'rgba(255,60,60,0.55)'; g.fillRect(x, y, CS, CS); }
+            if (s === sel) { g.strokeStyle = '#7dff8a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, CS - 3, CS - 3); }
+            if (st.b[s]) g.drawImage(sprite(st.b[s]), x + 1, y + 1, CS - 2, CS - 2);
+          }
+          if (sel >= 0) moves.forEach(function (m) {
+            if (m.from !== sel) return; var vt = vs(m.to), x2 = OX + (vt & 7) * CS, y2 = OY + (vt >> 3) * CS;
+            g.fillStyle = m.cap ? 'rgba(255,90,60,0.55)' : 'rgba(125,255,138,0.6)';
+            if (m.cap) { g.fillRect(x2, y2, CS, 4); g.fillRect(x2, y2 + CS - 4, CS, 4); g.fillRect(x2, y2, 4, CS); g.fillRect(x2 + CS - 4, y2, 4, CS); } else g.fillRect(x2 + 14, y2 + 14, 10, 10);
+          });
+          g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.strokeRect(OX - 1.5, OY - 1.5, CS * 8 + 3, CS * 8 + 3);
+          var turnTxt = over ? '' : mode === 2 ? (st.turn === 'w' ? 'GOLD' : 'PURPLE') + ' TO MOVE' : st.turn === me ? 'YOUR MOVE' : 'RUMBLE IS THINKING...';
+          c.text(g, turnTxt, 8, 26, 2, st.turn === 'w' ? '#ffe680' : '#c9a0ff');
+          if (mode === 1) c.mon(g, 'rumble', W - 34, 22, 24, st.turn !== me ? 2 : 1);
+          // captured-pieces tray: the opponent's take sits above the board, yours below
+          var tk = taken(), topSide = flip() ? 'w' : 'b', botSide = flip() ? 'b' : 'w';
+          tk[topSide].forEach(function (p, k) { g.drawImage(sprite(p), 8 + k * 13, 46, 14, 14); });
+          tk[botSide].forEach(function (p, k) { g.drawImage(sprite(p), 8 + k * 13, undoY + 2, 14, 14); });
+          if (!tk[botSide].length) c.text(g, 'TAP A PIECE - THEN A GREEN SQUARE', 8, undoY + 6, 1, '#999');
+          if (mode === 1 && hist.length >= 2 && !over && st.turn === me) { g.fillStyle = '#3a2f48'; g.fillRect(W - 96, undoY - 2, 88, 22); c.ctext(g, 'UNDO', W - 52, undoY + 2, 2, '#fff'); }
+          if (promoPick) {
+            g.fillStyle = 'rgba(10,6,16,0.8)'; g.fillRect(0, H / 2 - 52, W, 104); c.ctext(g, 'PROMOTE TO', W / 2, H / 2 - 46, 2, '#fff');
+            for (var q = 0; q < 4; q++) { var px = W / 2 - 2 * 46 + q * 46; g.fillStyle = '#d9c39a'; g.fillRect(px + 2, H / 2 - 24, 42, 46); g.drawImage(sprite(st.turn === 'w' ? VALUE_ORDER[q].toUpperCase() : VALUE_ORDER[q]), px + 4, H / 2 - 22, 38, 38); }
+          }
+        }
+      };
+    }
+  });
 })();
