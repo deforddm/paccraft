@@ -10,11 +10,11 @@ PCCab.register((function () {
     var S = {};
     function addScore(n) { S.score += n; ctx.score(S.score); }
     function wrap(o) { if (o.x < -20) o.x += W + 40; if (o.x > W + 20) o.x -= W + 40; if (o.y < TOP - 20) o.y += H - TOP + 40; if (o.y > H + 20) o.y -= H - TOP + 40; }
-    function reset() { S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null; S.chunks = []; newWave(); spawnShip(); S.hintT = 1.8; }
+    function reset() { S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null; S.chunks = []; newWave(); spawnShip(); S.hintT = 1.8; }
     function oreKind() { return ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'][Math.min(6, Math.floor(Math.random() * (2.5 + S.wave * 0.6)))]; }
     function newWave() {
       S.rocks = []; S.ufo = null; S.ufoT = 14 + Math.random() * 8; S.ubul = []; K.clear();
-      var n = Math.min(8, 3 + S.wave);
+      var n = Math.min(S.wave >= 8 ? 10 : 8, 3 + S.wave);   // v5.38: up to 10 rocks from wave 8
       for (var i = 0; i < n; i++) {
         var edge = Math.random() < 0.5, x = edge ? (Math.random() < 0.5 ? 0 : W) : Math.random() * W, y = edge ? TOP + Math.random() * (H - TOP) : (Math.random() < 0.5 ? TOP : H);
         addRock(x, y, 3, Math.random() < 0.3 ? oreKind() : null);
@@ -85,7 +85,7 @@ PCCab.register((function () {
       if (!S.ufo) { if (S.wave >= 2) { S.ufoT -= dt; if (S.ufoT <= 0) { var fromL = Math.random() < 0.5; S.ufo = { x: fromL ? -16 : W + 16, y: TOP + 40 + Math.random() * (H - TOP - 80), vx: fromL ? 60 : -60, t: 0, shoot: 1.2 }; ctx.fx('foodspawn'); } } }
       else {
         var u = S.ufo; u.t += dt; u.x += u.vx * dt; u.y += Math.sin(u.t * 2) * 30 * dt;
-        u.shoot -= dt; if (u.shoot <= 0 && s.dead <= 0) { u.shoot = 1.6; var a = Math.atan2(s.y - u.y, s.x - u.x) + (Math.random() - 0.5) * 0.4; S.ubul.push({ x: u.x, y: u.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, t: 2.2 }); ctx.fx('nope'); }
+        u.shoot -= dt; if (u.shoot <= 0 && s.dead <= 0) { u.shoot = S.wave >= 8 ? 1.1 : 1.6; var a = Math.atan2(s.y - u.y, s.x - u.x) + (Math.random() - 0.5) * (S.wave >= 8 ? 0.25 : 0.4), bs = S.wave >= 8 ? 175 : 150; S.ubul.push({ x: u.x, y: u.y, vx: Math.cos(a) * bs, vy: Math.sin(a) * bs, t: 2.2 }); ctx.fx('nope'); }
         if (u.x < -30 || u.x > W + 30) { S.ufo = null; S.ufoT = 15 + Math.random() * 10; }
         else if (s.dead <= 0 && Math.hypot(u.x - s.x, u.y - s.y) < 16) crash();
       }
@@ -119,7 +119,7 @@ PCCab.register((function () {
       // hud
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, W, TOP);
       K.hearts(g, tex, S.lives, 6, 4);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 5, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 5, 2, '#ffe680', '#000');
       K.banner(g, W, H, S.msg);
     }
     function input(e) {

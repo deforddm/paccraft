@@ -11,7 +11,7 @@ PCCab.register((function () {
     var S = {}, bg = null;
     function addScore(n) { S.score += n; ctx.score(S.score); }
     function reset() {
-      S.wave = 1; S.score = 0; S.time = 0; S.msg = null;
+      S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.score = 0; S.time = 0; S.msg = null;
       S.houses = HOUSES.map(function (x) { return { x: x, alive: true }; });
       S.cross = { x: W / 2, y: 200 };
       newWave();
@@ -134,7 +134,7 @@ PCCab.register((function () {
       g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 0, W, 22);
       var hs = S.houses.filter(function (h) { return h.alive; }).length;
       PCTex.drawText(g, 'HOUSES ' + hs, 6, 6, 1.5, '#fff', '#000');
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 5, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 5, 2, '#ffe680', '#000');
       K.banner(g, W, H, S.msg, 160);
     }
     function input(e) {

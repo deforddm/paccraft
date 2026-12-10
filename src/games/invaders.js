@@ -12,10 +12,10 @@ PCCab.register((function () {
     var tex = ctx.tex, T = window.PCWorld.TILE, hero = PCTex.hero(ctx.look);
     var S = {}, bg = null;
 
-    function reset() { S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = null; S.shake = 0; newWave(); }
+    function reset() { S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3; S.score = 0; S.time = 0; S.parts = []; S.pops = []; S.msg = null; S.shake = 0; newWave(); }
     function newWave() {
       S.mons = []; S.arrows = []; S.bombs = []; S.drops = []; S.ufo = null; S.ufoT = 6 + Math.random() * 6;
-      S.dir = 1; S.stepT = 0; S.stepGap = Math.max(0.16, 0.7 - S.wave * 0.05); S.anim = 0; S.bombT = 1.5;
+      S.dir = 1; S.stepT = 0; S.stepGap = Math.max(S.wave >= 12 ? 0.13 : 0.16, 0.7 - S.wave * 0.05); S.anim = 0; S.bombT = 1.5;
       var oreCarriers = 1 + Math.floor(S.wave / 2);
       for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) S.mons.push({ c: c, r: r, x: GX + c * (MW + 12), y: GY + r * (MH + 8) + Math.min(60, (S.wave - 1) * 8), kind: ROWKIND[r], pts: ROWPTS[r], ore: null, dead: false });
       for (var i = 0; i < oreCarriers; i++) { var m = S.mons[Math.floor(Math.random() * S.mons.length)]; m.ore = ORES[Math.min(ORES.length - 1, Math.floor(Math.random() * (2 + S.wave)))]; }
@@ -80,10 +80,14 @@ PCCab.register((function () {
         // lowest monster in a random column
         var col = alive[Math.floor(Math.random() * alive.length)].c, low = null;
         alive.forEach(function (m) { if (m.c === col && (!low || m.y > low.y)) low = m; });
-        if (low) S.bombs.push({ x: low.x + MW / 2, y: low.y + MH, vy: 110 + S.wave * 10 });
+        if (low) {
+          var aim = S.wave >= 8 && Math.random() < 0.35 && S.hero ? Math.max(-60, Math.min(60, (S.hero.x - (low.x + MW / 2)) * 0.4)) : 0;   // v5.38: from wave 8 some bombs lean toward you
+          S.bombs.push({ x: low.x + MW / 2, y: low.y + MH, vy: 110 + Math.min(S.wave, 14) * 10, vx: aim });
+          if (S.wave >= 10 && Math.random() < 0.25) S.bombs.push({ x: low.x + MW / 2, y: low.y + MH - 14, vy: 120 + Math.min(S.wave, 14) * 10, vx: -aim * 0.5 });   // and from wave 10 a few come in pairs
+        }
       }
       S.bombs.slice().forEach(function (b) {
-        b.y += b.vy * dt;
+        b.y += b.vy * dt; if (b.vx) b.x += b.vx * dt;
         if (hitShield(b.x, b.y)) { S.bombs.splice(S.bombs.indexOf(b), 1); return; }
         if (b.y > HERO_Y - 20 && b.y < HERO_Y + 4 && Math.abs(b.x - h.x) < 11) { S.bombs.splice(S.bombs.indexOf(b), 1); heroHit(); return; }
         if (b.y > H) S.bombs.splice(S.bombs.indexOf(b), 1);
@@ -161,7 +165,7 @@ PCCab.register((function () {
       S.pops.forEach(function (p) { g.globalAlpha = 1 - p.t; PCTex.drawText(g, p.text, p.x - PCTex.textWidth(p.text, 1) / 2, p.y - p.t * 24, 1, p.col, '#000'); }); g.globalAlpha = 1;
       // hud
       for (var i = 0; i < S.lives; i++) g.drawImage(tex.heart[1], 6 + i * 16, 4, 14, 13);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 6, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 6, 2, '#ffe680', '#000');
       if (S.msg) { var s = 3, tw = PCTex.textWidth(S.msg.text, s); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(W / 2 - tw / 2 - 10, H / 2 - 20, tw + 20, 36); PCTex.drawText(g, S.msg.text, W / 2 - tw / 2, H / 2 - 10, s, '#ffe680', '#000'); }
       g.restore();
     }

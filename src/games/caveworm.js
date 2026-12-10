@@ -14,7 +14,8 @@ PCCab.register((function () {
     function cyp(y) { return OY + y * CS + CS / 2; }
 
     function reset() {
-      S.wave = 1; S.lives = 3; S.score = 0; S.time = 0; S.msg = null;
+      S.wave = (window.PCMini && PCMini.qaLevel ? PCMini.qaLevel(window.location) : 0) || 1; S.lives = 3;   // v5.38: ?qaLevel on localhost only
+ S.score = 0; S.time = 0; S.msg = null;
       S.hp = new Uint8Array(COLS * ROWS); S.ore = {};
       var r = Wd.rng(4242);
       for (var i = 0; i < 38; i++) { var x = Math.floor(r() * COLS), y = 1 + Math.floor(r() * (ZONE - 1)); S.hp[idx(x, y)] = HP; if (r() < 0.16) S.ore[idx(x, y)] = pickOre(); }
@@ -23,11 +24,13 @@ PCCab.register((function () {
     }
     function pickOre() { return ['coal', 'coal', 'iron', 'iron', 'gold', 'diamond', 'ember'][Math.min(6, Math.floor(Math.random() * (2.5 + S.wave * 0.6)))]; }
     function newWave(count) {
-      var n = count || Math.min(18, 9 + S.wave);
+      var n = count || Math.min(18, 9 + S.wave), twin = !count && S.wave >= 10;   // v5.38: from wave 10 two worms come in from both sides
       S.segs = [];
-      for (var i = 0; i < n; i++) S.segs.push({ x: n - 1 - i, y: 0, px: n - 1 - i, py: 0, dir: 1, vdir: 1, head: i === 0 });
-      S.stepGap = Math.max(0.045, 0.1 - S.wave * 0.006); S.stepT = 0;
-      if (!count) { S.msg = { text: 'WAVE ' + S.wave, t: 1.5 }; ctx.A.play('ready'); }
+      var n1 = twin ? Math.ceil(n / 2) : n;
+      for (var i = 0; i < n1; i++) S.segs.push({ x: n1 - 1 - i, y: 0, px: n1 - 1 - i, py: 0, dir: 1, vdir: 1, head: i === 0 });
+      if (twin) { var n2 = n - n1; for (var j = 0; j < n2; j++) S.segs.push({ x: COLS - n2 + j, y: 0, px: COLS - n2 + j, py: 0, dir: -1, vdir: 1, head: j === 0 }); }
+      S.stepGap = Math.max(S.wave >= 10 ? 0.038 : 0.045, 0.1 - S.wave * 0.006); S.stepT = 0;
+      if (!count) { S.msg = { text: 'WAVE ' + S.wave, sub: twin ? 'TWO WORMS!' : null, t: 1.5 }; ctx.A.play('ready'); }
     }
     function spawnHero() { S.p = { x: W / 2, y: cyp(ROWS - 2), dead: 0, anim: 0 }; S.shot = null; S.spider = null; S.spiderT = 5; S.safeT = 1.5; ctx.pet.reset(S.p.x - 20, S.p.y, 3); }
 
@@ -171,7 +174,7 @@ PCCab.register((function () {
       // hud
       g.fillStyle = '#120e18'; g.fillRect(0, 0, W, OY);
       K.hearts(g, tex, S.lives, 6, 5);
-      PCTex.drawText(g, 'WAVE ' + S.wave, W - 74, 6, 2, '#ffe680', '#000');
+      PCTex.drawText(g, 'WAVE ' + S.wave, W - 6 - PCTex.textWidth('WAVE ' + S.wave, 2), 6, 2, '#ffe680', '#000');
       PCTex.drawText(g, 'WORM ' + S.segs.length, 110, 6, 2, '#e87aa0', '#000');
       K.banner(g, W, H, S.msg);
     }
