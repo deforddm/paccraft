@@ -161,6 +161,22 @@ ok(R.weekKey(new Date(2026, 11, 9)) === '2026-12-07' && R.weekKey(new Date(2026,
   ok(N(mk({}, null), {}, today, gs).game !== 'crate', 'not before crate push was played');
   ok(N(mk({ crate: 2, snake: 1 }, { solved: 18, stars: {} }), {}, today, gs) === null, 'not once every level is solved');
 }
+// v5.98 Knight's Tour: trophies and Up next step
+{ const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank(), nine = {}, all = {};
+  for (let i = 0; i < 10; i++) { all[i] = 3; if (i < 9) nine[i] = 2; }
+  ok(T('tourguide').test({ stats: { knight: { stars: { 8: 1 } } } }, P0) && !T('tourguide').test({ stats: { knight: { stars: { 7: 3 } } } }, P0) && !T('tourguide').test({}, P0), 'tour guide trophy');
+  ok(T('tourmaster').test({ stats: { knight: { stars: all } } }, P0) && !T('tourmaster').test({ stats: { knight: { stars: Object.assign({}, all, { 4: 2 }) } } }, P0) && !T('tourmaster').test({}, P0), 'tour master trophy');
+  const N = R.pickNext, today = '2026-12-09', base = { chessDay: { last: today, streak: 1 }, chessRush: { best: 12 } }, gs = [{ id: 'knight', name: "Knight's Tour" }, { id: 'snake', name: 'Snake' }];
+  const mk = (pl, kn) => Object.assign({}, base, { stats: { plays: pl, knight: kn } });
+  const k1 = N(mk({ knight: 2 }, { stars: { 0: 3, 1: 2 }, best: {} }), {}, today, gs);
+  ok(k1 && k1.game === 'knight' && /Board 3/.test(k1.sub), "up next: knight's tour next board");
+  const k2 = N(mk({ knight: 2 }, { stars: nine, best: {} }), {}, today, gs);
+  ok(k2 && /Board 10/.test(k2.sub), 'up next: last board');
+  const k3 = N(mk({ knight: 2 }, { stars: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 }, best: {} }), {}, today, gs);
+  ok(k3 && /8x8/.test(k3.sub), 'up next: calls out the full 8x8');
+  const k0 = N(mk({}, null), {}, today, gs);
+  ok(!k0 || !/is waiting/.test(k0.sub), 'no board step before it was played');
+  ok(N(mk({ knight: 2, snake: 1 }, { stars: all, best: {} }), {}, today, gs) === null, 'gone once every board is done'); }
 // v5.66 Endgame School: trophy and Up next step
 { const T = id => Q.TROPHIES.find(t => t.id === id), P0 = R.blank(), all = { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 };
   ok(T('endgame3').test({ chessEnd: { stars: all } }, P0) && !T('endgame3').test({ chessEnd: { stars: Object.assign({}, all, { 7: 2 }) } }, P0) && !T('endgame3').test({}, P0), 'endgame expert trophy');
