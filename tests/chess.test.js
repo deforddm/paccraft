@@ -1,0 +1,33 @@
+// Block Chess: move generation must match the standard perft counts, and the special rules must work.
+global.window = {};
+require('../src/games/pack-v525.js');
+var E = window.PCChess, fails = 0;
+function ok(c, m) { if (!c) { fails++; console.log('FAIL ' + m); } }
+var s0 = E.start();
+[[1, 20], [2, 400], [3, 8902]].forEach(function (d) { var n = E.perft(s0, d[0]); ok(n === d[1], 'perft ' + d[0] + ' = ' + n + ' (want ' + d[1] + ')'); });
+// "Kiwipete" position: castling, en passant, promotion and pins all at once (perft 1 = 48, 2 = 2039)
+function fen(f) {
+  var parts = f.split(' '), b = [], rows = parts[0].split('/');
+  rows.forEach(function (r) { for (var i = 0; i < r.length; i++) { var ch = r[i]; if (/\d/.test(ch)) for (var k = 0; k < +ch; k++) b.push(''); else b.push(ch); } });
+  var ep = parts[3] === '-' ? -1 : (8 - +parts[3][1]) * 8 + (parts[3].charCodeAt(0) - 97);
+  return { b: b, turn: parts[1], castle: { K: parts[2].indexOf('K') >= 0, Q: parts[2].indexOf('Q') >= 0, k: parts[2].indexOf('k') >= 0, q: parts[2].indexOf('q') >= 0 }, ep: ep, half: 0, full: 1 };
+}
+var kiwi = fen('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -');
+ok(E.perft(kiwi, 1) === 48, 'kiwipete perft 1 = ' + E.perft(kiwi, 1));
+ok(E.perft(kiwi, 2) === 2039, 'kiwipete perft 2 = ' + E.perft(kiwi, 2));
+// position 3 (en passant and discovered checks along the rank): perft 1 = 14, 2 = 191, 3 = 2812
+var p3 = fen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -');
+ok(E.perft(p3, 3) === 2812, 'position 3 perft 3 = ' + E.perft(p3, 3));
+// fool's mate is checkmate; a bare-kings position is a draw
+var s = s0; [['f2', 'f3'], ['e7', 'e5'], ['g2', 'g4'], ['d8', 'h4']].forEach(function (mv) {
+  var sq = function (a) { return (8 - +a[1]) * 8 + (a.charCodeAt(0) - 97); };
+  var m = E.legal(s).filter(function (x) { return x.from === sq(mv[0]) && x.to === sq(mv[1]); })[0]; ok(!!m, 'move ' + mv.join('-')); s = E.make(s, m);
+});
+ok(E.status(s) === 'mate', "fool's mate is checkmate (got " + E.status(s) + ')');
+ok(E.status(fen('8/8/8/4k3/8/8/8/4K3 w - -')) === 'material', 'bare kings is a draw');
+ok(E.status(fen('7k/5Q2/6K1/8/8/8/8/8 b - -')) === 'stalemate', 'stalemate is found');
+// Rumble finds a mate in one at every level, and the hard search answers quickly from the start
+var m1 = fen('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -');
+[0, 1, 2].forEach(function (lv) { var m = E.best(m1, lv); ok(m && E.status(E.make(m1, m)) === 'mate', 'level ' + lv + ' finds the back-rank mate'); });
+var t0 = Date.now(); E.best(s0, 2); var ms = Date.now() - t0; ok(ms < 4000, 'hard move from the start took ' + ms + ' ms');
+console.log(fails ? fails + ' FAILED' : 'chess tests passed (perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms)'); process.exit(fails ? 1 : 0);
