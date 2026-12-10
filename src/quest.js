@@ -44,6 +44,7 @@ var PCQuest = (function () {
     { id: 'chess1200', name: 'Chess Knight', desc: 'Reach a chess rating of 1200', xp: 400, test: function (s) { return !!(s.chessR && Math.max(s.chessR.r || 0, s.chessR.best || 0) >= 1200); } },
     { id: 'puzzles', name: 'Mate Master', desc: 'Solve every Mate Puzzle', xp: 500, test: function (s) { var n = typeof window !== 'undefined' && window.PCChess && window.PCChess.puzzles ? window.PCChess.puzzles.length : 41; return !!(s.chessPuz && s.chessPuz.solved >= n); } },
     { id: 'daily10', name: 'Puzzle Habit', desc: '10-day Daily Puzzle streak', xp: 400, test: function (s) { return !!(s.chessDay && (s.chessDay.best || 0) >= 10); } },
+    { id: 'rush10', name: 'Rush Hour', desc: '10 puzzles in one Puzzle Rush', xp: 400, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 10); } },
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
