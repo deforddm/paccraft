@@ -3473,6 +3473,7 @@ var PCQuest = (function () {
     { id: 'trickshot', name: 'Trick Shot Pro', desc: 'All 8 Block Pool trick shots at 3 stars', xp: 500, test: function (s) { var t = s.stats && s.stats.poolTricks && s.stats.poolTricks.stars, n = 0; if (!t) return false; for (var k in t) if (t[k] >= 3) n++; return n >= 8; } },   // v5.84
     { id: 'hattrick', name: 'Hat Trick', desc: '3 goals in a row against HARD Rumble in Air Hockey', xp: 500, test: function (s) { return !!(s.stats && s.stats.hockey && s.stats.hockey.bestRunHard >= 3); } },   // v5.87
     { id: 'ton', name: 'A Ton!', desc: 'Score 100 or more with 3 darts in Block Darts', xp: 400, test: function (s) { return !!(s.stats && s.stats.darts && s.stats.darts.bestTurn >= 100); } },   // v5.93
+    { id: 'cricketchamp', name: 'Cricket Champ', desc: 'Beat HARD Rumble at Darts CRICKET', xp: 500, test: function (s) { var c = s.stats && s.stats.darts && s.stats.darts.cricket; return !!(c && c.hardWins >= 1); } },   // v6.5
     { id: 'sportsfan', name: 'Sports Fan', desc: 'Win 3 Sports Weeks', xp: 500, test: function (s, P) { return (P.sportsWon || 0) >= 3; } },   // v5.91
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
@@ -3627,6 +3628,7 @@ var PCQuest = (function () {
     { id: 'poolHard', game: 'pool', text: 'Beat HARD Rumble at Block Pool', count: function (s) { return (s.stats && s.stats.pool && s.stats.pool.hardWins) || 0; } },
     { id: 'hockeyHard', game: 'hockey', text: 'Beat HARD Rumble at Air Hockey', count: function (s) { return (s.stats && s.stats.hockey && s.stats.hockey.hardWins) || 0; } },
     { id: 'dartsHard', game: 'darts', text: 'Beat HARD Rumble at Block Darts', count: function (s) { return (s.stats && s.stats.darts && s.stats.darts.hardWins) || 0; } },   // v5.94
+    { id: 'cricketHard', game: 'darts', text: 'Beat HARD Rumble at Darts CRICKET', count: function (s) { var c = s.stats && s.stats.darts && s.stats.darts.cricket; return (c && c.hardWins) || 0; } },   // v6.5
     { id: 'trick3', game: 'pool', text: 'Get 3 stars on a new pool trick shot', count: tricks3, open: function (s) { return tricks3(s) < 8; } }
   ];
   function sportsRibbon(P, id) { var SP = ensureSports(P), d = SP && !SP.done && sportsDef(SP.id); return !!(d && d.game === id); }
@@ -3994,6 +3996,8 @@ var PCQuest = (function () {
     if (pl0.hockey > 0 && hk && hk.games > 0 && !(hk.hardWins > 0)) return { game: 'hockey', title: 'Air Hockey', sub: 'Beat HARD Rumble - ' + (hk.wins ? 'you have ' + hk.wins + (hk.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'first to 7 wins') };
     var dts = s.stats && s.stats.darts;   // v5.94 Block Darts (2P game, so not in the games list): until the first win against HARD Rumble
     if (dts && dts.games > 0 && !(dts.hardWins > 0)) return { game: 'darts', title: 'Block Darts', sub: 'Beat HARD Rumble - ' + (dts.wins ? 'you have ' + dts.wins + (dts.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'hold to aim and flick to throw') };
+    var dcr = dts && dts.cricket;   // v6.5 Darts CRICKET: until the first win against HARD Rumble
+    if (dcr && dcr.games > 0 && !(dcr.hardWins > 0)) return { game: 'darts', title: 'Darts CRICKET', sub: 'Beat HARD Rumble at Cricket - ' + (dcr.wins ? 'you have ' + dcr.wins + (dcr.wins === 1 ? ' win' : ' wins') + ' on Easy' : 'close 15 to 20 and the bull first') };
     var pS = s.stats && s.stats.pool;   // v5.82 Block Pool: chase Pool Shark (3 wins in a row)
     if (has.pool && pl0.pool > 0 && pS && pS.games > 0 && !(pS.best >= 3)) return { game: 'pool', title: 'Block Pool', sub: 'Win 3 in a row for Pool Shark - ' + (pS.streak ? 'you have won ' + pS.streak + ' in a row!' : 'your best streak is ' + pS.best) };
     if (has.golf && pl0.golf > 0 && !gPro) return { game: 'golf', title: 'Block Golf', sub: gF && gF.best ? 'Beat par on a nine - your best front nine is ' + gF.best + ' (par 27)' : gB && gB.best ? 'Beat par on a nine - your best back nine is ' + gB.best + ' (par ' + bPar + ')' : 'Finish all nine holes - then try to beat par' };
@@ -15763,7 +15767,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '6.4.0';
+  var VERSION = '6.5.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
