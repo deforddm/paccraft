@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.18.0';
+  var VERSION = '5.19.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -121,7 +121,7 @@
     var c = $('controls');
     c.classList.toggle('lefty', !!save.settings.lefty);
     c.classList.toggle('nodpad', !save.settings.dpad);
-    ['controls', 'cab-controls'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('big', !!save.settings.bigBtns); });   // v5.18
+    ['controls', 'cab-controls'].forEach(function (id) { var el = $(id); if (el) { el.classList.toggle('big', !!save.settings.bigBtns); el.classList.toggle('lefty', !!save.settings.lefty); } });   // v5.18 big buttons, v5.19 left-handed in every cabinet
   }
 
   // ================= icons =================
