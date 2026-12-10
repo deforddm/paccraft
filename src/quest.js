@@ -199,6 +199,30 @@ var PCQuest = (function () {
     if (P.week && P.week.key === key) return P.week;
     P.week = rollWeek(key, api.games(), allBests()); return P.week;
   }
+  // v5.90 Sports Week: one sports goal a week, checked against a counter in save.stats that only goes up.
+  // The counter's value when the week starts is the baseline, so only what he does this week counts.
+  var SPORTS_XP = 300, SPORTS_ORE = { diamond: 2 };
+  function tricks3(s) { var t = (s.stats && s.stats.poolTricks && s.stats.poolTricks.stars) || {}, n = 0; for (var k in t) if (t[k] >= 3) n++; return n; }
+  var SPORTS = [
+    { id: 'bowl170', game: 'bowling', text: 'Bowl a 170+ game in Block Bowling', count: function (s) { return (s.stats && s.stats.bowl && s.stats.bowl.big) || 0; } },
+    { id: 'golfF', game: 'golf', text: 'Finish the golf front nine at or under par', count: function (s) { return (s.stats && s.stats.golf && s.stats.golf.parRounds) || 0; } },
+    { id: 'golfB', game: 'golf', text: 'Finish the golf back nine at or under par', count: function (s) { return (s.stats && s.stats.golfB && s.stats.golfB.parRounds) || 0; } },
+    { id: 'poolHard', game: 'pool', text: 'Beat HARD Rumble at Block Pool', count: function (s) { return (s.stats && s.stats.pool && s.stats.pool.hardWins) || 0; } },
+    { id: 'hockeyHard', game: 'hockey', text: 'Beat HARD Rumble at Air Hockey', count: function (s) { return (s.stats && s.stats.hockey && s.stats.hockey.hardWins) || 0; } },
+    { id: 'trick3', game: 'pool', text: 'Get 3 stars on a new pool trick shot', count: tricks3, open: function (s) { return tricks3(s) < 8; } }
+  ];
+  function sportsDef(id) { return SPORTS.filter(function (d) { return d.id === id; })[0]; }
+  function rollSports(key, s) {
+    var pool = SPORTS.filter(function (d) { return !d.open || d.open(s); }); if (!pool.length) return null;
+    var d = pool[hash('sports' + key) % pool.length];
+    return { key: key, id: d.id, base: d.count(s), done: false };
+  }
+  function sportsHit(SP, s) { var d = SP && sportsDef(SP.id); return !!(d && !SP.done && d.count(s) > SP.base); }
+  function ensureSports(P) {
+    var key = weekKey(new Date());
+    if (P.sports && P.sports.key === key) return P.sports;
+    P.sports = rollSports(key, api.save()); return P.sports;
+  }
   function streak(P) {             // a streak only counts if it was kept up yesterday or today
     var y = new Date(); y.setDate(y.getDate() - 1);
     return (P.lastAll === dayKey(new Date()) || P.lastAll === dayKey(y)) ? (P.streak || 0) : 0;
@@ -246,6 +270,8 @@ var PCQuest = (function () {
     if (W && !W.done && r.game === W.game && (r.score || 0) >= W.n) {
       W.done = true; P.weeksWon = (P.weeksWon || 0) + 1; add('⭐ WEEKLY CHALLENGE!', WEEK_XP, 'gold'); grant(WEEK_ORE); out.week = W;
     }
+    var SP = ensureSports(P);   // v5.90
+    if (sportsHit(SP, s)) { SP.done = true; P.sportsWon = (P.sportsWon || 0) + 1; add('🏅 SPORTS WEEK!', SPORTS_XP, 'gold'); grant(SPORTS_ORE); out.sports = SP; }
     P.quests.forEach(function (q) {
       if (q.done || questProgress(q, T) < q.n) return;
       q.done = true; add('Quest: ' + q.text, q.xp, 'quest'); grant(q.ore); out.quests.push(q);
@@ -392,6 +418,15 @@ var PCQuest = (function () {
         (!W.done ? '<button class="btn btn-sm btn-gold q-go" data-go="' + W.game + '">GO</button>' : '') + '</div>' +
         '<div class="hint">' + (W.done ? 'Champion of the week! A new challenge starts Monday.' : 'One big challenge a week. It changes every Monday.') + '</div></div>';
     }
+    var SP = ensureSports(P);   // v5.90 Sports Week panel
+    if (SP) {
+      var sd = sportsDef(SP.id), sleft = 7 - ((new Date().getDay() + 6) % 7);
+      h += '<div class="panel weekly sports' + (SP.done ? ' done' : '') + '"><h3>🏅 Sports Week <small>' + (SP.done ? 'DONE!' : sleft + ' day' + (sleft === 1 ? '' : 's') + ' left') + '</small></h3>' +
+        '<div class="quest' + (SP.done ? ' done' : '') + '"><span class="q-check">' + (SP.done ? '✔' : '🏅') + '</span><span class="q-mid"><b>' + sd.text + '</b>' +
+        '<small class="q-rew">+' + SPORTS_XP + ' XP ' + oreRow(SPORTS_ORE) + '</small></span>' +
+        (!SP.done ? '<button class="btn btn-sm btn-gold q-go" data-go="' + sd.game + '">GO</button>' : '') + '</div>' +
+        '<div class="hint">' + (SP.done ? 'Sports star of the week! A new one starts Monday.' : 'One sports goal a week - only this week\'s games count.') + '</div></div>';
+    }
     h += '<div class="panel"><h3>Today\'s Quests</h3>';
     P.quests.forEach(function (q, i) {
       var p = questProgress(q, T);
@@ -530,7 +565,7 @@ var PCQuest = (function () {
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { SPORTS: SPORTS, rollSports: rollSports, sportsHit: sportsHit, pushHist: pushHist, trendOf: trendOf, whatsNewDue: whatsNewDue, backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;

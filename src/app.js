@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.89.0';
+  var VERSION = '5.90.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.89', WHATS_NEW = [
+  var WN_KEY = '5.90', WHATS_NEW = [
+    ['🏅', 'Sports Week', 'NEW! A weekly sports goal in the Quest Book - win 2 diamonds', 'quests'],
     ['🏒', 'Air Hockey', 'NEW! Now with FRENZY power-ups - GIANT mallet and FREEZE', 'hockey'],
     ['🎱', 'Block Pool', '8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
     ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
-    ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
-    ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart']
+    ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense']
   ];
   var wnTries = 0;
   function whatsNew() {
@@ -360,7 +360,7 @@
     if (due === 'silent') { save.stats.seenVersion = WN_KEY; persist(true); return; }
     if (!$('modal').hidden || current !== 'hub' || save.stats.giftDay !== today()) { if (wnTries++ < 40) setTimeout(whatsNew, 1500); return; }   // after the daily gift, never on top of another pop-up
     save.stats.seenVersion = WN_KEY; persist(true);
-    var go = function (id) { return function () { if (id === 'marhard') PCQuest.marathonStart(true); else PCCab.start(id); }; };
+    var go = function (id) { return function () { if (id === 'marhard') PCQuest.marathonStart(true); else if (id === 'quests') show('quests'); else PCCab.start(id); }; };
     modal('✨ What\'s new in Blockcade', '', WHATS_NEW.map(function (w) { return { label: w[0] + ' ' + w[1], cls: 'btn-sm', fn: go(w[3]) }; }).concat([{ label: 'Cool!', cls: 'btn-green btn-sm' }]));
     $('modal-btns').classList.add('wn-btns'); var mo = new MutationObserver(function () { if ($('modal').hidden) { $('modal-btns').classList.remove('wn-btns'); mo.disconnect(); } }); mo.observe($('modal'), { attributes: true, attributeFilter: ['hidden'] });
     $('modal-text').innerHTML = WHATS_NEW.map(function (w) { return '<div class="wn-row"><b>' + w[0] + ' ' + w[1] + '</b><br><small>' + w[2] + '</small></div>'; }).join('');
