@@ -502,6 +502,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cab-card.marhard.locked canvas { filter: grayscale(1) brightness(0.6); }
 .cab-card.marhard.locked .cab-best { color: #999; }
 
+/* v5.57 backup reminder */
+.hub-backup { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; margin-top: 8px; background: #2a2418; border: 3px solid #c9a03a; border-radius: 8px; padding: 6px 10px; color: #fff; cursor: pointer; }
+.hub-backup[hidden] { display: none; }
+.hub-backup .hb-ico { font-size: 20px; }
+.hub-backup .hb-mid { flex: 1; display: flex; flex-direction: column; }
+.hub-backup .hb-mid small { color: #e8d49a; }
+.hub-backup .hb-later { font-size: 12px; padding: 4px 10px; border-radius: 6px; background: #4a3f2a; color: #e8d49a; }
+
 </style>
 <div id="app">
 
@@ -513,6 +521,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
       <div class="hub-top"><div class="hello-row"><canvas id="hub-pet" class="hub-pet" width="56" height="48" aria-label="Your wolf"></canvas><div class="hello" id="hub-hello">Hi, Max!</div></div><div class="hub-bank" id="hub-bank"></div></div>
       <button class="hub-level" id="hub-level" aria-label="Arcade level and quests"></button>
       <button class="hub-next" id="hub-next" hidden></button>
+      <div class="hub-backup" id="hub-backup" role="button" hidden><span class="hb-ico">🛡️</span><span class="hb-mid"><b>Keep your progress safe</b><small>Tap to copy a backup code</small></span><span class="hb-later" role="button">Later</span></div>
       <div class="cabinets hub-specials" id="hub-specials"></div>
       <input class="hub-search" id="hub-search" type="search" placeholder="🔍 Find a game..." autocomplete="off" aria-label="Find a game">
       <div class="hub-tabs" id="hub-tabs"></div>
@@ -3820,6 +3829,16 @@ var PCQuest = (function () {
   }
   // v5.44 "Up next": one suggestion for right now, from the save. games = [{ id, name }] (one-player games only).
   var TIER_WORD = ['', 'BRONZE', 'SILVER', 'GOLD'];
+  // v5.57 backup reminder: due when there is real progress and the last backup copy is 7+ days old (or never), unless snoozed
+  function dayNum(k) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5 : null; }
+  function addDays(k, n) { var d = dayNum(k); if (d == null) return k; var t = new Date((d + n) * 864e5); return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2); }
+  function realProgress(s, P) { s = s || {}; P = P || {}; return (P.lvl || 1) >= 3 || !!(s.chessR && s.chessR.games) || !!(s.chessPuz && s.chessPuz.solved) || !!(s.tower && s.tower.top > 0) || !!(s.chessDay && s.chessDay.solved); }
+  function backupDue(st, today, progress) {
+    st = st || {}; if (!progress) return false;
+    if (st.backupSnooze && dayNum(today) < dayNum(st.backupSnooze)) return false;
+    if (!st.lastBackup) return true;
+    return dayNum(today) - dayNum(st.lastBackup) >= 7;
+  }
   function pickNext(s, P, today, games) {
     s = s || {}; P = P || {}; var med = P.medals || {}, hi = Object.assign({}, s.hi || {}), has = {};
     hi.paccraft = s.best || 0;
@@ -3853,13 +3872,13 @@ var PCQuest = (function () {
   }
   function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
-    upNext: upNext,
+    upNext: upNext, backupDue: function () { var s = api.save(); return backupDue(s.stats, dayKey(new Date()), realProgress(s, prog())); }, addDays: addDays,
     bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; }, marHard: function () { var P = prog(); return { best: P.marHardBest || 0, runs: P.marHardRuns || 0, open: hardUnlocked(P), need: MAR_HARD.unlock, max: MAR_HARD.n * 100 }; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { backupDue: backupDue, realProgress: realProgress, addDays: addDays, marCfg: marCfg, hardUnlocked: hardUnlocked, MAR_HARD: MAR_HARD, pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
@@ -12904,7 +12923,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.56.0';
+  var VERSION = '5.57.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -13255,6 +13274,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     $('hub-level').innerHTML = PCQuest.hubHTML();
     var nx = null; try { nx = PCQuest.upNext ? PCQuest.upNext() : null; } catch (e) { nx = null; }   // v5.44 Up next card
     var nb = $('hub-next'); nb.hidden = !nx;
+    var bk = $('hub-backup'); if (bk) bk.hidden = !(PCQuest.backupDue && PCQuest.backupDue());   // v5.57 backup reminder
     if (nx) { nb.setAttribute('data-go', nx.game); nb.innerHTML = '<span class="hn-tag">UP NEXT</span><span class="hn-mid"><b>' + nx.title + '</b><small>' + nx.sub + '</small></span><span class="hn-go">▶</span>'; }
     var bank = '';
     ['coal', 'iron', 'gold', 'diamond', 'ember'].forEach(function (k) { bank += '<span>' + img(ICON.ore[k]) + save.ores[k] + '</span>'; });
@@ -13385,6 +13405,12 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
   $('hub-craft').addEventListener('click', function () { A.play('click'); craftThen = null; show('craft'); });
   $('hub-hero').addEventListener('click', function () { A.play('click'); show('hero'); });
   $('hub-level').addEventListener('click', function () { A.play('click'); show('quests'); });
+  // v5.57 backup reminder row: tap opens the backup code, "Later" hides it for a week
+  $('hub-backup').addEventListener('click', function (e) {
+    A.unlock && A.unlock();
+    if (e.target && e.target.classList.contains('hb-later')) { save.stats.backupSnooze = PCQuest.addDays(today(), 7); persist(true); A.play('click'); this.hidden = true; return; }
+    A.play('click'); $('btn-backup').click(); this.hidden = true;
+  });
   $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else if (id === 'marhard') PCQuest.marathonStart(true); else PCCab.start(id); });   // v5.56 marhard
   $('hub-settings').addEventListener('click', function () { A.play('click'); show('settings'); });
 
@@ -14398,7 +14424,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 
   $('btn-stats').addEventListener('click', function () { A.play('click'); show('stats'); });
   $('btn-backup').addEventListener('click', function () {
-    persist(true);
+    save.stats.lastBackup = today(); save.stats.backupSnooze = ''; persist(true);   // v5.57: the hub reminder waits another week
     var code = backupCode();
     modal('Backup code', 'Copy this code and keep it somewhere safe (a note or a text to yourself). Restore Code puts this progress back.', [
       { label: 'Copy', cls: 'btn-sm', fn: function () {
