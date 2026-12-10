@@ -12835,7 +12835,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.50.0';
+  var VERSION = '5.51.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -13194,16 +13194,20 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     var all = CABINETS.map(function (c) { c.cat = 'classic'; return c; }).concat(PCCab.list().filter(function (d) { return !d.special; }).map(function (d) {
       return { id: d.id, cls: d.id, cat: d.cat || 'classic', twoP: !!d.twoP, isNew: !!d.isNew, name: d.name, blurb: d.blurb, thumb: d.thumb, start: function () { PCCab.start(d.id); }, best: function () { return save.hi[d.id] || 0; } };
     }));
+    var lookKey = JSON.stringify(save.look);
     function makeCard(c) {
       var card = document.createElement('button'); card.className = 'cab-card ' + c.cls + (c.cat ? ' cat-' + c.cat : '');
-      var tw = c.tw || 64, th = c.th || 48, cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
-      var g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#1a1420'; g.fillRect(0, 0, tw, th);
-      // v5.2: cabinet thumbnails only change with the hero's look, so they're drawn once and reused
-      var tk = c.cat ? c.id + '|' + JSON.stringify(save.look) : null, hit = tk && thumbCache[c.id];
-      if (hit && hit.k === tk) g.drawImage(hit.c, 0, 0);
+      var tw = c.tw || 64, th = c.th || 48;
+      // v5.2: cabinet thumbnails only change with the hero's look, so they're drawn once and reused.
+      // v5.51: the cached canvas itself goes into the card (the grid is rebuilt from scratch, so it's never in two places),
+      // instead of making a new canvas and copying it every time a tab is tapped.
+      var tk = c.cat ? c.id + '|' + lookKey : null, hit = tk && thumbCache[c.id], cv;
+      if (hit && hit.k === tk) cv = hit.c;
       else {
+        cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+        var g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#1a1420'; g.fillRect(0, 0, tw, th);
         try { c.thumb(g, tw, th, tex, save.look); } catch (e) { if (window.console) console.error('thumb ' + c.id, e); }
-        if (tk) { var keep = document.createElement('canvas'); keep.width = tw; keep.height = th; keep.getContext('2d').drawImage(cv, 0, 0); thumbCache[c.id] = { k: tk, c: keep }; }
+        if (tk) thumbCache[c.id] = { k: tk, c: cv };
       }
       card.appendChild(cv);
       var m = document.createElement('div'); m.className = 'cab-marquee'; m.textContent = c.name; card.appendChild(m);
