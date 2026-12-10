@@ -3456,6 +3456,7 @@ var PCQuest = (function () {
     { id: 'rush20', name: 'Puzzle Machine', desc: '20 puzzles in one Puzzle Rush', xp: 500, test: function (s) { return !!(s.chessRush && (s.chessRush.best || 0) >= 20); } },
     { id: 'clockwin', name: 'Beat the Clock', desc: 'Win a timed chess game vs Hard or Expert', xp: 400, test: function (s) { return !!(s.chessR && (s.chessR.clockWins || 0) >= 1); } },
     { id: 'sprint120', name: 'Speed Stacker', desc: 'Finish Block Stack Sprint 40 in 2:00 or less', xp: 500, test: function (s) { var t = s.stats && s.stats.sprint40; return t > 0 && t <= 120; } },   // v5.60
+    { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
   ];
@@ -3862,6 +3863,8 @@ var PCQuest = (function () {
     var pl0 = (s.stats && s.stats.plays) || {}, rb = (s.chessRush && s.chessRush.best) || 0;
     if (has.chessrush && (!(pl0.chessrush > 0) || rb < 10)) return { game: 'chessrush', title: 'Puzzle Rush', sub: rb ? 'Your best is ' + rb + ' - can you solve 10 in 3 minutes?' : 'How many mates can you find in 3 minutes?' };
     if (has.stack && pl0.stack > 0 && !(s.stats && s.stats.sprint40)) return { game: 'stack', title: 'Sprint 40', sub: 'Clear 40 lines - beat the clock!' };   // v5.60
+    var crN = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, crS = (s.cratePush && s.cratePush.solved) || 0;
+    if (has.crate && pl0.crate > 0 && crS < crN) return { game: 'crate', title: 'Crate Push', sub: 'Level ' + (crS + 1) + ' is waiting' };   // v5.62
     var best = null;
     games.forEach(function (g) {
       var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
@@ -3876,7 +3879,7 @@ var PCQuest = (function () {
       for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
     }
     if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
-    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush'].indexOf(g.id) < 0; });
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen', 'chessrush', 'crate'].indexOf(g.id) < 0; });
     if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
     return null;
   }
@@ -12129,7 +12132,14 @@ var PCMini = (function () {
     { rows: ['#######', '#.   .#', '# $#$ #', '#  @  #', '# $#$ #', '#.   .#', '#######'], par: 33 },
     { rows: ['__#####', '###   #', '#.@$  #', '### $.#', '#.##$ #', '# # . ##', '#$ *$$.#', '#   .  #', '########'], par: 34 },
     { rows: ['__######', '__#    #', '###$$$ #', '#@ $.. #', '# $...##', '####  #_', '___####_'], par: 34 },
-    { rows: ['_#######', '_# ..  #', '##$##$ #', '#  .@  #', '# $##$ #', '#   .  #', '########'], par: 51 }
+    { rows: ['_#######', '_# ..  #', '##$##$ #', '#  .@  #', '# $##$ #', '#   .  #', '########'], par: 51 },
+    // v5.62 bonus set 13-18: four crates each, ordered by par
+    { rows: ['_######_', '_#.  .#_', '##$##$##', '#  @   #', '# $##$ #', '#.    .#', '########'], par: 32 },
+    { rows: ['########', '#.   #.#', '# $$   #', '#  #$# #', '#. @  .#', '###$ ###', '__#  #__', '__####__'], par: 38 },
+    { rows: ['_#######', '##  .  #', '#  $#$ #', '# .@  .#', '#  $#$ #', '##  .  #', '_#######'], par: 40 },
+    { rows: ['#########', '#.  #  .#', '#  $ $  #', '## #@# ##', '#  $ $  #', '#.  #  .#', '#########'], par: 44 },
+    { rows: ['_#######', '_#  .  #', '##$#$# #', '#. @  .#', '# $#$# #', '#  .   #', '########'], par: 46 },
+    { rows: ['#########', '#   .   #', '# $###$ #', '#.  @  .#', '# $###$ #', '#   .   #', '#########'], par: 53 }
   ];
   function parse(rows) {
     var H = rows.length, W = Math.max.apply(null, rows.map(function (r) { return r.length; })), wall = [], goal = [], crates = [], p = -1, floor = [];
@@ -12213,8 +12223,8 @@ var PCMini = (function () {
         tap: function (x, y) {
           if (picking) {
             if (y >= 40 && y < 78) { load(Math.min(R.solved, LEVELS.length - 1)); c.fx('click'); return; }
-            var gi = Math.floor((x - 16) / 72) + 4 * Math.floor((y - 96) / 64);
-            if (x >= 16 && x < 16 + 4 * 72 && y >= 96 && gi >= 0 && gi < LEVELS.length) { if (gi <= R.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
+            var gi = Math.floor((x - 16) / 48) + 6 * Math.floor((y - 96) / 58);   // v5.62: 6 across for 18 levels
+            if (x >= 16 && x < 16 + 6 * 48 && y >= 96 && gi >= 0 && gi < LEVELS.length) { if (gi <= R.solved) { c.fx('click'); load(gi); } else c.fx('nope'); }
             return;
           }
           if (y >= BY && y < BY + 30 && !done) {
@@ -12230,15 +12240,15 @@ var PCMini = (function () {
           if (picking) {
             var tot = 0; Object.keys(R.stars).forEach(function (k) { tot += R.stars[k]; });
             g.fillStyle = '#1a1420'; g.fillRect(24, 40, W - 48, 38); g.fillStyle = '#7dff8a'; g.fillRect(27, 43, W - 54, 32);
-            c.ctext(g, R.solved >= LEVELS.length ? 'ALL DONE - PLAY 12 AGAIN' : 'CONTINUE - LEVEL ' + (Math.min(R.solved, LEVELS.length - 1) + 1), W / 2, 52, 2, '#1a1420');
+            c.ctext(g, R.solved >= LEVELS.length ? 'ALL DONE - PLAY ' + LEVELS.length + ' AGAIN' : 'CONTINUE - LEVEL ' + (Math.min(R.solved, LEVELS.length - 1) + 1), W / 2, 52, 2, '#1a1420');
             c.text(g, 'STARS ' + tot + ' / ' + LEVELS.length * 3, 16, 84, 1, '#ffe680');
             LEVELS.forEach(function (lv, i) {
-              var gx = 16 + (i % 4) * 72, gy = 96 + Math.floor(i / 4) * 64, open = i <= R.solved;
-              g.fillStyle = open ? ['#3f9a4a', '#3f6fc0', '#c08a20', '#c04a4a'][Math.floor(i / 3)] : '#2a2236'; g.fillRect(gx + 2, gy + 2, 68, 60);
-              c.ctext(g, open ? String(i + 1) : '?', gx + 36, gy + 12, 3, open ? '#fff' : '#555');
-              var sn = R.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 16 + k * 14, gy + 44, 10, 8); }
+              var gx = 16 + (i % 6) * 48, gy = 96 + Math.floor(i / 6) * 58, open = i <= R.solved;
+              g.fillStyle = open ? ['#3f9a4a', '#3f6fc0', '#c08a20', '#c04a4a', '#8a4ac0', '#8a4ac0'][Math.floor(i / 3)] : '#2a2236'; g.fillRect(gx + 2, gy + 2, 44, 54);
+              c.ctext(g, open ? String(i + 1) : '?', gx + 24, gy + 12, 2, open ? '#fff' : '#555');
+              var sn = R.stars[i] || 0; for (var k = 0; k < 3; k++) { g.fillStyle = k < sn ? '#ffe680' : 'rgba(0,0,0,0.35)'; g.fillRect(gx + 8 + k * 11, gy + 40, 8, 7); }
             });
-            c.ctext(g, 'GREEN EASY - BLUE - GOLD - RED HARD', W / 2, 300, 1, '#999');
+            c.ctext(g, 'GREEN EASY - BLUE - GOLD - RED HARD', W / 2, 336, 1, '#999'); c.ctext(g, 'PURPLE 13-18 BONUS - FOUR CRATES EACH', W / 2, 350, 1, '#b48cf0');
             return;
           }
           var S = cell(), ox = Math.round((W - L.W * S) / 2), oy = Math.round(50 + (300 - L.H * S) / 2);
@@ -13162,7 +13172,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.61.0';
+  var VERSION = '5.62.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -14577,6 +14587,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
     L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
+    L.push('Crate Push: ' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + ' levels solved, stars ' + Object.keys((save.cratePush && save.cratePush.stars) || {}).reduce(function (t, k) { return t + save.cratePush.stars[k]; }, 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length * 3 : 54));   // v5.62
     L.push('Block Stack Sprint 40: ' + (save.stats.sprint40 ? 'best ' + PCStack.clockText(save.stats.sprint40) + ' in ' + (save.stats.sprintRuns || 0) + ' finished sprints' : 'not finished yet'));   // v5.58
     L.push('Arcade Marathon best ' + PCQuest.marBest() + '/500; Marathon Hard (8 games, 45 s, from level 8) ' + (PCQuest.marHard().open ? 'best ' + PCQuest.marHard().best + '/800 in ' + PCQuest.marHard().runs + ' runs' : 'locked'));   // v5.53
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
@@ -14599,6 +14610,7 @@ if (typeof module !== 'undefined') module.exports = PCBoss;
       '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
       '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
       '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
+      '<div><b>' + ((save.cratePush && save.cratePush.solved) || 0) + '/' + (window.PCCrate ? PCCrate.LEVELS.length : 18) + '</b><small>Crate Push levels</small></div>' +
       '<div><b>' + (save.stats.sprint40 && window.PCStack ? PCStack.clockText(save.stats.sprint40) : '-') + '</b><small>Sprint 40 best</small></div>' +
       '<div><b>' + PCQuest.marBest() + '</b><small>Marathon best' + (PCQuest.marHard().runs ? ' - Hard ' + PCQuest.marHard().best : '') + '</small></div>' +
       '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best' + (D.tw.nm ? ' - Nightmare ' + mmss(D.tw.nm) : D.tw.nmFar ? ' - Nightmare ' + D.tw.nmFar + '/10' : '') + '</small></div></div>' +
