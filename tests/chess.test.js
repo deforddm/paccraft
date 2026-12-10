@@ -30,4 +30,10 @@ ok(E.status(fen('7k/5Q2/6K1/8/8/8/8/8 b - -')) === 'stalemate', 'stalemate is fo
 var m1 = fen('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -');
 [0, 1, 2].forEach(function (lv) { var m = E.best(m1, lv); ok(m && E.status(E.make(m1, m)) === 'mate', 'level ' + lv + ' finds the back-rank mate'); });
 var t0 = Date.now(); E.best(s0, 2); var ms = Date.now() - t0; ok(ms < 4000, 'hard move from the start took ' + ms + ' ms');
-console.log(fails ? fails + ' FAILED' : 'chess tests passed (perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms)'); process.exit(fails ? 1 : 0);
+// v5.26 Expert: iterative deepening keeps to its time cap, finds the mate in one, and reaches at least depth 3 from the start
+var t1 = Date.now(), em = E.best(s0, 3), et = Date.now() - t1; ok(em && et < 2600, 'expert move in ' + et + ' ms'); ok(E.depthReached() >= 3, 'expert reached depth ' + E.depthReached());
+var mm = E.best(m1, 3); ok(mm && E.status(E.make(m1, mm)) === 'mate', 'expert finds the back-rank mate');
+// promotion offers all four pieces
+var pr = fen('8/P6k/8/8/8/8/8/K7 w - -'), promos = E.legal(pr).filter(function (m) { return m.promo; }).map(function (m) { return m.promo; }).sort().join('');
+ok(promos === 'BNQR', 'promotion choices ' + promos);
+console.log(fails ? fails + ' FAILED' : 'chess tests passed (perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
