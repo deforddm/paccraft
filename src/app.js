@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.85.0';
+  var VERSION = '5.86.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -346,13 +346,13 @@
   }
   window.PCDailyGift = giftFor;
   // v5.63 What's new: one pop-up per list (WN_KEY), only for players who already have progress; waits for the daily gift and other pop-ups
-  var WN_KEY = '5.84', WHATS_NEW = [
-    ['🎱', 'Block Pool', 'NEW! 8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
+  var WN_KEY = '5.86', WHATS_NEW = [
+    ['🏒', 'Air Hockey', 'NEW! Smack the puck past Rumble - or a friend on one phone', 'hockey'],
+    ['🎱', 'Block Pool', '8-ball vs Rumble, 2 players, and 8 TRICK SHOTS', 'pool'],
     ['⛳', 'Block Golf', '18 holes of mini golf - windmills and bumpers on the back nine', 'golf'],
     ['🎳', 'Block Bowling', 'Swipe to bowl - now VS RUMBLE too', 'bowling'],
     ['🛡', 'Creeper Defense', 'Build turrets - now with 2 maps and 2X speed', 'defense'],
-    ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart'],
-    ['⛏', 'Gold Grab', '4 new stages - and pick any stage you have reached', 'goldgrab']
+    ['🏎', 'Cart Kart Time Trial', 'Race your own ghost on 4 tracks!', 'cartkart']
   ];
   var wnTries = 0;
   function whatsNew() {
