@@ -46,7 +46,7 @@ var PCMini = (function () {
       if (c.lives <= 0) { c.end(false); return true; }
       return false;
     };
-    c.levelUp = function (quiet) { c.level++; ctx.addOre('coal', 1); if (!quiet) c.say('LEVEL ' + c.level); ctx.fx('extralife'); ctx.pet.hop(); };
+    c.levelUp = function (quiet) { c.level++; ctx.addOre('coal', 1); if (!quiet) c.say('LEVEL ' + c.level); ctx.fx('extralife'); ctx.buzz([20, 30, 20]); ctx.pet.hop(); };
     c.text = function (g, s, x, y, sz, col) { PCTex.drawText(g, String(s), Math.round(x), Math.round(y), sz || 1, col || '#fff', '#000'); };
     c.ctext = function (g, s, cx, y, sz, col) { s = String(s); c.text(g, s, cx - PCTex.textWidth(s, sz || 1) / 2, y, sz, col); };
     c.block = function (g, tile, x, y, s, h) { g.drawImage(tex.blocks[tile].top, 0, 0, 16, 16, Math.round(x), Math.round(y), s, h || s); };

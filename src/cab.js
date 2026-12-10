@@ -228,6 +228,7 @@ var PCCab = (function () {
     api.persist(true);
     api.A.stopMusic();
     api.A.play(info.win ? 'clear' : 'over');
+    api.A.buzz(info.win ? [30, 40, 30, 40, 90] : [60, 40, 120]);   // v5.15 game-over buzz
     var save = api.save(), id = cur.def.id;
     save.stats.plays = save.stats.plays || {}; save.stats.plays[id] = (save.stats.plays[id] || 0) + 1;
     var h = '<div class="line"><span>Score</span><span>' + cur.score + '</span></div>';
