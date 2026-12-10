@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.23.0';
+  var VERSION = '5.24.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -187,6 +187,7 @@
     if (id === 'arcade') renderArcade();
     if (id === 'hero') renderHero();
     if (id === 'settings') renderSettings();
+    if (id === 'stats') renderStats();
     if (id === 'help') renderHelp();
     if (id !== 'game' && id !== 'cab') { A.sirenOff(); if (id === 'title' || id === 'hub') A.startMusic('title'); }
     if (id !== 'cab' && PCCab.isRunning()) PCCab.stop();
@@ -714,6 +715,7 @@
     if (earned) html += PCQuest.resultHTML(earned);
     html += '<div class="hint">Your ores are saved. Craft upgrades to get stronger!</div>';
     $('over-stats').innerHTML = html;
+    logRun('paccraft', g.score, false);
     $('ov-over').hidden = false;
     if (earned && earned.level) PCQuest.celebrate(earned);
   }
@@ -1343,6 +1345,92 @@
   });
   $('bld-back').addEventListener('click', function () { A.play('click'); saveBuilder(true); show('play', true); document.querySelector('#play-tabs [data-tab="mine"]').click(); });
 
+  // ================= stats for grown-ups (v5.24) =================
+  // Play time is counted in 5-second ticks while a game screen is open and the app is visible;
+  // every finished run is logged (newest first, last 80). Both started with v5.24, so older play isn't in them.
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function statTick() {
+    if (document.hidden) return;
+    var id = null;
+    if (current === 'game' && session) id = 'paccraft';
+    else if (current === 'cab' && PCCab.current()) { var cc = PCCab.current(); if (!cc.paused && !cc.over) id = cc.def.id; }
+    if (!id) return;
+    var s = save.stats; s.secs = s.secs || {}; s.days = s.days || {};
+    s.secs[id] = (s.secs[id] || 0) + 5; var k = today(); s.days[k] = (s.days[k] || 0) + 5;
+    var keys = Object.keys(s.days).sort(); while (keys.length > 60) delete s.days[keys.shift()];
+  }
+  setInterval(statTick, 5000);
+  function logRun(id, score, win) {
+    var s = save.stats; s.log = s.log || [];
+    s.log.unshift([id, score || 0, win ? 1 : 0, Date.now()]); if (s.log.length > 80) s.log.length = 80;
+  }
+  function mins(secs) { secs = secs || 0; if (secs > 0 && secs < 60) return '<1m'; var h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return h ? h + 'h ' + m + 'm' : m + 'm'; }
+  function mmss(secs) { return Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2); }
+  function statsData() {
+    var s = save.stats, P = save.prog || {}, med = P.medals || {}, M = PCQuest.MEDALS, names = {}, plays = Object.assign({}, s.plays || {});
+    plays.paccraft = s.games || 0;
+    var list = allGames().concat([{ id: 'bosstower', name: 'Boss Tower' }]);   // Boss Tower is a special cabinet, so allGames() leaves it out
+    list.forEach(function (g) { names[g.id] = g.name; });
+    var hi = Object.assign({}, save.hi); hi.paccraft = save.best || 0;
+    var lastAt = {}; (s.log || []).forEach(function (r) { if (!lastAt[r[0]]) lastAt[r[0]] = r[3]; });
+    var rows = list.map(function (g) { return { id: g.id, name: g.name, plays: plays[g.id] || 0, best: hi[g.id] || 0, tier: med[g.id] || 0, secs: (s.secs || {})[g.id] || 0, targets: M[g.id] || null, last: lastAt[g.id] || 0, twoP: g.twoP }; });
+    rows.sort(function (x, y) { return (y.plays - x.plays) || (y.secs - x.secs) || (x.name < y.name ? -1 : 1); });
+    var tiers = [0, 0, 0, 0]; Object.keys(med).forEach(function (k) { tiers[med[k] || 0]++; });
+    var tw = save.tower || {}, nb = window.PCBoss ? PCBoss.BOSSES.length : 10;
+    var days = []; for (var i = 6; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); var k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); days.push([k, (s.days || {})[k] || 0]); }
+    var total = 0; Object.keys(s.secs || {}).forEach(function (k) { total += s.secs[k]; });
+    return { names: names, rows: rows, tiers: tiers, tw: tw, nb: nb, days: days, total: total, P: P, log: s.log || [], trophies: Object.keys(P.trophies || {}).length, trophyMax: PCQuest.TROPHIES ? PCQuest.TROPHIES.length : 0 };
+  }
+  var TIER_NAME = ['-', 'bronze', 'silver', 'gold'];
+  function statsText() {
+    var D = statsData(), L = [];
+    L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
+    L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
+    L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0));
+    L.push('Play time tracked since v5.24: ' + mins(D.total) + '. Last 7 days: ' + D.days.map(function (d) { return d[0].slice(5) + ' ' + mins(d[1]); }).join(', '));
+    L.push('Games (plays / best / medal / time / bronze-silver-gold targets):');
+    D.rows.forEach(function (r) { if (!r.plays && !r.best) return; L.push(r.id + ': ' + r.plays + ' / ' + r.best + ' / ' + TIER_NAME[r.tier] + ' / ' + mins(r.secs) + (r.targets ? ' / ' + r.targets.join('-') : '')); });
+    var never = D.rows.filter(function (r) { return !r.plays && !r.best; }).map(function (r) { return r.id; });
+    if (never.length) L.push('Never played: ' + never.join(', '));
+    if (D.log.length) L.push('Recent runs (newest first): ' + D.log.slice(0, 25).map(function (r) { return r[0] + ' ' + r[1] + (r[2] ? 'W' : ''); }).join(', '));
+    return L.join('\n');
+  }
+  function ago(t) { if (!t) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
+  function renderStats() {
+    var D = statsData(), h = '', maxDay = 1; D.days.forEach(function (d) { maxDay = Math.max(maxDay, d[1]); });
+    h += '<div class="panel"><h3>At a glance</h3><div class="stat-tiles">' +
+      '<div><b>' + (D.P.lvl || 1) + '</b><small>Arcade level</small></div>' +
+      '<div><b>' + mins(D.total) + '</b><small>Play time*</small></div>' +
+      '<div><b>' + D.tiers[3] + '/' + D.tiers[2] + '/' + D.tiers[1] + '</b><small>Gold/Silver/Bronze</small></div>' +
+      '<div><b>' + D.trophies + '/' + D.trophyMax + '</b><small>Trophies</small></div>' +
+      '<div><b>' + (D.tw.top || 0) + '/' + D.nb + '</b><small>Boss Tower</small></div>' +
+      '<div><b>' + (D.tw.rush ? mmss(D.tw.rush) : '-') + '</b><small>Boss Rush best</small></div></div>' +
+      '<div class="hint">*Play time and the run log started with v5.24; scores, plays and medals go back further.</div></div>';
+    h += '<div class="panel"><h3>Last 7 days</h3><div class="day-bars">';
+    D.days.forEach(function (d) { var dt = new Date(d[0] + 'T12:00:00'); h += '<div><i style="height:' + Math.round(d[1] / maxDay * 100) + '%"></i><small>' + 'SMTWTFS'[dt.getDay()] + '</small><span>' + (d[1] ? mins(d[1]) : '') + '</span></div>'; });
+    h += '</div></div>';
+    h += '<div class="panel"><h3>Every game <small>' + D.rows.filter(function (r) { return r.plays; }).length + ' / ' + D.rows.length + ' played</small></h3><table class="stat-table"><tr><th>Game</th><th>Plays</th><th>Best</th><th>Medal</th><th>Time</th></tr>';
+    D.rows.forEach(function (r) {
+      var next = r.targets && r.tier < 3 ? 'next ' + r.targets[r.tier] : (r.targets ? 'all gold' : '');
+      h += '<tr class="' + (r.plays ? '' : 'never') + '"><td>' + r.name + (r.twoP ? ' 👥' : '') + (r.last ? '<small>' + ago(r.last) + '</small>' : '') + '</td><td>' + r.plays + '</td><td>' + r.best + '</td><td><span class="tier t' + r.tier + '">' + TIER_NAME[r.tier] + '</span>' + (next ? '<small>' + next + '</small>' : '') + '</td><td>' + (r.secs ? mins(r.secs) : '') + '</td></tr>';
+    });
+    h += '</table></div>';
+    if (D.log.length) {
+      h += '<div class="panel"><h3>Recent runs</h3><table class="stat-table"><tr><th>Game</th><th>Score</th><th></th><th>When</th></tr>';
+      D.log.slice(0, 15).forEach(function (r) { h += '<tr><td>' + (D.names[r[0]] || r[0]) + '</td><td>' + r[1] + '</td><td>' + (r[2] ? 'WIN' : '') + '</td><td>' + ago(r[3]) + '</td></tr>'; });
+      h += '</table></div>';
+    }
+    h += '<div class="panel"><button class="btn btn-gold" id="stats-copy">Copy stats for Claude</button><div class="hint">Copies a short text summary. Paste it into your chat with Claude to tune the games to how Max plays.</div><textarea class="code-box" id="stats-text" readonly hidden></textarea></div>';
+    $('stats-body').innerHTML = h;
+    $('stats-copy').addEventListener('click', function () {
+      var txt = statsText(), box = $('stats-text'), done = function () { toast('Stats copied!'); };
+      box.value = txt;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { box.hidden = false; box.select(); document.execCommand('copy'); done(); });
+      else { box.hidden = false; box.select(); document.execCommand('copy'); done(); }
+    });
+  }
+  window.PCStats = { text: function () { return statsText(); }, data: function () { return statsData(); } };
+
   // ================= settings =================
   var SETTINGS = [
     { k: 'sfx', t: 'Sound effects' }, { k: 'music', t: 'Music' }, { k: 'haptics', t: 'Vibration', d: 'Buzz on digging, hits, ores, levels and game over (Android)' },
@@ -1377,6 +1465,7 @@
       { label: 'Reset', cls: 'btn-red btn-sm', fn: function () { var keep = save.settings; adopt(defaults()); save.settings = keep; save.resetAt = Date.now(); persist(true, true); renderer.setLook(save.look); toast('Progress reset.'); show('title', true); } }]);
   });
 
+  $('btn-stats').addEventListener('click', function () { A.play('click'); show('stats'); });
   $('btn-backup').addEventListener('click', function () {
     persist(true);
     var code = backupCode();
@@ -1453,7 +1542,8 @@
     save: function () { return save; }, persist: persist, A: A, ICON: ICON, toast: toast, img: img, modal: modal,
     show: function (id) { show(id); }, back: function () { show('hub', true); },
     addOre: function (k, n) { save.ores[k] = (save.ores[k] || 0) + n; persist(); },
-    isCab: function () { return current === 'cab'; }
+    isCab: function () { return current === 'cab'; },
+    logRun: function (id, score, win) { logRun(id, score, win); }
   });
   PCCab.init();
   enterHub();

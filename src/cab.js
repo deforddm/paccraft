@@ -243,6 +243,7 @@ var PCCab = (function () {
     h += '<div class="line"><span>Ores found</span></div><div class="ores">' + (ok.length ? ok.map(function (k) { return '<span>' + api.img(api.ICON.ore[k]) + ' ×' + cur.ores[k] + '</span>'; }).join('') : '<span style="color:var(--muted)">None this time</span>') + '</div>';
     if (cur.score > 0 && cur.score >= (save.hi[id] || 0)) h += '<div class="best">★ New best score! ★</div>';
     // Arcade Level: XP, medals and quests for this run
+    if (api.logRun) api.logRun(id, cur.score, !!info.win);   // v5.24 run log for the Stats page
     var earned = api.quest ? api.quest({ game: id, score: cur.score, ores: cur.ores, seconds: cur.time, final: true, newBest: cur.score > 0 && cur.score > cur.hi0, boss: info.boss || null }) : null;
     if (earned) h += earned.html;
     $('cab-over-stats').innerHTML = h;
