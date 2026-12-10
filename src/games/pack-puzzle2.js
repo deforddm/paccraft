@@ -2,31 +2,54 @@
 (function () {
   'use strict';
   var R = PCMini.reg, DX = PCMini.DX, DY = PCMini.DY;
+  // v5.36 board makers shared with the tests (rnd(n) = whole number 0..n-1). Boards are made by scrambling a solved one,
+  // so every board can be solved.
+  var DXY = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function lampSize(L) { return L >= 9 ? 7 : L >= 6 ? 6 : 5; }
+  function lampBoard(N, presses, rnd) {
+    var cells = []; for (var i = 0; i < N * N; i++) cells.push(1);
+    var flip = function (j) { var x = j % N, y = Math.floor(j / N); cells[j] ^= 1; DXY.forEach(function (d) { var nx = x + d[0], ny = y + d[1]; if (nx >= 0 && ny >= 0 && nx < N && ny < N) cells[ny * N + nx] ^= 1; }); };
+    var used = {}, k = presses; while (k > 0) { var j = rnd(N * N); if (used[j]) continue; used[j] = 1; flip(j); k--; }
+    if (cells.every(function (v) { return v; })) flip(Math.floor(N * N / 2));
+    return cells;
+  }
+  function slideSize(L) { return L >= 8 ? 5 : L >= 4 ? 4 : 3; }
+  function slideBoard(N, steps, rnd) {
+    var cells = []; for (var i = 1; i < N * N; i++) cells.push(i); cells.push(0);
+    var done = function () { for (var i = 0; i < N * N - 1; i++) if (cells[i] !== i + 1) return false; return true; };
+    var last = -1, n = steps;
+    while (n > 0 || done()) { var hl = cells.indexOf(0), opts = []; DXY.forEach(function (d) { var x = hl % N + d[0], y = Math.floor(hl / N) + d[1]; if (x >= 0 && y >= 0 && x < N && y < N && y * N + x !== last) opts.push(y * N + x); }); var pk = opts[rnd(opts.length)]; last = hl; cells[hl] = cells[pk]; cells[pk] = 0; n--; }
+    return cells;
+  }
+  if (typeof window !== 'undefined') window.PCPuzzleGen = { lampSize: lampSize, lampBoard: lampBoard, slideSize: slideSize, slideBoard: slideBoard };
   function solved(c, pts, bonusT, msg) { c.add(pts, c.W / 2, c.H / 2 - 20, '#ffe680'); c.fx('clear'); c.clock = Math.min(c.clockMax, c.clock + bonusT); c.levelUp(true); c.say(msg || 'SOLVED!', '+' + bonusT + ' SECONDS', 1.1); if (c.level % 2 === 1) c.ore(null, c.W / 2, c.H / 2 - 50); }
 
   // ---------- Lamp Flip: light every lamp ----------
   R({
-    id: 'lamps', name: 'Lamp Flip', cat: 'puzzle', medals: [300, 1000, 2500], music: 'crystal', lives: 0, clock: 90,
+    id: 'lamps', name: 'Lamp Flip', cat: 'puzzle', medals: [300, 1200, 4000], music: 'crystal', lives: 0, clock: 90,
     blurb: 'Tap a lamp to flip it AND its four neighbours. Light up every lamp before time runs out.',
     pet: [18, 418],
     thumb: function (g, w, h, tex, T) { for (var y = 0; y < 3; y++) for (var x = 0; x < 4; x++) { var on = (x + y * 2) % 3 !== 0; g.drawImage(tex.blocks[on ? T.GOLD : T.BASALT].top, 0, 0, 16, 16, 4 + x * 14, 3 + y * 14, 13, 13); if (on) { g.fillStyle = 'rgba(255,240,140,0.45)'; g.fillRect(4 + x * 14, 3 + y * 14, 13, 13); } } },
     make: function (c) {
-      var W = c.W, H = c.H, T = c.T, N = 5, CS = 58, OX = 15, OY = 70, cells, moves, wait = 0, done = 0;
+      var W = c.W, H = c.H, T = c.T, N = 5, CS = 58, OX = 15, OY = 70, cells, moves, par = 0, wait = 0, done = 0;
       function flip(i) { var x = i % N, y = Math.floor(i / N); cells[i] ^= 1; for (var d = 0; d < 4; d++) { var nx = x + DX[d], ny = y + DY[d]; if (nx >= 0 && ny >= 0 && nx < N && ny < N) cells[ny * N + nx] ^= 1; } }
-      function setup() { cells = []; for (var i = 0; i < N * N; i++) cells.push(1); var k = Math.min(12, 2 + c.level), used = {}; while (k > 0) { var j = c.ri(N * N); if (used[j]) continue; used[j] = 1; flip(j); k--; } if (cells.every(function (v) { return v; })) flip(12); moves = 0; }
+      function setup() {      // v5.36: 6x6 from level 6 and 7x7 from level 9, with more scrambling presses
+        N = lampSize(c.level); CS = Math.floor(290 / N); OX = Math.floor((W - CS * N) / 2); par = Math.min(N === 5 ? 12 : N === 6 ? 16 : 20, 2 + c.level);
+        cells = lampBoard(N, par, function (n) { return c.ri(n); }); moves = 0;
+      }
       setup();
       return {
         tap: function (px, py) {
           if (wait > 0) return; var x = Math.floor((px - OX) / CS), y = Math.floor((py - OY) / CS); if (x < 0 || y < 0 || x >= N || y >= N) return;
           flip(y * N + x); moves++; c.fx('click');
-          if (cells.every(function (v) { return v; })) { done++; solved(c, Math.max(60, 300 - moves * 8) * c.level, 25, 'ALL LIT!'); wait = 1.1; }
+          if (cells.every(function (v) { return v; })) { done++; solved(c, Math.max(60, 300 - moves * 8) * c.level + (N > 5 ? 150 * c.level : 0) + (moves <= par ? 100 * c.level : 0), N > 5 ? 35 : 25, moves <= par ? 'PAR OR BETTER!' : 'ALL LIT!'); wait = 1.1; }
         },
         lines: function () { return [['Boards lit', done]]; },
         update: function (dt) { if (wait > 0) { wait -= dt; if (wait <= 0) setup(); } },
         draw: function (g) {
           g.fillStyle = '#16122a'; g.fillRect(0, 0, W, H);
           cells.forEach(function (v, i) { var x = OX + (i % N) * CS, y = OY + Math.floor(i / N) * CS; g.fillStyle = '#0c080f'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2); c.block(g, v ? T.GOLD : T.BASALT, x + 4, y + 4, CS - 8); if (v) { g.fillStyle = 'rgba(255,240,140,' + (0.4 + Math.sin(c.time * 4 + i) * 0.1) + ')'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } else { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 4, y + 4, CS - 8, CS - 8); } });
-          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves, 15, 52, 2, '#fff');
+          c.text(g, 'LIGHT THEM ALL', 15, 34, 2, '#ffe680'); c.text(g, 'MOVES ' + moves + '   PAR ' + par, 15, 52, 2, moves <= par ? '#fff' : '#ff9a5a');
         }
       };
     }
@@ -45,9 +68,7 @@
       function move(i) { var hl = hole(), dx = Math.abs(i % N - hl % N), dy = Math.abs(Math.floor(i / N) - Math.floor(hl / N)); if (dx + dy !== 1) return false; cells[hl] = cells[i]; cells[i] = 0; return true; }
       function isDone() { for (var i = 0; i < N * N - 1; i++) if (cells[i] !== i + 1) return false; return true; }
       function setup() {
-        N = c.level >= 4 ? 4 : 3; cells = []; for (var i = 1; i < N * N; i++) cells.push(i); cells.push(0);
-        var n = 14 + c.level * 10, last = -1;
-        while (n > 0 || isDone()) { var hl = hole(), opts = []; for (var d = 0; d < 4; d++) { var x = hl % N + DX[d], y = Math.floor(hl / N) + DY[d]; if (x >= 0 && y >= 0 && x < N && y < N && y * N + x !== last) opts.push(y * N + x); } var pk = c.pick(opts); last = hl; move(pk); n--; }
+        N = slideSize(c.level); cells = slideBoard(N, 14 + c.level * 10 + (N === 5 ? 60 : 0), function (n) { return c.ri(n); });   // v5.36: 5x5 from level 8
         CS = Math.floor(288 / N); OX = (W - CS * N) / 2; moves = 0;
       }
       setup();
@@ -55,7 +76,7 @@
         tap: function (px, py) {
           if (wait > 0) return; var x = Math.floor((px - OX) / CS), y = Math.floor((py - OY) / CS); if (x < 0 || y < 0 || x >= N || y >= N) return;
           if (!move(y * N + x)) { c.fx('nope'); return; } moves++; c.fx('place');
-          if (isDone()) { done++; solved(c, (N === 4 ? 600 : 250) * c.level, N === 4 ? 60 : 30, 'IN ORDER!'); wait = 1.1; }
+          if (isDone()) { done++; solved(c, (N === 5 ? 1200 : N === 4 ? 600 : 250) * c.level, N === 5 ? 100 : N === 4 ? 60 : 30, 'IN ORDER!'); wait = 1.1; }
         },
         lines: function () { return [['Puzzles solved', done]]; },
         update: function (dt) { if (wait > 0) { wait -= dt; if (wait <= 0) setup(); } },

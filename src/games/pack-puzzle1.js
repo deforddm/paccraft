@@ -97,12 +97,15 @@
       g.drawImage(tex.tnt[0], 39, 14, 9, 9); PCTex.drawText(g, '2', 17, 15, 1, '#7dff8a', '#000');
     },
     make: function (c) {
-      var W = c.W, H = c.H, T = c.T, COLS = 8, ROWS = 9, CS = 38, OX = 8, OY = 34, cells, first, flag = false, safeLeft, cleared = 0;
+      var W = c.W, H = c.H, T = c.T, COLS = 8, ROWS = 9, CS = 38, OX = 8, OY = 34, cells, first, flag = false, safeLeft, cleared = 0, nTnt = 0;
       var NUMC = ['', '#7df9ff', '#7dff8a', '#ffe680', '#ff9a5a', '#ff7a6a', '#ff6bd6', '#fff', '#fff'];
       function nb(i, fn) { var x = i % COLS, y = Math.floor(i / COLS); for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var nx = x + dx, ny = y + dy; if ((dx || dy) && nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS) fn(ny * COLS + nx); } }
-      function setup() { cells = []; for (var i = 0; i < COLS * ROWS; i++) cells.push({ tnt: false, open: false, flag: false, n: 0 }); first = true; }
+      function setup() {      // v5.36: from level 5 a bigger 10 x 12 field with more TNT
+        var big = c.level >= 5; COLS = big ? 10 : 8; ROWS = big ? 12 : 9; CS = big ? 30 : 38; OX = Math.floor((W - COLS * CS) / 2);
+        nTnt = big ? Math.min(30, 12 + c.level * 2) : Math.min(22, 7 + c.level * 2);
+        cells = []; for (var i = 0; i < COLS * ROWS; i++) cells.push({ tnt: false, open: false, flag: false, n: 0 }); first = true; }
       function plant(safe) {
-        var n = Math.min(22, 7 + c.level * 2), ban = {}; ban[safe] = 1; nb(safe, function (j) { ban[j] = 1; });
+        var n = nTnt, ban = {}; ban[safe] = 1; nb(safe, function (j) { ban[j] = 1; });
         while (n > 0) { var i = c.ri(cells.length); if (ban[i] || cells[i].tnt) continue; cells[i].tnt = true; n--; }
         cells.forEach(function (cl, i) { nb(i, function (j) { if (cells[j].tnt) cl.n++; }); }); safeLeft = cells.filter(function (cl) { return !cl.tnt; }).length;
       }
@@ -120,7 +123,7 @@
           if (first) { first = false; plant(i); }
           if (cl.tnt) { cl.open = true; cl.boom = true; cl.flag = false; c.fx('boom'); c.K.burst(px, py, '#ff6a1f', 18, 200); c.hit(px, py); return; }
           c.fx('mined', { tile: T.DIRT }); open(i);
-          if (safeLeft <= 0) { cleared++; c.add(200 * c.level, W / 2, H / 2, '#ffe680'); c.fx('clear'); c.ore(null, W / 2, H / 2 - 30); c.levelUp(); setup(); }
+          if (safeLeft <= 0) { cleared++; c.add((COLS > 8 ? 400 : 200) * c.level, W / 2, H / 2, '#ffe680'); c.fx('clear'); c.ore(null, W / 2, H / 2 - 30); c.levelUp(); setup(); }
         },
         lines: function () { return [['Fields cleared', cleared]]; },
         update: function () { },
@@ -128,11 +131,11 @@
           g.fillStyle = '#1b1822'; g.fillRect(0, 0, W, H);
           cells.forEach(function (cl, i) {
             var x = OX + (i % COLS) * CS, y = OY + Math.floor(i / COLS) * CS;
-            if (!cl.open) { c.block(g, T.GRASS, x + 1, y + 1, CS - 2); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 1, y + 1, CS - 2, 3); if (cl.flag) { g.fillStyle = '#e8e8ee'; g.fillRect(x + 12, y + 8, 3, 22); g.fillStyle = '#d8322b'; g.fillRect(x + 15, y + 8, 12, 9); } return; }
+            if (!cl.open) { c.block(g, T.GRASS, x + 1, y + 1, CS - 2); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 1, y + 1, CS - 2, 3); if (cl.flag) { var fs = CS / 38; g.fillStyle = '#e8e8ee'; g.fillRect(x + 12 * fs, y + 8 * fs, 3, 22 * fs); g.fillStyle = '#d8322b'; g.fillRect(x + 15 * fs, y + 8 * fs, 12 * fs, 9 * fs); } return; }
             c.block(g, T.DIRT, x + 1, y + 1, CS - 2); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2);
-            if (cl.boom) g.drawImage(c.tex.tnt[1], x + 5, y + 5, CS - 10, CS - 10); else if (cl.n) c.ctext(g, cl.n, x + CS / 2, y + 9, 3, NUMC[cl.n]);
+            if (cl.boom) g.drawImage(c.tex.tnt[1], x + 5, y + 5, CS - 10, CS - 10); else if (cl.n) c.ctext(g, cl.n, x + CS / 2, y + (CS > 32 ? 9 : 5), 3, NUMC[cl.n]);
           });
-          c.text(g, flag ? 'FLAG MODE' : 'DIG MODE', 100, 26, 1, flag ? '#ff7a6a' : '#7dff8a');
+          c.text(g, (flag ? 'FLAG MODE' : 'DIG MODE') + '   TNT ' + nTnt, 100, 26, 1, flag ? '#ff7a6a' : '#7dff8a');
         }
       };
     }
