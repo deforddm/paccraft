@@ -65,6 +65,8 @@ var PCQuest = (function () {
     { id: 'sportsfan', name: 'Sports Fan', desc: 'Win 3 Sports Weeks', xp: 500, test: function (s, P) { return (P.sportsWon || 0) >= 3; } },   // v5.91
     { id: 'golfpro', name: 'Golf Pro', desc: 'Finish a Block Golf nine under par', xp: 500, test: function (s) { var g = s.stats && s.stats.golf, b = s.stats && s.stats.golfB, bp = typeof window !== 'undefined' && window.PCGolf ? window.PCGolf.BACK_PAR : 26; return !!((g && g.best > 0 && g.best < 27) || (b && b.best > 0 && b.best < bp)); } },   // v5.78
     { id: 'defender', name: 'Defender', desc: 'Reach wave 15 in Creeper Defense', xp: 500, test: function (s) { var b = (s.stats && s.stats.defBest) || {}; return Object.keys(b).some(function (k) { return b[k] >= 15; }); } },   // v5.75
+    { id: 'tourguide', name: 'Tour Guide', desc: "Finish the 8x8 FULL BOARD in Knight's Tour", xp: 400, test: function (s) { return !!(s.stats && s.stats.knight && s.stats.knight.stars && s.stats.knight.stars[8]); } },   // v5.98
+    { id: 'tourmaster', name: 'Tour Master', desc: "Every Knight's Tour board at 3 stars", xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCKnight ? window.PCKnight.LEVELS.length : 10, st = (s.stats && s.stats.knight && s.stats.knight.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.98
     { id: 'crate3', name: 'Crate Master', desc: 'Every Crate Push level at 3 stars', xp: 600, test: function (s) { var n = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, st = (s.cratePush && s.cratePush.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },   // v5.62
     { id: 'openings', name: 'Opening Scholar', desc: 'Every opening at 3 stars', xp: 400, test: function (s) { var n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11, st = (s.chessOpen && s.chessOpen.stars) || {}, c = 0; for (var i = 0; i < n; i++) if (st[i] >= 3) c++; return c >= n; } },
     { id: 'lv15', name: 'Level Legend', desc: 'Reach level 15 in any game', xp: 300, test: function (s) { var m = (s.stats && s.stats.maxLv) || {}; return Object.keys(m).some(function (k) { return m[k] >= 15; }); } }
@@ -531,6 +533,9 @@ var PCQuest = (function () {
     if (has.stack && pl0.stack > 0 && !(s.stats && s.stats.sprint40)) return { game: 'stack', title: 'Sprint 40', sub: 'Clear 40 lines - beat the clock!' };   // v5.60
     var crN = typeof window !== 'undefined' && window.PCCrate ? window.PCCrate.LEVELS.length : 18, crS = (s.cratePush && s.cratePush.solved) || 0;
     if (has.crate && pl0.crate > 0 && crS < crN) return { game: 'crate', title: 'Crate Push', sub: 'Level ' + (crS + 1) + ' is waiting' };   // v5.62
+    var knN = typeof window !== 'undefined' && window.PCKnight ? window.PCKnight.LEVELS.length : 10, knSt = (s.stats && s.stats.knight && s.stats.knight.stars) || {}, knNext = 0;   // v5.98 Knight's Tour: the next board
+    while (knNext < knN && knSt[knNext]) knNext++;
+    if (has.knight && pl0.knight > 0 && knNext < knN) return { game: 'knight', title: "Knight's Tour", sub: 'Board ' + (knNext + 1) + ' is waiting' + (knNext === 8 ? ' - the full 8x8!' : '') };
     var dB = (s.stats && s.stats.defBest) || {}, dTop = Math.max.apply(null, [0].concat(Object.keys(dB).map(function (k) { return dB[k] || 0; })));
     if (has.defense && pl0.defense > 0 && dTop < 15) return { game: 'defense', title: 'Creeper Defense', sub: 'Reach wave 15' + (dTop ? ' - your best is wave ' + dTop : '') };   // v5.75
     var bw = s.stats && s.stats.bowl;   // v5.80 Block Bowling: chase the Turkey (3 strikes in a row)
