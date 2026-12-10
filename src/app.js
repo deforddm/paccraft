@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.47.0';
+  var VERSION = '5.48.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -1396,6 +1396,7 @@
     var D = statsData(), L = [];
     L.push('BLOCKCADE STATS v' + VERSION + ' (' + today() + ')');
     L.push('Arcade level ' + (D.P.lvl || 1) + ', ' + (D.P.total || 0) + ' XP all-time, trophies ' + D.trophies + '/' + D.trophyMax + ', medals: ' + D.tiers[3] + ' gold, ' + D.tiers[2] + ' silver, ' + D.tiers[1] + ' bronze');
+    L.push('Gold Grab Builder: ' + (save.ggStages || []).filter(function (r) { return r; }).length + ' stages saved');   // v5.48
     L.push('Boss Tower: top floor ' + (D.tw.top || 0) + '/' + D.nb + ', Boss Rush best ' + (D.tw.rush ? mmss(D.tw.rush) : 'none') + ', rush wins ' + (D.tw.rushWins || 0) + ', furthest rush ' + (D.tw.rushFar || 0) + '; Nightmare Rush best ' + (D.tw.nm ? mmss(D.tw.nm) : 'none') + ', wins ' + (D.tw.nmWins || 0) + ', furthest ' + (D.tw.nmFar || 0));
     L.push('Chess rating: ' + (D.chess.ratedGames ? D.chess.rating + ' (best ' + D.chess.bestRating + ', ' + D.chess.ratedGames + ' rated games; wins by level easy/medium/hard/expert ' + D.chess.winsByLevel.join('/') + ')' : 'no rated games yet'));
     L.push('Chess: ' + D.chess.games + ' games vs Rumble or friends, ' + D.chess.wins + ' wins in the last ' + D.chess.recent + ' logged; Mate Puzzles solved ' + D.chess.puzzles + '/' + D.chess.pzTotal + ', stars ' + D.chess.pzStars + '/' + D.chess.pzTotal * 3 + '; Opening School learned ' + D.chess.opLearned + '/' + D.chess.opTotal + ', stars ' + D.chess.opStars + '/' + D.chess.opTotal * 3 + '; Daily Puzzle streak ' + (window.PCDaily && (D.chess.day.last === PCDaily.key() || D.chess.day.last === PCDaily.yesterday()) ? D.chess.day.streak : 0) + ' (best ' + D.chess.day.best + ', ' + D.chess.day.solved + ' solved, last ' + (D.chess.day.last || 'never') + ')' + (D.chess.opLearned ? ' (' + Object.keys((save.chessOpen || {}).stars || {}).map(function (k) { return PCOpenings.OPEN[k][0].toLowerCase() + ' ' + save.chessOpen.stars[k] + '*'; }).join(', ') + ')' : ''));
@@ -1613,5 +1614,18 @@
       }).catch(function () { });
     });
   }
-  window.PacCraft = { persist: function () { persist(true); }, quest: PCQuest, cab: PCCab, updateReady: function () { return updateReady; }, save: function () { return save; }, session: function () { return session; }, show: show, startAdventure: startAdventure, renderer: renderer, VERSION: VERSION };
+  // v5.48 code boxes for cabinets (Gold Grab Builder share / paste)
+  function shareCode(title, text, code) {
+    modal(title, text, [
+      { label: 'Copy', cls: 'btn-sm', fn: function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Code copied!'); }, function () { }); } },
+      { label: 'Close', cls: 'btn-sm' }]);
+    var bx = $('modal-code'); bx.value = code; bx.readOnly = true; bx.hidden = false;
+  }
+  function pasteCode(title, text, placeholder, onCode) {
+    modal(title, text, [
+      { label: 'Cancel', cls: 'btn-sm' },
+      { label: 'Add', cls: 'btn-green btn-sm', fn: function () { if (!onCode($('modal-code').value)) { A.play('nope'); toast('That code did not work. Check it was copied in full.', 3500); } } }]);
+    var bx = $('modal-code'); bx.value = ''; bx.readOnly = false; bx.hidden = false; bx.placeholder = placeholder;
+  }
+  window.PacCraft = { shareCode: shareCode, pasteCode: pasteCode, persist: function () { persist(true); }, quest: PCQuest, cab: PCCab, updateReady: function () { return updateReady; }, save: function () { return save; }, session: function () { return session; }, show: show, startAdventure: startAdventure, renderer: renderer, VERSION: VERSION };
 })();
