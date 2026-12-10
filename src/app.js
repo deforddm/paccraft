@@ -1,7 +1,7 @@
 /* PacCraft — app shell: screens, save data, input, HUD, crafting, hero, builder wiring, game loop. */
 (function () {
   'use strict';
-  var VERSION = '5.43.0';
+  var VERSION = '5.44.0';
   var Wd = PCWorld, TILE = Wd.TILE, W = Wd.W, H = Wd.H, A = PCAudio;
   var $ = function (id) { return document.getElementById(id); };
   var tex = PCTex.build();
@@ -21,7 +21,8 @@
       up: { pick: 0, boots: 0, hearts: 0, power: 0, magnet: 0, bag: 0, armor: 0 }, tnt: 1,
       best: 0, maxLevel: 1, difficulty: 'easy',
       settings: { sfx: true, music: true, haptics: true, dpad: true, lefty: false, pushDig: true, sfxVol: 1, musicVol: 1 },
-      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: []
+      levels: [], stats: { gems: 0, bonks: 0, mined: 0, games: 0 }, tips: 0, hi: {}, prog: null, tower: null, faves: [],
+      chessR: null, chessPuz: null, chessOpen: null, chessDay: null   // v5.44 fix: shape() keeps only keys listed here, so chess progress was lost on reload
     };
   }
   function xpOf(s) { return (s && s.prog && s.prog.total) || 0; }
@@ -349,6 +350,9 @@
     PCQuest.welcome();   // first visit after the v3.0 update: medals for old high scores + a hello
     drawSign();
     $('hub-level').innerHTML = PCQuest.hubHTML();
+    var nx = null; try { nx = PCQuest.upNext ? PCQuest.upNext() : null; } catch (e) { nx = null; }   // v5.44 Up next card
+    var nb = $('hub-next'); nb.hidden = !nx;
+    if (nx) { nb.setAttribute('data-go', nx.game); nb.innerHTML = '<span class="hn-tag">UP NEXT</span><span class="hn-mid"><b>' + nx.title + '</b><small>' + nx.sub + '</small></span><span class="hn-go">▶</span>'; }
     var bank = '';
     ['coal', 'iron', 'gold', 'diamond', 'ember'].forEach(function (k) { bank += '<span>' + img(ICON.ore[k]) + save.ores[k] + '</span>'; });
     $('hub-bank').innerHTML = bank;
@@ -466,6 +470,7 @@
   $('hub-craft').addEventListener('click', function () { A.play('click'); craftThen = null; show('craft'); });
   $('hub-hero').addEventListener('click', function () { A.play('click'); show('hero'); });
   $('hub-level').addEventListener('click', function () { A.play('click'); show('quests'); });
+  $('hub-next').addEventListener('click', function () { var id = this.getAttribute('data-go'); if (!id) return; A.unlock && A.unlock(); A.play('click'); if (id === 'paccraft') show('title'); else PCCab.start(id); });
   $('hub-settings').addEventListener('click', function () { A.play('click'); show('settings'); });
 
   // ================= play / level select =================

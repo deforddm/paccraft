@@ -421,13 +421,44 @@ var PCQuest = (function () {
     lv = Math.floor(+lv || 0); if (!stats || !id || lv < 1 || lv > 999) return false;
     var m = stats.maxLv = stats.maxLv || {}; if (lv <= (m[id] || 0)) return false; m[id] = lv; return true;
   }
+  // v5.44 "Up next": one suggestion for right now, from the save. games = [{ id, name }] (one-player games only).
+  var TIER_WORD = ['', 'BRONZE', 'SILVER', 'GOLD'];
+  function pickNext(s, P, today, games) {
+    s = s || {}; P = P || {}; var med = P.medals || {}, hi = Object.assign({}, s.hi || {}), has = {};
+    hi.paccraft = s.best || 0;
+    games.forEach(function (g) { has[g.id] = g; });
+    if (has.chessday && !(s.chessDay && s.chessDay.last === today)) {
+      var st = s.chessDay && s.chessDay.streak ? s.chessDay.streak : 0;
+      return { game: 'chessday', title: 'Daily Puzzle', sub: st ? 'Keep your ' + st + '-day streak going!' : 'A new chess puzzle is waiting' };
+    }
+    if (has.bosstower && s.tower && s.tower.rushWins > 0 && !s.tower.nmWins) return { game: 'bosstower', title: 'Nightmare Rush', sub: 'You beat the Boss Rush - try the NIGHTMARE!' };
+    var best = null;
+    games.forEach(function (g) {
+      var m = MEDALS[g.id], b = hi[g.id] || 0, t = med[g.id] || 0;
+      if (!m || !b || t >= 3) return;
+      var need = m[t] - b; if (need <= 0) need = 1;
+      var r = need / m[t];
+      if (!best || r < best.r) best = { r: r, g: g, need: need, tier: t + 1 };
+    });
+    if (best && best.r <= 0.5) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: 'Only ' + best.need + ' more points!' };
+    if (has.chessopen) {
+      var stars = (s.chessOpen && s.chessOpen.stars) || {}, n = typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN.length : 11;
+      for (var i = 0; i < n; i++) if ((stars[i] || 0) < 3) return { game: 'chessopen', title: 'Opening School', sub: (stars[i] ? 'Get 3 stars on ' : 'Learn ') + (typeof window !== 'undefined' && window.PCOpenings ? window.PCOpenings.OPEN[i][0] : 'the next opening') };
+    }
+    if (best) return { game: best.g.id, title: 'Go for ' + TIER_WORD[best.tier] + ' in ' + best.g.name, sub: best.need + ' more points to go' };
+    var pl = (s.stats && s.stats.plays) || {}, fresh = games.filter(function (g) { return !(pl[g.id] > 0) && ['paccraft', 'chessday', 'bosstower', 'chessopen'].indexOf(g.id) < 0; });
+    if (fresh.length) { var f = fresh[0]; return { game: f.id, title: 'Try ' + f.name, sub: 'You have not played this one yet' }; }
+    return null;
+  }
+  function upNext() { return pickNext(api.save(), prog(), dayKey(new Date()), api.games().filter(function (g) { return !g.twoP; }).concat([{ id: 'bosstower', name: 'Boss Tower' }])); }
   return {
+    upNext: upNext,
     bumpMax: bumpMax,
     init: init, report: report, resultHTML: resultHTML, celebrate: celebrate, hubHTML: hubHTML, decorate: decorate, mystery: mystery, welcome: welcome, render: render,
     level: function () { return prog().lvl; }, clearBonus: function () { bonus = null; mar = null; }, bonus: function () { return bonus; },
     marathonStart: marathonStart, marathonFor: marathonFor, marathonNext: marathonNext, marathon: function () { return mar; }, marBest: function () { return prog().marBest || 0; },
     MEDALS: MEDALS, PET_NAMES: PET_NAMES, UNLOCKS: UNLOCKS, TROPHIES: TROPHIES,
-    _: { bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
+    _: { pickNext: pickNext, bumpMax: bumpMax, need: need, rank: rank, chest: chest, tierFor: tierFor, roll: roll, gain: gain, blank: blank, questProgress: questProgress, dayKey: dayKey, weekKey: weekKey, rollWeek: rollWeek, weekTarget: weekTarget, beatTarget: beatTarget }
   };
 })();
 if (typeof module !== 'undefined') module.exports = PCQuest;
