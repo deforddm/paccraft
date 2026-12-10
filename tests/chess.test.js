@@ -36,4 +36,11 @@ var mm = E.best(m1, 3); ok(mm && E.status(E.make(m1, mm)) === 'mate', 'expert fi
 // promotion offers all four pieces
 var pr = fen('8/P6k/8/8/8/8/8/K7 w - -'), promos = E.legal(pr).filter(function (m) { return m.promo; }).map(function (m) { return m.promo; }).sort().join('');
 ok(promos === 'BNQR', 'promotion choices ' + promos);
-console.log(fails ? fails + ' FAILED' : 'chess tests passed (perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
+// v5.27 every mate puzzle: legal (the side not to move is not in check), mate in 1 has a mating move, mate in 2 has no
+// mate in 1 but has a first move that forces mate against every reply
+E.puzzles.forEach(function (p, i) {
+  var st = E.fromFen(p[0]); ok(!E.inCheck(st, 'b'), 'puzzle ' + (i + 1) + ' has black already in check');
+  if (p[1] === 1) ok(E.mateMoves(st).length > 0, 'puzzle ' + (i + 1) + ' has no mate in 1');
+  else { ok(E.mateMoves(st).length === 0, 'puzzle ' + (i + 1) + ' is really a mate in 1'); ok(E.mate2Moves(st).length > 0, 'puzzle ' + (i + 1) + ' has no forced mate in 2'); }
+});
+console.log(fails ? fails + ' FAILED' : 'chess tests passed (' + E.puzzles.length + ' puzzles verified, perft 20/400/8902, kiwipete, mates, hard move ' + ms + ' ms, expert ' + et + ' ms depth ' + E.depthReached() + ')'); process.exit(fails ? 1 : 0);
